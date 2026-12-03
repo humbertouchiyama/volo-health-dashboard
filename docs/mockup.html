@@ -1,0 +1,252 @@
+<title>Health Dashboard Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a phone-sized app on a neutral stage, with a state switcher above it. Clinical teal on cool grey. */
+:root {
+  --bg: #E9EFF0;
+  --surface: #FFFFFF;
+  --surface-2: #F3F7F8;
+  --fg: #14282C;
+  --muted: #566C71;
+  --line: #D3DEE0;
+  --accent: #0E7C86;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #D7EEF0;
+  --good: #1D7F48;
+  --warn: #9A6410;
+  --crit: #B3372B;
+  --crit-soft: #F8E1DE;
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1618; --surface: #132327; --surface-2: #192D32; --fg: #E3EEEF; --muted: #92A9AD;
+    --line: #25393D; --accent: #52C5CE; --accent-ink: #062428; --accent-soft: #163A3F;
+    --good: #5CC98A; --warn: #E0A84A; --crit: #F08A7E; --crit-soft: #3A1F1C; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B1618; --surface: #132327; --surface-2: #192D32; --fg: #E3EEEF; --muted: #92A9AD;
+  --line: #25393D; --accent: #52C5CE; --accent-ink: #062428; --accent-soft: #163A3F;
+  --good: #5CC98A; --warn: #E0A84A; --crit: #F08A7E; --crit-soft: #3A1F1C; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body);
+  padding-block: 20px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.stage { max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.stage-head h1 { font: 700 18px/1.2 var(--font-display); margin: 0 0 4px; }
+.stage-head p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.switcher { display: flex; flex-wrap: wrap; gap: 6px; }
+.switcher button {
+  font: 500 12px var(--font-body); padding: 6px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+}
+.switcher button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.phone {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 22px; overflow: hidden;
+  min-height: 720px; display: flex; flex-direction: column;
+}
+.screen { flex: 1; padding: 20px 16px 12px; display: flex; flex-direction: column; gap: 14px; }
+.top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.top h2 { font: 700 24px/1.15 var(--font-display); margin: 0; }
+.top .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.back { border: 0; background: var(--surface-2); color: var(--fg); border-radius: 8px; padding: 6px 10px; font: 500 13px var(--font-body); cursor: pointer; }
+.sync { font-size: 11px; font-weight: 500; padding: 4px 8px; border-radius: 6px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.state-tag { font: 500 11px var(--font-body); color: var(--muted); }
+.state-tag code { font-family: ui-monospace, Menlo, monospace; color: var(--accent); }
+.card { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; text-align: left; width: 100%; font: inherit; color: inherit; cursor: pointer; }
+.card h3 { font: 600 12px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.big { font: 700 30px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.big small { font: 500 13px var(--font-body); color: var(--muted); margin-left: 4px; }
+.meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); }
+.stages { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 10px; gap: 2px; }
+.stages i { display: block; height: 100%; }
+.s-deep { background: var(--accent); } .s-light { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); } .s-rem { background: var(--warn); } .s-awake { background: var(--line); }
+.spark { width: 100%; height: 36px; margin-top: 8px; display: block; }
+.spark polyline, .chart polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.row .day { width: 64px; font-weight: 600; font-size: 14px; }
+.row .day span { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.row .track { flex: 1; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+.row .track i { display: block; height: 100%; background: var(--accent); }
+.row .val { width: 54px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; }
+.list { display: flex; flex-direction: column; gap: 8px; }
+.chart { width: 100%; height: 170px; display: block; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart text { fill: var(--muted); font: 10px var(--font-body); }
+.chart rect { fill: var(--accent); }
+.chart rect.today { fill: var(--accent); }
+.chart rect.past { fill: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.stat b { display: block; font: 700 18px var(--font-display); font-variant-numeric: tabular-nums; }
+.stat span { font-size: 11px; color: var(--muted); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); background: var(--surface); }
+.tabs button { border: 0; background: none; padding: 14px 8px; font: 500 13px var(--font-body); color: var(--muted); cursor: pointer; }
+.tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 2px 0 var(--accent); }
+.note { padding: 28px 18px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; flex: 1; justify-content: center; }
+.note h3 { font: 700 18px var(--font-display); margin: 0; }
+.note p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 30ch; }
+.note .icon { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font: 700 20px var(--font-display); }
+.note.err .icon { background: var(--crit-soft); color: var(--crit); }
+.btn { border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font: 600 14px var(--font-body); padding: 10px 16px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--line); }
+.skel { background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; animation: sh 1.4s infinite linear; border-radius: 12px; }
+@keyframes sh { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+@media (max-width: 440px) { .phone { border-radius: 16px; } }
+</style>
+
+<div class="stage">
+  <div class="stage-head">
+    <h1>Health Dashboard</h1>
+    <p>Android, reads Health Connect. Fake data. Tap the cards and rows. Use the switcher to see each screen state.</p>
+  </div>
+  <div class="switcher" role="group" aria-label="Screen state" id="switcher"></div>
+  <div class="phone">
+    <div class="screen" id="screen"></div>
+    <nav class="tabs" aria-label="Main">
+      <button id="tab-summary">Summary</button>
+      <button id="tab-history">History</button>
+    </nav>
+  </div>
+</div>
+
+<script>
+// Fake data. Steps for 7 days (today last), heart rate samples every 2 hours, one night of sleep.
+var DAYS = [
+  { d: 'Thu', n: 26, steps: 7421 }, { d: 'Fri', n: 27, steps: 9810 }, { d: 'Sat', n: 28, steps: 12034 },
+  { d: 'Sun', n: 29, steps: 4120 }, { d: 'Mon', n: 30, steps: 8265 }, { d: 'Tue', n: 1, steps: 10102 },
+  { d: 'Wed', n: 2, steps: 6482 }
+];
+var HR = [58, 56, 57, 71, 84, 76, 92, 68, 74, 81, 66, 61];
+var SLEEP = { total: '7h 12m', deep: 22, light: 48, rem: 22, awake: 8 };
+var GOAL = 8000;
+var STATES = [['ready', 'Ready'], ['loading', 'Loading'], ['empty', 'Empty'], ['error', 'Error'], ['denied', 'Permission denied']];
+var st = { state: 'ready', tab: 'summary', detail: null };
+var NAMES = { ready: 'ready', loading: 'loading', empty: 'empty', error: 'error', denied: 'permissionDenied' };
+
+function $(id) { return document.getElementById(id); }
+function fmt(n) { return n.toLocaleString('en-US'); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+function spark(vals) {
+  var w = 300, h = 36, min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  var pts = vals.map(function (v, i) { return (i * w / (vals.length - 1)).toFixed(1) + ',' + (h - 4 - (v - min) / (max - min) * (h - 8)).toFixed(1); }).join(' ');
+  return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '"/></svg>';
+}
+
+function stateTag() { return '<div class="state-tag">Screen state: <code>' + NAMES[st.state] + '</code></div>'; }
+function header(title, sub, right) { return '<div class="top"><div><h2>' + title + '</h2>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>' + (right || '') + '</div>'; }
+
+function stateView(title) {
+  if (st.state === 'loading') {
+    return header(title, '', '') + stateTag() + '<div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div><div class="skel" style="height:96px"></div>';
+  }
+  if (st.state === 'empty') {
+    return header(title, '', '') + stateTag() + '<div class="note"><div class="icon">0</div><h3>No health records yet</h3><p>Health Connect has no steps, heart rate or sleep to show. Add data there, then refresh.</p><button class="btn" data-act="ready">Refresh</button></div>';
+  }
+  if (st.state === 'error') {
+    return header(title, '', '') + stateTag() + '<div class="note err"><div class="icon">!</div><h3>Could not read Health Connect</h3><p>Something went wrong while reading your data. Nothing was changed. Try again.</p><button class="btn" data-act="ready">Try again</button></div>';
+  }
+  if (st.state === 'denied') {
+    return header(title, '', '') + stateTag() + '<div class="note"><div class="icon">&#9679;</div><h3>Allow access to see your data</h3><p>This app reads steps, heart rate and sleep. It never changes them.</p><button class="btn" data-act="ready">Allow access</button><button class="btn ghost" data-act="settings">Open Health Connect settings</button></div>';
+  }
+  return null;
+}
+
+function summary() {
+  var v = stateView('Today');
+  if (v) return v;
+  var t = DAYS[6], pct = Math.min(100, Math.round(t.steps / GOAL * 100));
+  return header('Today', 'Wed 2 Dec', '<span class="sync">Synced 8 min ago</span>') + stateTag() +
+    '<button class="card" data-open="steps"><h3>Steps</h3><div class="big">' + fmt(t.steps) + '<small>of ' + fmt(GOAL) + '</small></div><div class="bar"><i style="width:' + pct + '%"></i></div><div class="meta">' + pct + '% of daily goal</div></button>' +
+    '<button class="card" data-open="hr"><h3>Heart rate</h3><div class="big">72<small>bpm now</small></div>' + spark(HR) + '<div class="meta">Resting 56 bpm today</div></button>' +
+    '<button class="card" data-open="sleep"><h3>Sleep</h3><div class="big">' + SLEEP.total + '</div><div class="stages"><i class="s-deep" style="flex:' + SLEEP.deep + '"></i><i class="s-light" style="flex:' + SLEEP.light + '"></i><i class="s-rem" style="flex:' + SLEEP.rem + '"></i><i class="s-awake" style="flex:' + SLEEP.awake + '"></i></div><div class="meta">Last night, 22:48 to 06:00</div></button>';
+}
+
+function history() {
+  var v = stateView('History');
+  if (v) return v;
+  var max = Math.max.apply(null, DAYS.map(function (x) { return x.steps; }));
+  var rows = DAYS.slice().reverse().map(function (x, i) {
+    return '<button class="row" data-open="steps"><div class="day">' + (i === 0 ? 'Today' : x.d) + '<span>' + x.n + (x.n > 20 ? ' Nov' : ' Dec') + '</span></div><div class="track"><i style="width:' + Math.round(x.steps / max * 100) + '%"></i></div><div class="val">' + fmt(x.steps) + '</div></button>';
+  }).join('');
+  return header('History', 'Steps, last 7 days', '<span class="sync">Synced 8 min ago</span>') + stateTag() + '<div class="list">' + rows + '</div>';
+}
+
+function stepsChart() {
+  var w = 320, h = 170, pad = 22, max = 14000, bw = 28, gap = (w - 7 * bw) / 8;
+  var out = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Steps per day, last 7 days">';
+  [0, 7000, 14000].forEach(function (g) {
+    var y = h - pad - g / max * (h - pad - 8);
+    out += '<line class="grid" x1="0" x2="' + w + '" y1="' + y + '" y2="' + y + '"/><text x="0" y="' + (y - 3) + '">' + (g / 1000) + 'k</text>';
+  });
+  DAYS.forEach(function (x, i) {
+    var bh = x.steps / max * (h - pad - 8), bx = gap + i * (bw + gap);
+    out += '<rect class="' + (i === 6 ? 'today' : 'past') + '" x="' + bx + '" y="' + (h - pad - bh) + '" width="' + bw + '" height="' + bh + '" rx="4"/><text x="' + (bx + bw / 2) + '" y="' + (h - 6) + '" text-anchor="middle">' + x.d + '</text>';
+  });
+  return out + '</svg>';
+}
+
+function hrChart() {
+  var w = 320, h = 170, pad = 22, min = 40, max = 110;
+  var pts = HR.map(function (v, i) { return (10 + i * (w - 20) / (HR.length - 1)).toFixed(1) + ',' + (h - pad - (v - min) / (max - min) * (h - pad - 8)).toFixed(1); }).join(' ');
+  var out = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Heart rate samples, today">';
+  [50, 80, 110].forEach(function (g) {
+    var y = h - pad - (g - min) / (max - min) * (h - pad - 8);
+    out += '<line class="grid" x1="0" x2="' + w + '" y1="' + y + '" y2="' + y + '"/><text x="0" y="' + (y - 3) + '">' + g + '</text>';
+  });
+  ['00', '06', '12', '18', '22'].forEach(function (t, i) { out += '<text x="' + (10 + i * (w - 20) / 4) + '" y="' + (h - 6) + '" text-anchor="middle">' + t + '</text>'; });
+  return out + '<polyline points="' + pts + '"/></svg>';
+}
+
+function detail() {
+  var v = stateView({ steps: 'Steps', hr: 'Heart rate', sleep: 'Sleep' }[st.detail]);
+  var back = '<button class="back" data-act="back">&#8592; Back</button>';
+  if (v) return back + v;
+  if (st.detail === 'steps') {
+    var avg = Math.round(DAYS.reduce(function (a, x) { return a + x.steps; }, 0) / 7);
+    return back + header('Steps', 'Last 7 days', '') + stateTag() + '<div class="card" style="cursor:default">' + stepsChart() + '</div>' +
+      '<div class="stats"><div class="stat"><b>' + fmt(avg) + '</b><span>Daily average</span></div><div class="stat"><b>12,034</b><span>Best day, Sat</span></div><div class="stat"><b>3 of 7</b><span>Days over goal</span></div></div>';
+  }
+  if (st.detail === 'hr') {
+    return back + header('Heart rate', 'Today, samples every 2 hours', '') + stateTag() + '<div class="card" style="cursor:default">' + hrChart() + '</div>' +
+      '<div class="stats"><div class="stat"><b>56</b><span>Lowest bpm</span></div><div class="stat"><b>71</b><span>Average bpm</span></div><div class="stat"><b>92</b><span>Highest bpm</span></div></div>';
+  }
+  return back + header('Sleep', 'Last night, ' + SLEEP.total, '') + stateTag() +
+    '<div class="card" style="cursor:default"><div class="stages" style="height:14px"><i class="s-deep" style="flex:' + SLEEP.deep + '"></i><i class="s-light" style="flex:' + SLEEP.light + '"></i><i class="s-rem" style="flex:' + SLEEP.rem + '"></i><i class="s-awake" style="flex:' + SLEEP.awake + '"></i></div><div class="meta">22:48 to 06:00</div></div>' +
+    '<div class="stats"><div class="stat"><b>' + SLEEP.deep + '%</b><span>Deep</span></div><div class="stat"><b>' + SLEEP.light + '%</b><span>Light</span></div><div class="stat"><b>' + SLEEP.rem + '%</b><span>REM</span></div></div>';
+}
+
+function render() {
+  $('screen').innerHTML = st.detail ? detail() : (st.tab === 'summary' ? summary() : history());
+  $('tab-summary').setAttribute('aria-current', st.tab === 'summary' ? 'page' : 'false');
+  $('tab-history').setAttribute('aria-current', st.tab === 'history' ? 'page' : 'false');
+  Array.prototype.forEach.call($('switcher').children, function (b) { b.setAttribute('aria-pressed', b.dataset.s === st.state ? 'true' : 'false'); });
+}
+
+$('switcher').innerHTML = STATES.map(function (s) { return '<button type="button" data-s="' + s[0] + '" aria-pressed="false">' + esc(s[1]) + '</button>'; }).join('');
+$('switcher').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) { st.state = b.dataset.s; render(); } });
+$('tab-summary').addEventListener('click', function () { st.tab = 'summary'; st.detail = null; render(); });
+$('tab-history').addEventListener('click', function () { st.tab = 'history'; st.detail = null; render(); });
+$('screen').addEventListener('click', function (e) {
+  var o = e.target.closest('[data-open]'), a = e.target.closest('[data-act]');
+  if (o) { st.detail = o.dataset.open; render(); }
+  else if (a) {
+    if (a.dataset.act === 'back') st.detail = null;
+    else if (a.dataset.act === 'ready') st.state = 'ready';
+    render();
+  }
+});
+render();
+</script>
