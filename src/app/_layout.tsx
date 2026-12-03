@@ -4,11 +4,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
 import { useColors } from '@/constants/theme';
-import { FakeSource } from '@/features/health/data/fake-source';
+import { createHealthRepository } from '@/features/health/data/create-health-repository';
 import { HealthRepositoryProvider } from '@/features/health/data/repository-context';
 
 const queryClient = new QueryClient();
-const repository = new FakeSource();
+const repository = createHealthRepository();
 
 export default function RootLayout() {
   const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;

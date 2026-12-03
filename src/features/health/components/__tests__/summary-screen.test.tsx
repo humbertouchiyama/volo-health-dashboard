@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { StyleSheet } from 'react-native';
 
 import { FakeSource } from '../../data/fake-source';
-import type { HealthRepository } from '../../data/health-repository';
+import { HealthSourceError, type HealthRepository } from '../../data/health-repository';
 import { HealthRepositoryProvider } from '../../data/repository-context';
 import type { RepositoryResult, SleepStage, TodaySummary } from '../../types';
 import { SummaryScreen } from '../summary-screen';
@@ -253,4 +253,59 @@ test.each([
   await screen.findByText('6,482');
   expect(client.getQueryData(['health', 'probe'])).toBeUndefined();
   expect(client.getQueryData(['other'])).toBe('other data');
+});
+
+const SETTINGS = 'Open Health Connect settings';
+
+const stub = (over: Partial<HealthRepository>): HealthRepository => ({
+  getTodaySummary: jest.fn(),
+  requestPermissions: jest.fn(async () => false),
+  ...over,
+});
+
+test('u4 AC 9 a HealthSourceError shows its own message and Try again', async () => {
+  const error = new HealthSourceError('notInstalled');
+  await renderScreen(stub({ getTodaySummary: jest.fn().mockRejectedValue(error) }));
+
+  expect(await screen.findByText(error.message)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  expect(screen.queryByText(ERROR_COPY)).not.toBeOnTheScreen();
+});
+
+test('u4 AC 9 a plain native error shows the generic copy only', async () => {
+  await renderScreen(stub({ getTodaySummary: jest.fn().mockRejectedValue(new Error('raw native text')) }));
+
+  expect(await screen.findByText(ERROR_COPY)).toBeOnTheScreen();
+  expect(screen.queryByText(/raw native text/)).not.toBeOnTheScreen();
+});
+
+test('u4 AC 9 the settings button calls openSettings once', async () => {
+  const openSettings = jest.fn();
+  await renderScreen(stub({ getTodaySummary: jest.fn().mockResolvedValue({ status: 'permissionDenied' }), openSettings }));
+
+  await fireEvent.press(await screen.findByRole('button', { name: SETTINGS }));
+
+  expect(openSettings).toHaveBeenCalledTimes(1);
+});
+
+test('u4 AC 9 FakeSource has no settings button', async () => {
+  await renderScreen(new FakeSource({ scenario: 'permissionDenied' }));
+
+  await screen.findByText('Allow access to see your data');
+  expect(screen.queryByText(SETTINGS)).not.toBeOnTheScreen();
+});
+
+test('u4 a refused request keeps the settings button as the way out', async () => {
+  const repository = stub({
+    getTodaySummary: jest.fn().mockResolvedValue({ status: 'permissionDenied' }),
+    openSettings: jest.fn(),
+  });
+  await renderScreen(repository);
+  await screen.findByRole('button', { name: SETTINGS });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Allow access' }));
+
+  await waitFor(() => expect(repository.getTodaySummary).toHaveBeenCalledTimes(2));
+  expect(await screen.findByRole('button', { name: SETTINGS })).toBeOnTheScreen();
+  expect(repository.requestPermissions).toHaveBeenCalledTimes(1);
 });

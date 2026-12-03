@@ -9,9 +9,10 @@ type StateViewProps = {
   body: string;
   buttonLabel: string;
   onPress: () => void;
+  secondary?: { label: string; onPress: () => void };
 };
 
-export function StateView({ icon, tone = 'accent', title, body, buttonLabel, onPress }: StateViewProps) {
+export function StateView({ icon, tone = 'accent', title, body, buttonLabel, onPress, secondary }: StateViewProps) {
   const colors = useColors();
   const iconColor = tone === 'crit' ? colors.crit : colors.accent;
   const iconBackground = tone === 'crit' ? colors.critSoft : colors.accentSoft;
@@ -26,6 +27,14 @@ export function StateView({ icon, tone = 'accent', title, body, buttonLabel, onP
       <Pressable accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: colors.accent }]}>
         <Text style={[styles.buttonText, { color: colors.accentInk }]}>{buttonLabel}</Text>
       </Pressable>
+      {secondary && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={secondary.onPress}
+          style={[styles.button, styles.ghost, { borderColor: colors.line }]}>
+          <Text style={[styles.buttonText, { color: colors.accent }]}>{secondary.label}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -49,6 +58,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 18, fontWeight: '700', textAlign: 'center' },
   body: { fontSize: 13, lineHeight: 20, textAlign: 'center', maxWidth: 240 },
   button: { borderRadius: Spacing.two, paddingVertical: 10, paddingHorizontal: Spacing.three },
+  ghost: { backgroundColor: 'transparent', borderWidth: 1 },
   buttonText: { fontSize: 14, fontWeight: '600' },
   skeleton: { gap: 14 },
   block: { height: 96, borderRadius: 12 },

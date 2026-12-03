@@ -18,7 +18,10 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "dev.practice.healthdashboard"
+      "package": "dev.practice.healthdashboard",
+      "permissions": ["android.permission.health.READ_STEPS"],
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"],
+      "allowBackup": false
     },
     "web": {
       "output": "server",

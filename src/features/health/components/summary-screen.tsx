@@ -64,6 +64,7 @@ function SummaryBody({ state, refresh }: { state: SummaryState; refresh: () => v
           body="This app reads steps, heart rate and sleep. It never changes them."
           buttonLabel="Allow access"
           onPress={state.request}
+          secondary={state.openSettings && { label: 'Open Health Connect settings', onPress: state.openSettings }}
         />
       );
     case 'ready':
