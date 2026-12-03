@@ -50,7 +50,13 @@ function HistoryBody({ state }: { state: HistoryState }): ReactElement {
     case 'error':
     case 'permissionDenied':
       // Only the empty view calls refresh.
-      return <NotReadyView state={state} refresh={() => state.status === 'empty' && state.refresh()} />;
+      return (
+        <NotReadyView
+          state={state}
+          refresh={() => state.status === 'empty' && state.refresh()}
+          emptyBody="Health Connect has no steps for the last 7 days. Add data there, then refresh."
+        />
+      );
   }
 }
 

@@ -197,6 +197,7 @@ test('AC 5 an ok result with no days is empty', async () => {
   await renderHistory(stub(ok([])).source);
 
   expect(await screen.findByText('No health records yet')).toBeOnTheScreen();
+  expect(screen.getByText('Health Connect has no steps for the last 7 days. Add data there, then refresh.')).toBeOnTheScreen();
 });
 
 test('AC 5 error copy is fixed for a raw error and specific for a source error', async () => {
