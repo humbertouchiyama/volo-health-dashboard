@@ -100,11 +100,14 @@ export class HealthConnectSource implements HealthRepository {
   // Calendar-day steps keep DST days at 23 or 25 hours; Health Connect slices by local day.
   private async readDailySteps(days: number, now: Date): Promise<StepDay[]> {
     const [y, m, d] = [now.getFullYear(), now.getMonth(), now.getDate()];
+    let start = new Date(y, m, d - (days - 1));
+    // A skipped midnight would shift every bucket, so start a day earlier.
+    if (start.getHours() !== 0) start = new Date(y, m, d - days);
     const groups = await aggregateGroupByPeriod({
       recordType: 'Steps',
       timeRangeFilter: {
         operator: 'between',
-        startTime: new Date(y, m, d - (days - 1)).toISOString(),
+        startTime: start.toISOString(),
         endTime: new Date(y, m, d + 1).toISOString(),
       },
       timeRangeSlicer: { period: 'DAYS', length: 1 },

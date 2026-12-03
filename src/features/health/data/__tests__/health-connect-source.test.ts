@@ -265,6 +265,14 @@ describe('HealthConnectSource', () => {
     ]);
   });
 
+  // Discriminates only where a midnight is skipped, e.g. TZ=America/Santiago.
+  test('a step window never starts on a skipped midnight', async () => {
+    await new HealthConnectSource({ now: () => new Date(2026, 8, 12, 12) }).getStepsHistory(7);
+
+    const { startTime } = mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter as { startTime: string };
+    expect(new Date(startTime).getHours()).toBe(0);
+  });
+
   test('u5 AC 9 requestPermissions asks for the three read permissions', async () => {
     await expect(new HealthConnectSource({ now }).requestPermissions()).resolves.toBe(true);
     expect(mocked.requestPermission).toHaveBeenCalledWith(ALL_READS);
