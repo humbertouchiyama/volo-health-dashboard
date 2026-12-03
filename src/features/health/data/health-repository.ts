@@ -1,7 +1,10 @@
-import type { RepositoryResult, TodaySummary } from '../types';
+import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from '../types';
 
 export interface HealthRepository {
   getTodaySummary(): Promise<RepositoryResult<TodaySummary>>;
+  getStepsHistory(days: number): Promise<RepositoryResult<StepsDay[]>>; // ends today, oldest first
+  getHeartRate(date: string): Promise<RepositoryResult<HeartRateSample[]>>; // date: local YYYY-MM-DD
+  getSleep(date: string): Promise<RepositoryResult<SleepSession>>; // latest finished night as of date
   requestPermissions(): Promise<boolean>;
   openSettings?(): void;
 }
