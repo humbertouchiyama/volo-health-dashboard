@@ -39,7 +39,7 @@ export class HealthConnectSource implements HealthRepository {
     return {
       status: 'ok',
       data: {
-        date: toLocalDate(this.now()),
+        date: today.date,
         steps: today.hasData ? today.count : null,
         stepsWeek: days.map(({ date, count }) => ({ date, count })),
         heartRate: [],

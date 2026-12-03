@@ -174,6 +174,17 @@ describe('HealthConnectSource', () => {
     await expect(new HealthConnectSource({ now }).getTodaySummary()).resolves.toEqual({ status: 'empty' });
   });
 
+  test('a read that crosses midnight keeps date and steps on the same day', async () => {
+    const clock = jest.fn(() => new Date(2026, 11, 4, 0, 0)).mockReturnValueOnce(new Date(2026, 11, 3, 23, 59));
+    mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-12-03', 6482)]);
+
+    const result = await new HealthConnectSource({ now: clock }).getTodaySummary();
+
+    if (result.status !== 'ok') throw new Error(`expected ok, got ${result.status}`);
+    expect(result.data.date).toBe('2026-12-03');
+    expect(result.data.steps).toBe(6482);
+  });
+
   test('AC 14 DST week keeps seven consecutive calendar days', async () => {
     mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-03', 100)]);
 
