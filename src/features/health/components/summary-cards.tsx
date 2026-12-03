@@ -4,24 +4,17 @@ import Svg, { Polyline } from 'react-native-svg';
 
 import { Spacing, useColors } from '@/constants/theme';
 
-import { parseLocalDate } from '../data/local-date';
+import { formatDayMonth, weekday } from '../data/local-date';
 import type { DetailMetric } from '../hooks/use-detail';
 import type { HeartRateSample, SleepSession, SleepStage, TodaySummary } from '../types';
 
 export const STEP_GOAL = 8000;
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STAGE_ORDER: SleepStage['kind'][] = ['deep', 'light', 'rem', 'awake', 'unknown'];
 const SPARK = { width: 300, height: 36, padding: 4 };
 
-export function weekday(localDate: string): string {
-  return WEEKDAYS[new Date(...parseLocalDate(localDate)).getDay()];
-}
-
 export function formatDate(localDate: string): string {
-  const [, monthIndex, day] = parseLocalDate(localDate);
-  return `${weekday(localDate)} ${day} ${MONTHS[monthIndex]}`;
+  return `${weekday(localDate)} ${formatDayMonth(localDate)}`;
 }
 
 export function formatTime(instant: string): string {

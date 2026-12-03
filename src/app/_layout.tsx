@@ -19,7 +19,7 @@ export default function RootLayout() {
       <HealthRepositoryProvider repository={repository}>
         <ThemeProvider value={{ ...base, colors: { ...base.colors, background: colors.surface } }}>
           <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" />
+            <Stack.Screen name="(tabs)" />
             <Stack.Screen name="detail/[metric]" />
           </Stack>
           <StatusBar style="auto" />

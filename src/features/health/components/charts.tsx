@@ -4,8 +4,9 @@ import Svg, { Circle, Line, Polyline, Rect, Text as SvgText } from 'react-native
 
 import { useColors } from '@/constants/theme';
 
+import { weekday } from '../data/local-date';
 import type { HeartRateSample, StepsDay } from '../types';
-import { formatCount, weekday } from './summary-cards';
+import { formatCount } from './summary-cards';
 
 // Geometry from docs/mockup.html.
 const WIDTH = 320;

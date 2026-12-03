@@ -6,10 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Spacing, useColors } from '@/constants/theme';
 
 import { useDetail, useRefreshDetail, type DetailData, type DetailMetric, type DetailState } from '../hooks/use-detail';
+import { weekday } from '../data/local-date';
 import type { HeartRateSample, SleepSession, SleepStage, StepsDay } from '../types';
 import { HeartRateChart, StepsChart } from './charts';
 import { NotReadyView } from './state-view';
-import { elapsed, formatCount, formatDuration, formatTime, StageBar, STEP_GOAL, weekday } from './summary-cards';
+import { elapsed, formatCount, formatDuration, formatTime, StageBar, STEP_GOAL } from './summary-cards';
 
 const TITLES: Record<DetailMetric, string> = { steps: 'Steps', 'heart-rate': 'Heart rate', sleep: 'Sleep' };
 
