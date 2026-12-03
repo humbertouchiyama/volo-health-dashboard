@@ -27,6 +27,8 @@ export function useRefreshDetail(metric: DetailMetric): () => void {
 }
 
 export function useDetail(metric: DetailMetric): DetailState {
+  // The React Compiler would cache today's date for the life of the screen.
+  'use no memo';
   const repository = useHealthRepository();
   // Resets every health query, so the summary reads again too.
   const refreshAll = useRefreshSummary();
