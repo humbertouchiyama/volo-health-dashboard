@@ -4,12 +4,13 @@ import { HealthSourceError } from '../data/health-repository';
 import { useHealthRepository } from '../data/repository-context';
 import type { TodaySummary } from '../types';
 
-export type SummaryState =
+export type NotReadyState =
   | { status: 'loading' }
   | { status: 'empty' }
   | { status: 'error'; message: string; retry(): void }
-  | { status: 'permissionDenied'; request(): void; openSettings?(): void }
-  | { status: 'ready'; data: TodaySummary };
+  | { status: 'permissionDenied'; request(): void; openSettings?(): void };
+
+export type SummaryState = NotReadyState | { status: 'ready'; data: TodaySummary };
 
 // Raw error text is never shown or logged (D8).
 export function toErrorMessage(error: unknown): string {

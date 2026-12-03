@@ -1,11 +1,12 @@
-import type { ReactElement } from 'react';
+import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing, useColors } from '@/constants/theme';
 
+import type { DetailMetric } from '../hooks/use-detail';
 import { useRefreshSummary, useSummary, type SummaryState } from '../hooks/use-summary';
-import { LoadingSkeleton, StateView } from './state-view';
+import { NotReadyView } from './state-view';
 import { formatDate, SummaryCards } from './summary-cards';
 
 export function SummaryScreen() {
@@ -30,46 +31,13 @@ export function SummaryScreen() {
   );
 }
 
-// The explicit return type makes tsc fail on an unhandled status.
-function SummaryBody({ state, refresh }: { state: SummaryState; refresh: () => void }): ReactElement {
-  switch (state.status) {
-    case 'loading':
-      return <LoadingSkeleton />;
-    case 'empty':
-      return (
-        <StateView
-          icon="0"
-          title="No health records yet"
-          body="Health Connect has no steps, heart rate or sleep to show. Add data there, then refresh."
-          buttonLabel="Refresh"
-          onPress={refresh}
-        />
-      );
-    case 'error':
-      return (
-        <StateView
-          icon="!"
-          tone="crit"
-          title="Could not read Health Connect"
-          body={state.message}
-          buttonLabel="Try again"
-          onPress={state.retry}
-        />
-      );
-    case 'permissionDenied':
-      return (
-        <StateView
-          icon="●"
-          title="Allow access to see your data"
-          body="This app reads steps, heart rate and sleep. It never changes them."
-          buttonLabel="Allow access"
-          onPress={state.request}
-          secondary={state.openSettings && { label: 'Open Health Connect settings', onPress: state.openSettings }}
-        />
-      );
-    case 'ready':
-      return <SummaryCards data={state.data} />;
-  }
+function openDetail(metric: DetailMetric) {
+  router.push({ pathname: '/detail/[metric]', params: { metric } });
+}
+
+function SummaryBody({ state, refresh }: { state: SummaryState; refresh: () => void }) {
+  if (state.status !== 'ready') return <NotReadyView state={state} refresh={refresh} />;
+  return <SummaryCards data={state.data} onOpen={openDetail} />;
 }
 
 const styles = StyleSheet.create({
