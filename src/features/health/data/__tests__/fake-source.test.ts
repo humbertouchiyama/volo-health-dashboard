@@ -1,4 +1,4 @@
-import type { SleepStage, TodaySummary } from '../../types';
+import type { RepositoryResult, SleepStage, TodaySummary } from '../../types';
 import { FakeSource } from '../fake-source';
 import { toLocalDate } from '../local-date';
 
@@ -199,4 +199,87 @@ test('AC 9 the week is continuous across the March clock change', async () => {
     '2026-03-08',
     '2026-03-09',
   ]);
+});
+
+const reads = {
+  getStepsHistory: (source: FakeSource) => source.getStepsHistory(7),
+  getHeartRate: (source: FakeSource) => source.getHeartRate('2026-12-02'),
+  getSleep: (source: FakeSource) => source.getSleep('2026-12-02'),
+};
+
+describe.each(Object.entries(reads))('u5 AC 10 %s follows the scenario', (_name, read) => {
+  test('ready is ok', async () => {
+    await expect(read(new FakeSource({ now: NOW }))).resolves.toMatchObject({ status: 'ok' });
+  });
+
+  test.each(['empty', 'permissionDenied'] as const)('%s returns that status', async (scenario) => {
+    await expect(read(new FakeSource({ scenario, now: NOW }))).resolves.toStrictEqual({ status: scenario });
+  });
+
+  test('error rejects', async () => {
+    await expect(read(new FakeSource({ scenario: 'error', now: NOW }))).rejects.toThrow(ERROR_MESSAGE);
+  });
+
+  test('requestPermissions lifts permissionDenied', async () => {
+    const source = new FakeSource({ scenario: 'permissionDenied', now: NOW });
+    await source.requestPermissions();
+    await expect(read(source)).resolves.toEqual(await read(new FakeSource({ now: NOW })));
+  });
+});
+
+async function data<T>(result: Promise<RepositoryResult<T>>): Promise<T> {
+  const value = await result;
+  if (value.status !== 'ok') throw new Error(`expected ok, got ${value.status}`);
+  return value.data;
+}
+
+test('u5 AC 10 steps history matches the summary week, its tail and its repetition', async () => {
+  const source = new FakeSource({ now: NOW });
+  const { stepsWeek } = await readySummary();
+
+  expect(await data(source.getStepsHistory(7))).toEqual(stepsWeek);
+
+  const three = await data(source.getStepsHistory(3));
+  expect(three).toHaveLength(3);
+  expect(three).toEqual(stepsWeek.slice(-3));
+
+  const ten = await data(source.getStepsHistory(10));
+  expect(ten).toHaveLength(10);
+  expect(ten.slice(-7)).toEqual(stepsWeek);
+  expect(ten.slice(0, 3)).toEqual([
+    { date: '2026-11-23', count: COUNTS[4] },
+    { date: '2026-11-24', count: COUNTS[5] },
+    { date: '2026-11-25', count: COUNTS[6] },
+  ]);
+});
+
+test('u5 AC 10 heart rate of today matches the summary, another date is empty', async () => {
+  const source = new FakeSource({ now: NOW });
+
+  expect(await data(source.getHeartRate('2026-12-02'))).toEqual((await readySummary()).heartRate);
+  expect(await source.getHeartRate('2026-12-01')).toStrictEqual({ status: 'empty' });
+});
+
+test.each([
+  [22, '2026-12-02', '2026-12-01'],
+  [5, '2026-12-01', '2026-11-30'],
+])('u5 AC 10 at %i:00 sleep matches the summary for today and its end date %s', async (hour, endDate, other) => {
+  const now = new Date(2026, 11, 2, hour, 0);
+  const source = new FakeSource({ now });
+  const { sleep } = await readySummary(now);
+
+  expect(await data(source.getSleep('2026-12-02'))).toEqual(sleep);
+  expect(await data(source.getSleep(endDate))).toEqual(sleep);
+  expect(await source.getSleep(other)).toStrictEqual({ status: 'empty' });
+});
+
+test.each([0, -1, 1.5, Number.NaN])('u5 days %d rejects', async (days) => {
+  await expect(new FakeSource({ now: NOW }).getStepsHistory(days)).rejects.toThrow('whole number of days');
+});
+
+test.each(['2026-12-2', '2026-02-30', 'today', '', '2026-12-02T00:00'])('u5 date "%s" rejects', async (date) => {
+  const source = new FakeSource({ now: NOW });
+
+  await expect(source.getHeartRate(date)).rejects.toThrow('YYYY-MM-DD');
+  await expect(source.getSleep(date)).rejects.toThrow('YYYY-MM-DD');
 });

@@ -1,6 +1,6 @@
 import type { HeartRateSample, RepositoryResult, SleepSession, SleepStage, StepsDay, TodaySummary } from '../types';
 import type { HealthRepository } from './health-repository';
-import { toLocalDate } from './local-date';
+import { assertDayCount, parseLocalDate, toLocalDate } from './local-date';
 
 type FakeScenario = 'ready' | 'empty' | 'error' | 'permissionDenied';
 
@@ -35,20 +35,44 @@ export class FakeSource implements HealthRepository {
   }
 
   async getTodaySummary(): Promise<RepositoryResult<TodaySummary>> {
-    if (!this.granted) return { status: 'permissionDenied' };
-    if (this.scenario === 'empty') return { status: 'empty' };
-    if (this.scenario === 'error') throw new Error('Something went wrong while reading your data.');
-    return { status: 'ok', data: buildSummary(new Date(this.fixedTime ?? Date.now())) };
+    return this.respond(buildSummary);
+  }
+
+  async getStepsHistory(days: number): Promise<RepositoryResult<StepsDay[]>> {
+    assertDayCount(days);
+    return this.respond((now) => buildStepsHistory(now, days));
+  }
+
+  async getHeartRate(date: string): Promise<RepositoryResult<HeartRateSample[]>> {
+    parseLocalDate(date);
+    return this.respond((now) => (date === toLocalDate(now) ? buildHeartRate(now) : null));
+  }
+
+  async getSleep(date: string): Promise<RepositoryResult<SleepSession>> {
+    parseLocalDate(date);
+    return this.respond((now) => {
+      const sleep = buildSleep(now);
+      return date === toLocalDate(now) || date === toLocalDate(new Date(sleep.end)) ? sleep : null;
+    });
   }
 
   async requestPermissions(): Promise<boolean> {
     this.granted = true;
     return true;
   }
+
+  // A null from build means no data for that request.
+  private respond<T>(build: (now: Date) => T | null): RepositoryResult<T> {
+    if (!this.granted) return { status: 'permissionDenied' };
+    if (this.scenario === 'empty') return { status: 'empty' };
+    if (this.scenario === 'error') throw new Error('Something went wrong while reading your data.');
+    const data = build(new Date(this.fixedTime ?? Date.now()));
+    return data === null ? { status: 'empty' } : { status: 'ok', data };
+  }
 }
 
 function buildSummary(now: Date): TodaySummary {
-  const stepsWeek = buildStepsWeek(now);
+  const stepsWeek = buildStepsHistory(now, WEEK_STEPS.length);
   return {
     date: toLocalDate(now),
     steps: stepsWeek[stepsWeek.length - 1].count,
@@ -58,12 +82,12 @@ function buildSummary(now: Date): TodaySummary {
   };
 }
 
-// Noon keeps calendar-day steps clear of DST changes.
-function buildStepsWeek(now: Date): StepsDay[] {
-  return WEEK_STEPS.map((count, i) => {
-    const daysBack = WEEK_STEPS.length - 1 - i;
+// Noon keeps calendar-day steps clear of DST changes. The fixture week repeats backwards.
+function buildStepsHistory(now: Date, days: number): StepsDay[] {
+  return Array.from({ length: days }, (_, i) => {
+    const daysBack = days - 1 - i;
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack, 12);
-    return { date: toLocalDate(day), count };
+    return { date: toLocalDate(day), count: WEEK_STEPS[WEEK_STEPS.length - 1 - (daysBack % WEEK_STEPS.length)] };
   });
 }
 

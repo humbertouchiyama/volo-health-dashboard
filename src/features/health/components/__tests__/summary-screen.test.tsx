@@ -36,6 +36,9 @@ type Result = RepositoryResult<TodaySummary>;
 function stubRepository() {
   return {
     getTodaySummary: jest.fn<Promise<Result>, []>(),
+    getStepsHistory: jest.fn(),
+    getHeartRate: jest.fn(),
+    getSleep: jest.fn(),
     requestPermissions: jest.fn<Promise<boolean>, []>(),
   };
 }
@@ -259,6 +262,9 @@ const SETTINGS = 'Open Health Connect settings';
 
 const stub = (over: Partial<HealthRepository>): HealthRepository => ({
   getTodaySummary: jest.fn(),
+  getStepsHistory: jest.fn(),
+  getHeartRate: jest.fn(),
+  getSleep: jest.fn(),
   requestPermissions: jest.fn(async () => false),
   ...over,
 });
