@@ -8,6 +8,8 @@ import {
   type AggregationGroupResult,
 } from 'react-native-health-connect';
 
+import { createHealthRepository } from '../create-health-repository';
+import { FakeSource } from '../fake-source';
 import { toStepDays } from '../health-connect-mapper';
 import { HealthConnectSource } from '../health-connect-source';
 import { HealthSourceError } from '../health-repository';
@@ -212,5 +214,16 @@ describe('HealthConnectSource', () => {
   test('AC 7 an aggregate rejection rejects getTodaySummary', async () => {
     mocked.aggregateGroupByPeriod.mockRejectedValue(new Error('x'));
     await expect(new HealthConnectSource({ now }).getTodaySummary()).rejects.toThrow('x');
+  });
+});
+
+describe('createHealthRepository', () => {
+  test.each([
+    ['android', undefined, HealthConnectSource],
+    ['android', 'fake', FakeSource],
+    ['ios', undefined, FakeSource],
+    ['web', '', FakeSource],
+  ] as const)('AC 8 %s/%s', (os, src, Cls) => {
+    expect(createHealthRepository(os, src)).toBeInstanceOf(Cls);
   });
 });
