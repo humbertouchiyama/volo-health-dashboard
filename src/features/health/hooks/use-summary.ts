@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { HealthSourceError } from '../data/health-repository';
 import { useHealthRepository } from '../data/repository-context';
 import type { TodaySummary } from '../types';
 
@@ -7,11 +8,12 @@ export type SummaryState =
   | { status: 'loading' }
   | { status: 'empty' }
   | { status: 'error'; message: string; retry(): void }
-  | { status: 'permissionDenied'; request(): void }
+  | { status: 'permissionDenied'; request(): void; openSettings?(): void }
   | { status: 'ready'; data: TodaySummary };
 
 // Raw error text is never shown or logged (D8).
 export function toErrorMessage(error: unknown): string {
+  if (error instanceof HealthSourceError) return error.message;
   return 'Something went wrong while reading your data. Nothing was changed. Try again.';
 }
 
@@ -44,6 +46,7 @@ export function useSummary(): SummaryState {
       return {
         status: 'permissionDenied',
         request: () => void repository.requestPermissions().then(refresh, refresh),
+        ...(repository.openSettings && { openSettings: repository.openSettings.bind(repository) }),
       };
   }
 }
