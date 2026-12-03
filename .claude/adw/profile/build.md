@@ -33,10 +33,8 @@ A native, on-device check (permission dialog, Health Connect data) cannot run in
 ## §7 — Gate files — the tripwire list
 
 ```
-package.json  tsconfig.json  app.json
+package.json  tsconfig.json  app.json  eslint.config.js  jest.config.js
 ```
-
-Add the ESLint config and the Jest config here in the same unit that creates them.
 
 ## §9 — CI coverage
 
