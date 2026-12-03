@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 
 import { Spacing, useColors } from '@/constants/theme';
 
+import { parseLocalDate } from '../data/local-date';
+import type { DetailMetric } from '../hooks/use-detail';
 import type { HeartRateSample, SleepSession, SleepStage, TodaySummary } from '../types';
 
 export const STEP_GOAL = 8000;
@@ -13,25 +15,31 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const STAGE_ORDER: SleepStage['kind'][] = ['deep', 'light', 'rem', 'awake', 'unknown'];
 const SPARK = { width: 300, height: 36, padding: 4 };
 
-export function formatDate(localDate: string): string {
-  // Built from parts: new Date('YYYY-MM-DD') is UTC.
-  const [year, month, day] = localDate.split('-').map(Number);
-  const date = new Date(year, month - 1, day);
-  return `${WEEKDAYS[date.getDay()]} ${day} ${MONTHS[month - 1]}`;
+export function weekday(localDate: string): string {
+  return WEEKDAYS[new Date(...parseLocalDate(localDate)).getDay()];
 }
 
-function formatTime(instant: string): string {
+export function formatDate(localDate: string): string {
+  const [, monthIndex, day] = parseLocalDate(localDate);
+  return `${weekday(localDate)} ${day} ${MONTHS[monthIndex]}`;
+}
+
+export function formatTime(instant: string): string {
   const date = new Date(instant);
   return [date.getHours(), date.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':');
 }
 
-function formatDuration(session: SleepSession): string {
+export function formatDuration(session: SleepSession): string {
   const minutes = Math.round(elapsed(session) / 60_000);
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-function elapsed({ start, end }: { start: string; end: string }): number {
+export function elapsed({ start, end }: { start: string; end: string }): number {
   return Date.parse(end) - Date.parse(start);
+}
+
+export function formatCount(count: number): string {
+  return count.toLocaleString('en-US');
 }
 
 function sparklinePoints(values: number[]): string {
@@ -47,24 +55,24 @@ function sparklinePoints(values: number[]): string {
     .join(' ');
 }
 
-export function SummaryCards({ data }: { data: TodaySummary }) {
+export function SummaryCards({ data, onOpen }: { data: TodaySummary; onOpen: (metric: DetailMetric) => void }) {
   return (
     <>
-      <StepsCard steps={data.steps} />
-      <HeartRateCard samples={data.heartRate} />
-      <SleepCard session={data.sleep} />
+      <StepsCard steps={data.steps} onPress={() => onOpen('steps')} />
+      <HeartRateCard samples={data.heartRate} onPress={() => onOpen('heart-rate')} />
+      <SleepCard session={data.sleep} onPress={() => onOpen('sleep')} />
     </>
   );
 }
 
-function StepsCard({ steps }: { steps: number | null }) {
+function StepsCard({ steps, onPress }: { steps: number | null; onPress: () => void }) {
   const colors = useColors();
-  if (steps === null) return <NoDataCard title="Steps" />;
+  if (steps === null) return <NoDataCard title="Steps" onPress={onPress} />;
   const percent = Math.min(100, Math.round((steps / STEP_GOAL) * 100));
 
   return (
-    <Card title="Steps">
-      <BigValue value={steps.toLocaleString('en-US')} unit={`of ${STEP_GOAL.toLocaleString('en-US')}`} />
+    <Card title="Steps" onPress={onPress}>
+      <BigValue value={formatCount(steps)} unit={`of ${formatCount(STEP_GOAL)}`} />
       <View style={[styles.progress, { backgroundColor: colors.line }]}>
         <View style={[styles.fill, { width: `${percent}%`, backgroundColor: colors.accent }]} />
       </View>
@@ -73,14 +81,14 @@ function StepsCard({ steps }: { steps: number | null }) {
   );
 }
 
-function HeartRateCard({ samples }: { samples: HeartRateSample[] }) {
+function HeartRateCard({ samples, onPress }: { samples: HeartRateSample[]; onPress: () => void }) {
   const colors = useColors();
-  if (samples.length === 0) return <NoDataCard title="Heart rate" />;
+  if (samples.length === 0) return <NoDataCard title="Heart rate" onPress={onPress} />;
   const values = samples.map((sample) => sample.bpm);
   const resting = values.reduce((a, b) => Math.min(a, b));
 
   return (
-    <Card title="Heart rate">
+    <Card title="Heart rate" onPress={onPress}>
       <BigValue value={String(values[values.length - 1])} unit="bpm now" />
       {values.length > 1 && (
         <Svg
@@ -105,11 +113,11 @@ function HeartRateCard({ samples }: { samples: HeartRateSample[] }) {
   );
 }
 
-function SleepCard({ session }: { session: SleepSession | null }) {
-  if (session === null) return <NoDataCard title="Sleep" />;
+function SleepCard({ session, onPress }: { session: SleepSession | null; onPress: () => void }) {
+  if (session === null) return <NoDataCard title="Sleep" onPress={onPress} />;
 
   return (
-    <Card title="Sleep">
+    <Card title="Sleep" onPress={onPress}>
       <BigValue value={formatDuration(session)} />
       <StageBar stages={session.stages} />
       <Meta>{`Last night, ${formatTime(session.start)} to ${formatTime(session.end)}`}</Meta>
@@ -117,7 +125,7 @@ function SleepCard({ session }: { session: SleepSession | null }) {
   );
 }
 
-function StageBar({ stages }: { stages: SleepStage[] }) {
+export function StageBar({ stages, height }: { stages: SleepStage[]; height?: number }) {
   const colors = useColors();
   const stageColors: Record<SleepStage['kind'], string> = {
     deep: colors.accent,
@@ -133,7 +141,7 @@ function StageBar({ stages }: { stages: SleepStage[] }) {
   if (segments.length === 0) return null;
 
   return (
-    <View style={styles.stageBar}>
+    <View style={[styles.stageBar, height !== undefined && { height }]}>
       {segments.map(({ kind, duration }) => (
         <View key={kind} testID={`sleep-stage-${kind}`} style={{ flex: duration, backgroundColor: stageColors[kind] }} />
       ))}
@@ -141,19 +149,22 @@ function StageBar({ stages }: { stages: SleepStage[] }) {
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function Card({ title, onPress, children }: { title: string; onPress: () => void; children: ReactNode }) {
   const colors = useColors();
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface2, borderColor: colors.line }]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={[styles.card, { backgroundColor: colors.surface2, borderColor: colors.line }]}>
       <Text style={[styles.cardTitle, { color: colors.muted }]}>{title}</Text>
       {children}
-    </View>
+    </Pressable>
   );
 }
 
-function NoDataCard({ title }: { title: string }) {
+function NoDataCard({ title, onPress }: { title: string; onPress: () => void }) {
   return (
-    <Card title={title}>
+    <Card title={title} onPress={onPress}>
       <Meta>No data</Meta>
     </Card>
   );

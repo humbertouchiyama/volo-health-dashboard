@@ -1,6 +1,9 @@
+import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing, useColors } from '@/constants/theme';
+
+import type { NotReadyState } from '../hooks/use-summary';
 
 type StateViewProps = {
   icon: string;
@@ -12,7 +15,47 @@ type StateViewProps = {
   secondary?: { label: string; onPress: () => void };
 };
 
-export function StateView({ icon, tone = 'accent', title, body, buttonLabel, onPress, secondary }: StateViewProps) {
+// The explicit return type makes tsc fail on an unhandled status.
+export function NotReadyView({ state, refresh }: { state: NotReadyState; refresh: () => void }): ReactElement {
+  switch (state.status) {
+    case 'loading':
+      return <LoadingSkeleton />;
+    case 'empty':
+      return (
+        <StateView
+          icon="0"
+          title="No health records yet"
+          body="Health Connect has no steps, heart rate or sleep to show. Add data there, then refresh."
+          buttonLabel="Refresh"
+          onPress={refresh}
+        />
+      );
+    case 'error':
+      return (
+        <StateView
+          icon="!"
+          tone="crit"
+          title="Could not read Health Connect"
+          body={state.message}
+          buttonLabel="Try again"
+          onPress={state.retry}
+        />
+      );
+    case 'permissionDenied':
+      return (
+        <StateView
+          icon="●"
+          title="Allow access to see your data"
+          body="This app reads steps, heart rate and sleep. It never changes them."
+          buttonLabel="Allow access"
+          onPress={state.request}
+          secondary={state.openSettings && { label: 'Open Health Connect settings', onPress: state.openSettings }}
+        />
+      );
+  }
+}
+
+function StateView({ icon, tone = 'accent', title, body, buttonLabel, onPress, secondary }: StateViewProps) {
   const colors = useColors();
   const iconColor = tone === 'crit' ? colors.crit : colors.accent;
   const iconBackground = tone === 'crit' ? colors.critSoft : colors.accentSoft;
@@ -39,7 +82,7 @@ export function StateView({ icon, tone = 'accent', title, body, buttonLabel, onP
   );
 }
 
-export function LoadingSkeleton() {
+function LoadingSkeleton() {
   const colors = useColors();
 
   return (
