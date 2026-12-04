@@ -120,7 +120,7 @@ describe('buildActivityView with the design week', () => {
       unit: 'bpm',
       link: 'LINKED TO HEART · LUNG',
       linked: true,
-      sub: 'Bars show daily low to high · dot is resting',
+      sub: 'Bars show daily low to high · dot is resting · dashed line 60',
       reference: 60,
     });
     expect(heart.days).toHaveLength(7);
@@ -245,7 +245,7 @@ describe('buildActivityView with missing data', () => {
 
     expect(built.plan).toBeNull();
     expect(built.steps).toMatchObject({ big: '6,482', unit: '', goal: null, link: '', linked: false, sub: '7-day average 8,319' });
-    expect(built.heart).toMatchObject({ big: '56', reference: null, link: '', linked: false });
+    expect(built.heart).toMatchObject({ big: '56', reference: null, link: '', linked: false, sub: 'Bars show daily low to high · dot is resting' });
     expect(built.sleep).toMatchObject({ big: '7:12', link: '', linked: false });
     expect(built.sessions.map((s) => s.tag)).toEqual([null, null, null]);
     expect(built.sessions).toHaveLength(3);
@@ -371,11 +371,13 @@ describe('the screen', () => {
     await ready();
     await tab('Heart');
 
-    expectTexts('RESTING HEART RATE', '56', 'bpm', 'LINKED TO HEART · LUNG', 'Bars show daily low to high · dot is resting');
+    expectTexts('RESTING HEART RATE', '56', 'bpm', 'LINKED TO HEART · LUNG', 'Bars show daily low to high · dot is resting · dashed line 60');
     expect(drawn('heart-bar')).toBe(7);
     expect(drawn('resting-dot')).toBe(7);
     expect(drawn('step-bar')).toBe(0);
-    expect(tree()).toContain('"RESTING 60"');
+    expect(drawn('goal-line')).toBe(1);
+    // A label on the reference line sat under the last bar: the sub line carries the number.
+    expect(tree()).not.toContain('"RESTING 60"');
     expect(screen.getByRole('tab', { name: 'Heart' }).props.accessibilityState).toEqual({ selected: true });
     expect(tree()).not.toContain('NaN');
   });
@@ -458,7 +460,7 @@ describe('the screen', () => {
     expect(screen.queryByText(/LINKED|TIED|of 8,000|over goal|LIVER/)).toBeNull();
     expect(drawn('goal-line')).toBe(0);
     await tab('Heart');
-    expectTexts('56');
+    expectTexts('56', 'Bars show daily low to high · dot is resting');
     expect(drawn('goal-line')).toBe(0);
   });
 });

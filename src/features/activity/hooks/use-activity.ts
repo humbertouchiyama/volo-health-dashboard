@@ -109,14 +109,16 @@ function heartMetric({ week, targets }: ActivityInput): ActivityView['heart'] {
     high: heart?.highBpm ?? null,
     resting: heart?.restingBpm ?? null,
   }));
+  const reference = targets?.restingReference ?? null;
+  const sub = 'Bars show daily low to high · dot is resting';
   return {
     kicker: 'RESTING HEART RATE',
     big: orDash(days.at(-1)?.resting ?? null),
     unit: 'bpm',
     ...metricLink(targets, 'heart'),
-    sub: 'Bars show daily low to high · dot is resting',
+    sub: reference === null ? sub : `${sub} · dashed line ${reference}`,
     days,
-    reference: targets?.restingReference ?? null,
+    reference,
   };
 }
 

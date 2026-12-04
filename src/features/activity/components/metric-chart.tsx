@@ -123,7 +123,7 @@ function HeartChart({ letters, heart }: { letters: string[]; heart: ActivityView
   const described = days.map((day, i) => `${letters[i]} ${day.resting ?? 'no data'}`).join(', ');
   return (
     <Chart height={CHART_HEIGHT} label={`Resting heart rate, last 7 days: ${described}`}>
-      {reference !== null && <Reference y={y(reference)} label={`RESTING ${reference}`} />}
+      {reference !== null && <Reference y={y(reference)} />}
       {days.map(({ low, high, resting }, i) => {
         const today = i === days.length - 1;
         return [
@@ -193,15 +193,17 @@ function SleepChart({ sleep }: { sleep: ActivityView['sleep'] }) {
   );
 }
 
-// The dashed goal or resting line with its label.
-function Reference({ y, label }: { y: number; label: string }) {
+// The dashed goal or resting line. The heart chart gives no label: the last range bar would cover it.
+function Reference({ y, label }: { y: number; label?: string }) {
   const colors = useColors();
   return (
     <>
       <Line testID="goal-line" x1={0} x2={WIDTH} y1={y} y2={y} stroke={COLORS.goal} strokeWidth={1} strokeDasharray="3 3" />
-      <SvgText x={WIDTH} y={y - 4} textAnchor="end" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
-        {label}
-      </SvgText>
+      {label !== undefined && (
+        <SvgText x={WIDTH} y={y - 4} textAnchor="end" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
+          {label}
+        </SvgText>
+      )}
     </>
   );
 }
