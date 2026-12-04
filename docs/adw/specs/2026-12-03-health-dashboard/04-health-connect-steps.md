@@ -128,8 +128,8 @@ line in `.env.local`; release builds inline the value at build time. `src/app/_l
 
 `"permissions": ["android.permission.health.READ_STEPS"]`, `"allowBackup": false` (D8),
 `"blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE",
-"android.permission.WRITE_EXTERNAL_STORAGE"]` (template leftovers). `SYSTEM_ALERT_WINDOW` stays: the
-debug dev menu uses it.
+"android.permission.WRITE_EXTERNAL_STORAGE"]` (template leftovers). Owner change on PR #8: `SYSTEM_ALERT_WINDOW` is also
+blocked; the debug manifests declare it themselves.
 
 ## Acceptance criteria
 
