@@ -386,3 +386,25 @@ describe('openSettings', () => {
     expect(open).not.toHaveBeenCalled();
   });
 });
+
+describe('AC 15 getLastDataDate', () => {
+  it('is null before a read, the date after an ok week, and survives empty and denied reads', async () => {
+    const s = source();
+    expect(s.getLastDataDate()).toBeNull();
+    lib.queryStatisticsCollectionForQuantity.mockImplementation(async (id: string) =>
+      id === 'HKQuantityTypeIdentifierStepCount'
+        ? [{ startDate: at(1, 0), sumQuantity: { unit: 'count', quantity: 4120 }, sources: [] }]
+        : [],
+    );
+    await expect(s.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'ok' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+
+    lib.queryStatisticsCollectionForQuantity.mockResolvedValue([]);
+    await expect(s.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'empty' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+
+    lib.getRequestStatusForAuthorization.mockResolvedValue(1);
+    await expect(s.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+  });
+});

@@ -62,3 +62,12 @@ test('AC 4 a silent set notifies no one', async () => {
   expect(listener).toHaveBeenCalled();
   expect(result.current).toBe(scenarios.smoke);
 });
+
+test('u7 AC 14 the five connect and blocked states exist, online', () => {
+  const online = { network: 'online' } as const;
+  expect(scenarios['connect-android']).toEqual({ route: '/connect', flags: online });
+  expect(scenarios['connect-ios']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios' } }, flags: online });
+  expect(scenarios['connect-import']).toEqual({ route: '/importing', flags: { ...online, health: 'importing' } });
+  expect(scenarios['activity-denied']).toEqual({ route: '/activity', flags: { ...online, health: 'permissionDenied' } });
+  expect(scenarios['activity-nohc']).toEqual({ route: '/activity', flags: { ...online, health: 'notInstalled' } });
+});

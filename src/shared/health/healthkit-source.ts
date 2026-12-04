@@ -21,6 +21,7 @@ import {
   toWorkouts,
   wakeDate,
 } from './healthkit-mapper';
+import { lastDataDate } from './last-data-date';
 import { toLocalDate } from './local-date';
 import {
   HEALTH_DATA_TYPES,
@@ -65,6 +66,7 @@ async function call<T>(fn: () => T | Promise<T>): Promise<T> {
 
 export class HealthKitSource implements HealthRepository {
   private readonly now: () => Date;
+  private lastData: string | null = null;
 
   constructor(options: { now?: () => Date } = {}) {
     this.now = options.now ?? (() => new Date());
@@ -127,6 +129,7 @@ export class HealthKitSource implements HealthRepository {
       data.sleep !== null ||
       workouts.length > 0 ||
       data.vo2Max !== null;
+    if (hasData) this.lastData = lastDataDate(data);
     return { status: hasData ? 'ok' : 'empty', data };
   }
 
@@ -134,6 +137,10 @@ export class HealthKitSource implements HealthRepository {
     if (!(await this.assertReadable())) return { status: 'permissionDenied' };
     const count = await call(() => this.countHistory(type));
     return count === 0 ? { status: 'empty' } : { status: 'ok', data: count };
+  }
+
+  getLastDataDate(): string | null {
+    return this.lastData;
   }
 
   // u4 contract: unavailable rejects and opens nothing; otherwise Volo's page in iOS Settings (AC 13).

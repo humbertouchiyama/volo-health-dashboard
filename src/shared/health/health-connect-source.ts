@@ -38,6 +38,7 @@ import {
   type StepDay,
 } from './health-connect-mapper';
 import { HealthSourceError, type HealthRepository } from './health-repository';
+import { lastDataDate } from './last-data-date';
 import { parseLocalDate, toLocalDate } from './local-date';
 import { heartDay, zone2Band, zone2Minutes } from './zone2';
 
@@ -66,6 +67,7 @@ const grantedTypes = (granted: Permission[]): HealthDataType[] =>
 export class HealthConnectSource implements HealthRepository {
   private readonly now: () => Date;
   private ready: Promise<void> | null = null;
+  private lastData: string | null = null;
 
   constructor(options: { now?: () => Date } = {}) {
     this.now = options.now ?? (() => new Date());
@@ -95,7 +97,9 @@ export class HealthConnectSource implements HealthRepository {
       const now = this.now();
       const today = toLocalDate(now);
       const dates = lastDates(now, WEEK_DAYS);
-      return this.readWeek(new Set(types), { now, today, dates, band: zone2Band(age) });
+      const result = await this.readWeek(new Set(types), { now, today, dates, band: zone2Band(age) });
+      if (result.status === 'ok') this.lastData = lastDataDate(result.data);
+      return result;
     });
   }
 
@@ -106,6 +110,10 @@ export class HealthConnectSource implements HealthRepository {
       const count = await this.countHistory(type, this.now());
       return count === 0 ? { status: 'empty' } : { status: 'ok', data: count };
     });
+  }
+
+  getLastDataDate(): string | null {
+    return this.lastData;
   }
 
   // The native launch is unguarded, so check status first (D2, f1 u2).

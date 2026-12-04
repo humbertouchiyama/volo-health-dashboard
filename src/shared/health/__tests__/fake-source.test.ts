@@ -210,3 +210,32 @@ describe('AC 14 scenarios', () => {
     await expect(new FakeSource().openSettings()).resolves.toBeUndefined();
   });
 });
+
+describe('AC 15 getLastDataDate', () => {
+  test('is the design date only while access is denied and not requested', async () => {
+    expect(new FakeSource().getLastDataDate()).toBeNull();
+    withHealth('notInstalled');
+    expect(new FakeSource().getLastDataDate()).toBeNull();
+    withHealth('permissionDenied');
+    const source = new FakeSource();
+    expect(source.getLastDataDate()).toBe('2026-11-26');
+    await source.requestAccess();
+    expect(source.getLastDataDate()).toBeNull();
+  });
+});
+
+describe('importing scenario (u7)', () => {
+  test('is ready except heart rate and sleep counts never settle', async () => {
+    withHealth('importing');
+    const source = new FakeSource();
+    await expect(source.getAccess()).resolves.toMatchObject({ status: 'granted' });
+    await expect(source.getHistoryCount('steps')).resolves.toEqual({ status: 'ok', data: 30 });
+    await expect(source.getHistoryCount('workouts')).resolves.toEqual({ status: 'ok', data: 11 });
+    await expect(source.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'ok' });
+
+    const settled = jest.fn();
+    for (const type of ['heartRate', 'sleep'] as const) void source.getHistoryCount(type).then(settled, settled);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settled).not.toHaveBeenCalled();
+  });
+});

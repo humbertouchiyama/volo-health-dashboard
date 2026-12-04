@@ -9,13 +9,19 @@ export type FakeHealthScenario =
   | 'permissionDenied'
   | 'notInstalled'
   | 'updateRequired'
-  | 'error';
+  | 'error'
+  | 'importing';
 export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario; labs?: 'live' | 'pending' | 'seeded' };
 export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {
   smoke: { route: null, flags: { network: 'online' } },
   'shell-today': { route: '/', flags: { network: 'online' } },
+  'connect-android': { route: '/connect', flags: { network: 'online' } },
+  'connect-ios': { route: { pathname: '/connect', params: { platform: 'ios' } }, flags: { network: 'online' } },
+  'connect-import': { route: '/importing', flags: { network: 'online', health: 'importing' } },
+  'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
+  'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
 };
 
 let active: Scenario | null = null;

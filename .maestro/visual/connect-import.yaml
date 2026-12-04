@@ -1,0 +1,12 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/connect-import
+- extendedWaitUntil:
+    visible: "Reading your history"
+    timeout: 180000
+- extendedWaitUntil:
+    visible: "11 SESSIONS"
+    timeout: 30000
+- waitForAnimationToEnd
