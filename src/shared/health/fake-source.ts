@@ -1,4 +1,4 @@
-import type { HeartRateSample, RepositoryResult, SleepSession, SleepStage, StepsDay, TodaySummary } from '../types';
+import type { HeartRateSample, RepositoryResult, SleepSession, SleepStage, StepsDay, TodaySummary } from './types';
 import type { HealthRepository } from './health-repository';
 import { assertDayCount, parseLocalDate, toLocalDate } from './local-date';
 
