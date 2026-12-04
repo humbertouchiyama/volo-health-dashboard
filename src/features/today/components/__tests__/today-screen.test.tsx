@@ -512,6 +512,25 @@ describe('retry and focus', () => {
     await waitFor(() => expect(repository.getWeek).toHaveBeenCalledTimes(2));
   });
 
+  test('a return after midnight with unchanged data moves the date', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 23), advanceTimers: true });
+    const handlers = new Set<(state: AppStateStatus) => void>();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      handlers.add(handler as (state: AppStateStatus) => void);
+      return { remove: () => void handlers.delete(handler as (state: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const saved = cached('offline');
+    const denied = health(async () => ({ status: 'permissionDenied' }));
+    const { result } = await hook(async () => saved, denied.source);
+    await waitFor(() => expect(result.current.status).toBe('offline'));
+    expect(modelOf(result).date).toBe('2026-12-03');
+    jest.setSystemTime(new Date(2026, 11, 4, 7));
+
+    await act(async () => handlers.forEach((handler) => handler('active')));
+
+    await waitFor(() => expect(modelOf(result).date).toBe('2026-12-04'));
+  });
+
   test('a focus while labs is pending starts no health read', async () => {
     let focus!: () => void;
     jest.mocked(useFocusEffect).mockImplementation((effect) => void (focus = effect as () => void));

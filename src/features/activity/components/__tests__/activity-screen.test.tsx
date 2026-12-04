@@ -610,6 +610,20 @@ describe('reads', () => {
     await view.unmount();
     expect(appStateHandlers.size).toBe(0);
   });
+
+  test('AC 6 a return while the read hangs moves the sync age', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 8), advanceTimers: true });
+    const getWeek = reads();
+    await mount(repo({ getWeek }), labsRepo(), <ActivityScreen os="android" />);
+    await ready();
+    getWeek.mockImplementation(() => new Promise<HealthWeekResult>(() => {}));
+    jest.setSystemTime(new Date(2026, 11, 3, 10, 30));
+
+    await act(async () => appStateHandlers.forEach((handler) => handler('active')));
+
+    expect(screen.getByText('HEALTH CONNECT · SYNCED 2 H AGO ›')).toBeOnTheScreen();
+    jest.useRealTimers();
+  });
 });
 
 describe('the route', () => {

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { toLocalDate } from '@/shared/health/local-date';
@@ -47,11 +47,17 @@ export function useToday(): TodayState {
   const health = useHealthWeek(snapshot?.report.profile.chronologicalAge ?? null, { enabled: !labs.isPending });
   const refresh = useRefresh();
   const retry = useCallback(() => refresh(true), [refresh]);
+  // A new date alone must re-render: unchanged data after a return does not.
+  const [, setDay] = useState(() => toLocalDate(new Date()));
   useFocusEffect(
     useCallback(() => {
-      refresh(false);
+      const comeBack = () => {
+        setDay(toLocalDate(new Date()));
+        refresh(false);
+      };
+      comeBack();
       // A new day or new data may have come while the app was away.
-      const subscription = AppState.addEventListener('change', (next) => next === 'active' && refresh(false));
+      const subscription = AppState.addEventListener('change', (next) => next === 'active' && comeBack());
       return () => subscription.remove();
     }, [refresh]),
   );

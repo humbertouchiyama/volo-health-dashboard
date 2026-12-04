@@ -253,7 +253,10 @@ export function useActivity(): ActivityState {
 
 function useRefreshOnReturn(): void {
   const client = useQueryClient();
+  // A pending or failed read changes no data, and the sync age must still move on a return.
+  const [, setReturns] = useState(0);
   const refresh = useCallback(() => {
+    setReturns((count) => count + 1);
     const options = { cancelRefetch: false };
     void client.refetchQueries({ queryKey: HEALTH_WEEK_KEY, type: 'active' }, options);
     void client.refetchQueries({ queryKey: GRANTED_KEY }, options);

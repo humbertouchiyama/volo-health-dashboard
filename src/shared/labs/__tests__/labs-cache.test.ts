@@ -109,6 +109,24 @@ test('AC 7 openDb rejecting gives a working memory cache', async () => {
   expect(await cache.read(A)).toEqual(entry);
 });
 
+test('AC 7 a passing open failure is tried again and reaches the file', async () => {
+  const env = fakeEnv();
+  jest.mocked(env.deps.openDb).mockRejectedValueOnce(new Error('busy'));
+  const cache = createLabsCache(env.deps);
+  expect(await cache.read(A)).toBeNull();
+  await cache.write(entry);
+  expect(env.state.row?.base_url).toBe(A);
+});
+
+test('AC 7 a file unreadable after its reset is not opened or reset again', async () => {
+  const env = fakeEnv({ probeFailures: 2 });
+  const cache = createLabsCache(env.deps);
+  await cache.write(entry);
+  await cache.read(A);
+  expect(env.deps.openDb).toHaveBeenCalledTimes(2);
+  expect(env.deps.deleteDb).toHaveBeenCalledTimes(1);
+});
+
 test('AC 7 a row from another base URL reads as null', async () => {
   const env = fakeEnv();
   const cache = createLabsCache(env.deps);

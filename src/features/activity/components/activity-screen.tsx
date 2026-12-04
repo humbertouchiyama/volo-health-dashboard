@@ -24,6 +24,7 @@ export function sourceLine(os: string, syncedAt: number, now: number): string {
 }
 
 export function ActivityScreen({ os = Platform.OS }: { os?: string }): ReactElement {
+  'use no memo'; // a kept SourceLine element would skip the clock read inside it
   const state = useActivity();
   switch (state.status) {
     case 'loading':

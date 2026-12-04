@@ -33,7 +33,7 @@ const CREATE =
 
 const validSavedAt = (s: string) => ISO_INSTANT.test(s) && Number.isFinite(Date.parse(s));
 
-// Session-only cache, used when SQLCipher is unavailable (spec 06 AC 7).
+// Memory-only cache, used when the encrypted one cannot be used (spec 06 AC 7).
 export function createMemoryLabsCache(): LabsCache {
   let entry: CacheEntry | null = null;
   return {
@@ -59,7 +59,7 @@ async function getOrCreateKey(deps: LabsCacheDeps): Promise<string> {
   return key;
 }
 
-// Returns null when the binary has no SQLCipher: fail closed, never write plaintext (spec 06 AC 7).
+// Null means memory for good: no SQLCipher, or unreadable after a reset. Never plaintext (spec 06 AC 7).
 async function openEncrypted(deps: LabsCacheDeps): Promise<CacheDb | null> {
   const key = await getOrCreateKey(deps);
   for (let attempt = 0; ; attempt += 1) {
@@ -71,9 +71,9 @@ async function openEncrypted(deps: LabsCacheDeps): Promise<CacheDb | null> {
     }
     try {
       await db.execAsync('SELECT count(*) FROM sqlite_master');
-    } catch (e) {
+    } catch {
       await db.closeAsync().catch(() => {});
-      if (attempt > 0) throw e;
+      if (attempt > 0) return null;
       await deps.deleteDb();
       continue;
     }
@@ -84,10 +84,14 @@ async function openEncrypted(deps: LabsCacheDeps): Promise<CacheDb | null> {
 
 export function createLabsCache(deps: LabsCacheDeps): LabsCache {
   let opened: Promise<{ db: CacheDb } | { memory: LabsCache }> | null = null;
+  const standIn = createMemoryLabsCache();
   const backend = () =>
     (opened ??= openEncrypted(deps).then(
-      (db) => (db ? { db } : { memory: createMemoryLabsCache() }),
-      () => ({ memory: createMemoryLabsCache() }),
+      (db) => (db ? { db } : { memory: standIn }),
+      () => {
+        opened = null; // a passing failure: the next call tries the file again
+        return { memory: standIn };
+      },
     ));
 
   return {
