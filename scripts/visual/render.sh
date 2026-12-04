@@ -9,6 +9,8 @@ MAESTRO="$HOME/.maestro/bin/maestro"
 OUT=.cache/visual
 BG=0A0A0C
 OVERLAY=com.android.internal.display.cutout.emulation.noCutout
+# The Pixel_8 image draws its cutout from this overlay; it has no noCutout overlay.
+DEVICE_OVERLAY=com.android.internal.emulation.pixel_8
 ANIMS=(window_animation_scale transition_animation_scale animator_duration_scale)
 
 S=""
@@ -17,6 +19,9 @@ REVERSED=0
 SIZED=0
 ANIM_SAVED=0
 OVERLAY_ON=0
+DEVICE_OVERLAY_OFF=0
+IMMERSIVE_SAVED=0
+SAVED_IMMERSIVE=""
 SAVED_ANIMS=()
 
 find_serial() {
@@ -80,6 +85,16 @@ restore() {
   fi
   if [ "$OVERLAY_ON" = 1 ]; then
     adb -s "$S" shell cmd overlay disable "$OVERLAY"
+  fi
+  if [ "$DEVICE_OVERLAY_OFF" = 1 ]; then
+    adb -s "$S" shell cmd overlay enable "$DEVICE_OVERLAY"
+  fi
+  if [ "$IMMERSIVE_SAVED" = 1 ]; then
+    if [ -z "$SAVED_IMMERSIVE" ] || [ "$SAVED_IMMERSIVE" = "null" ]; then
+      adb -s "$S" shell settings delete secure immersive_mode_confirmations >/dev/null
+    else
+      adb -s "$S" shell settings put secure immersive_mode_confirmations "$SAVED_IMMERSIVE"
+    fi
   fi
   exit "$rc"
 }
@@ -149,10 +164,18 @@ ANIM_SAVED=1
 for a in "${ANIMS[@]}"; do
   adb -s "$S" shell settings put global "$a" 0
 done
-if adb -s "$S" shell cmd overlay list | tr -d '\r' | grep -qF "[ ] $OVERLAY"; then
+overlays="$(adb -s "$S" shell cmd overlay list | tr -d '\r')"
+if grep -qxF "[ ] $OVERLAY" <<<"$overlays"; then
   adb -s "$S" shell cmd overlay enable "$OVERLAY"
   OVERLAY_ON=1
 fi
+if grep -qxF "[x] $DEVICE_OVERLAY" <<<"$overlays"; then
+  adb -s "$S" shell cmd overlay disable "$DEVICE_OVERLAY"
+  DEVICE_OVERLAY_OFF=1
+fi
+SAVED_IMMERSIVE="$(adb -s "$S" shell settings get secure immersive_mode_confirmations | tr -d '\r')"
+IMMERSIVE_SAVED=1
+adb -s "$S" shell settings put secure immersive_mode_confirmations confirmed
 
 for state in "$@"; do
   if ! "$MAESTRO" --device "$S" test ".maestro/visual/$state.yaml"; then
