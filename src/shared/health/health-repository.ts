@@ -1,19 +1,19 @@
-import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from './types';
+import type { HealthAccess, HealthWeekResult, HistoryType, RepositoryResult } from './types';
 
 export interface HealthRepository {
-  getTodaySummary(): Promise<RepositoryResult<TodaySummary>>;
-  getStepsHistory(days: number): Promise<RepositoryResult<StepsDay[]>>; // ends today, oldest first
-  getHeartRate(date: string): Promise<RepositoryResult<HeartRateSample[]>>; // date: local YYYY-MM-DD
-  getSleep(date: string): Promise<RepositoryResult<SleepSession>>; // latest finished night as of date
-  requestPermissions(): Promise<boolean>;
-  openSettings?(): Promise<void>;
+  getAccess(): Promise<HealthAccess>;
+  requestAccess(): Promise<HealthAccess>;
+  getWeek(options: { age: number | null }): Promise<HealthWeekResult>;
+  getHistoryCount(type: HistoryType): Promise<RepositoryResult<number>>; // last 30 local days
+  openSettings(): Promise<void>; // rejects HealthSourceError and opens nothing when unavailable (f1 u2)
 }
 
-export type HealthSourceErrorReason = 'notInstalled' | 'updateRequired';
+export type HealthSourceErrorReason = 'notInstalled' | 'updateRequired' | 'unsupported';
 
 const MESSAGES: Record<HealthSourceErrorReason, string> = {
   notInstalled: 'Health Connect is not installed on this phone. Install it from the Play Store, then try again.',
   updateRequired: 'Install or update Health Connect from the Play Store, then try again.',
+  unsupported: 'This device has no health data store.',
 };
 
 // Message is safe to show: it never carries native text or health values.
