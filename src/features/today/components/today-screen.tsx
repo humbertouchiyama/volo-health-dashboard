@@ -1,4 +1,4 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,8 +19,7 @@ import { TodayLoading, TodayMessage, TodayOffline } from './today-states';
 const FINE_PRINT = '#7A7C84';
 const PEER_LINE = '#5C5F68';
 
-// u10 adds /age; the cast keeps typed routes green until then.
-const openAge = () => router.push('/age' as Href);
+const openAge = () => router.push('/age');
 const openArea = (id: AreaId) => router.push(`/area/${id}`);
 const openActivity = () => router.push('/activity');
 

@@ -77,3 +77,7 @@ test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
   expect(resolveScenario('scores', true)).toEqual({ route: '/scores', flags });
   expect(resolveScenario('area', true)).toEqual({ route: '/area/liver', flags });
 });
+
+test('u10 the VOLO Age state resolves with the Today flags', () => {
+  expect(resolveScenario('bio-age', true)).toEqual({ route: '/age', flags: scenarios.today.flags });
+});

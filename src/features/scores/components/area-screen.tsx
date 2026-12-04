@@ -8,10 +8,10 @@ import { Fonts, useColors } from '@/constants/theme';
 import { formatDayMonth } from '@/shared/health/local-date';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { percentileForAge, scoreChange, STATUS_COLOR, type AreaId } from '@/shared/scores/score-status';
+import { ScoreStateView } from '@/shared/ui/score-state-view';
 
 import { useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
 import { DistributionCurve, DriverBars, HistoryChart } from './area-charts';
-import { ScoreStateView } from './scores-screen';
 
 const FINE_PRINT = '#7A7C84';
 

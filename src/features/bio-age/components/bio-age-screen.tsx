@@ -1,0 +1,211 @@
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
+
+import { Fonts, useColors } from '@/constants/theme';
+import { AGE_COLOR, ageDelta, signedTenth } from '@/shared/scores/age-delta';
+import { DISCLAIMER } from '@/shared/scores/disclaimer';
+import { ScoreStateView } from '@/shared/ui/score-state-view';
+
+import { useBioAge, type BioAgeState, type BioAgeView } from '../hooks/use-bio-age';
+import { AgeRuler, AreaTrack, PaceChart } from './age-charts';
+
+// Design-only colors from BioAge.dc.html.
+const ROW_LINE = '#16171A';
+const LEVER_BORDER = '#3A2F1E';
+const FINE_PRINT = '#7A7C84';
+
+const goBack = () => router.dismissTo('/');
+const openArea = (id: string) => router.push({ pathname: '/area/[id]', params: { id } });
+
+export function BioAgeScreen() {
+  const state = useBioAge();
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
+      <View style={styles.bar}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to today" onPress={goBack} style={styles.back}>
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
+        <Text style={[styles.eyebrow, { color: colors.muted }]}>VOLO™ AGE</Text>
+      </View>
+      <Body state={state} bottom={insets.bottom} />
+    </View>
+  );
+}
+
+function Body({ state, bottom }: { state: BioAgeState; bottom: number }) {
+  switch (state.status) {
+    case 'loading':
+    case 'error':
+    case 'empty':
+      return <ScoreStateView state={state} />;
+    case 'ready':
+      return <Ready data={state.data} bottom={bottom} />;
+  }
+}
+
+function Ready({ data, bottom }: { data: BioAgeView; bottom: number }) {
+  const { years, chronologicalYears: age, pace, areas, lever } = data;
+  return (
+    <ScrollView
+      testID="bio-age-ready"
+      contentContainerStyle={[styles.content, { paddingBottom: 32 + bottom }]}
+      showsVerticalScrollIndicator={false}>
+      <Hero years={years} age={age} />
+      <AgeRuler bio={years} age={age} />
+      {pace && <Pace pace={pace} />}
+      <Heading>BY AREA · VS YOUR AGE</Heading>
+      {areas.map((area) => (
+        <AreaRow key={area.id} area={area} age={age} />
+      ))}
+      <Lever lever={lever} />
+      <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
+    </ScrollView>
+  );
+}
+
+function Hero({ years, age }: { years: number; age: number }) {
+  const colors = useColors();
+  const diff = ageDelta(years, age);
+  const compared = diff === 0 ? `SAME AS ${age}` : `${Math.abs(diff).toFixed(1)} ${diff > 0 ? 'OLDER' : 'YOUNGER'} THAN ${age}`;
+  const color = diff === 0 ? colors.muted : diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
+  return (
+    <View style={styles.hero}>
+      <Text testID="bio-age-years" style={[styles.years, { color: colors.fg }]}>
+        {years.toFixed(1)}
+      </Text>
+      <View style={styles.heroSide}>
+        <Text style={[styles.unit, { color: colors.textBody }]}>biological years</Text>
+        <Text style={[styles.compared, { color }]}>{compared}</Text>
+      </View>
+    </View>
+  );
+}
+
+function Pace({ pace }: { pace: NonNullable<BioAgeView['pace']> }) {
+  const colors = useColors();
+  const biology = ageDelta(pace.biologicalYears, 0);
+  const color = biology === 0 ? colors.fg : biology > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
+  return (
+    <>
+      <Heading>{`PACE OF AGEING · SINCE ${pace.sinceMonth}`}</Heading>
+      <View style={styles.columns}>
+        <View style={styles.column}>
+          <Change label="CALENDAR" years={pace.calendarYears} color={colors.fg} />
+        </View>
+        <View style={[styles.column, styles.divided, { borderLeftColor: colors.line }]}>
+          <Change label="YOUR BIOLOGY" years={pace.biologicalYears} color={color} />
+        </View>
+      </View>
+      <PaceChart points={pace.points} />
+    </>
+  );
+}
+
+function Change({ label, years, color }: { label: string; years: number; color: string }) {
+  const colors = useColors();
+  return (
+    <>
+      <Text style={[styles.small, { color: colors.muted }]}>{label}</Text>
+      <Text style={[styles.changeValue, { color }]}>
+        {`${signedTenth(years)} `}
+        <Text style={[styles.yrs, { color: colors.muted }]}>yrs</Text>
+      </Text>
+    </>
+  );
+}
+
+function Heading({ children }: { children: string }) {
+  const colors = useColors();
+  return (
+    <Text accessibilityRole="header" style={[styles.heading, { color: colors.muted, borderBottomColor: colors.line }]}>
+      {children}
+    </Text>
+  );
+}
+
+function AreaRow({ area, age }: { area: BioAgeView['areas'][number]; age: number }) {
+  const colors = useColors();
+  const diff = ageDelta(area.bioAge, age);
+  const value = area.bioAge.toFixed(1);
+  const compared = diff === 0 ? 'same as your age' : `${Math.abs(diff).toFixed(1)} years ${diff > 0 ? 'older' : 'younger'}`;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${area.name}, VOLO Age ${value}, ${compared}`}
+      onPress={() => openArea(area.id)}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      <Text style={[styles.name, { color: colors.fg }]}>{area.name}</Text>
+      <AreaTrack bioAge={area.bioAge} age={age} />
+      <View style={styles.values}>
+        <Text style={[styles.value, { color: colors.fg }]}>{value}</Text>
+        <Text style={[styles.small, { color: diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger }]}>{signedTenth(diff)}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+function Lever({ lever }: { lever: BioAgeView['lever'] }) {
+  const colors = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => openArea(lever.areaId)}
+      style={({ pressed }) => [styles.lever, pressed && styles.pressed]}>
+      <Text style={styles.leverTitle}>BIGGEST LEVER</Text>
+      <Text style={[styles.leverText, { color: colors.textSoft }]}>{lever.text}</Text>
+    </Pressable>
+  );
+}
+
+// Sizes from BioAge.dc.html.
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 10, paddingHorizontal: 12 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
+  content: { paddingTop: 12, paddingHorizontal: 20 },
+  hero: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  years: { fontFamily: Fonts.extraLight, fontSize: 92, lineHeight: 83, letterSpacing: -3.68, marginTop: -1, marginBottom: 1 },
+  heroSide: { paddingBottom: 8 },
+  unit: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
+  compared: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
+  heading: {
+    fontFamily: Fonts.monoMedium,
+    fontSize: 11,
+    lineHeight: 14.5,
+    letterSpacing: 1.1,
+    marginTop: 26,
+    paddingBottom: 8,
+    borderBottomWidth: 1,
+  },
+  columns: { flexDirection: 'row', paddingTop: 14, paddingBottom: 4 },
+  column: { width: '50%' },
+  divided: { paddingLeft: 14, borderLeftWidth: 1 },
+  small: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
+  changeValue: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 32.5, marginTop: 1 },
+  yrs: { fontFamily: Fonts.light, fontSize: 13 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 44,
+    borderBottomWidth: 1,
+    borderBottomColor: ROW_LINE,
+    boxSizing: 'content-box',
+  },
+  name: { width: 92, fontFamily: Fonts.regular, fontSize: 14, lineHeight: 17.5 },
+  values: { width: 70, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'baseline', gap: 7 },
+  value: { fontFamily: Fonts.light, fontSize: 16, lineHeight: 20, fontVariant: ['tabular-nums'] },
+  lever: { marginTop: 22, padding: 16, borderWidth: 1, borderColor: LEVER_BORDER, borderRadius: 8 },
+  leverTitle: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, color: AGE_COLOR.older },
+  leverText: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22.5, marginTop: 8 },
+  disclaimer: { fontFamily: Fonts.regular, fontSize: 12, lineHeight: 18, color: FINE_PRINT, marginTop: 18 },
+  pressed: { opacity: 0.7 },
+});
