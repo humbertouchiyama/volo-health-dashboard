@@ -183,6 +183,12 @@ describe('toSleepNights', () => {
     expect(nights[1].stages).toEqual([{ kind: 'unknown', start: new Date(2026, 11, 2, 23, 0, 20).toISOString(), end: iso(3, 6) }]);
   });
 
+  it('AC 9: a cluster with no asleep sample is not a night', () => {
+    const nights = toSleepNights([sleep(1, at(1, 23), at(2, 6), PHONE), sleep(2, at(3, 9), at(3, 9, 5), WATCH)]);
+    expect(nights.map((n) => n.minutes)).toEqual([420]);
+    expect(pickNight(nights, '2026-12-03')?.minutes).toBe(420);
+  });
+
   it('AC 9: a tie goes to the smaller id', () => {
     const [night] = toSleepNights([sleep(1, at(2, 23, 30), at(3, 6, 30), 'b.app'), sleep(1, at(2, 23), at(3, 6), 'a.app')]);
     expect(night).toMatchObject({ start: iso(2, 23), end: iso(3, 6), minutes: 420 });

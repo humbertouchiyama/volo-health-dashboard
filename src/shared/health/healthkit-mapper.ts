@@ -130,7 +130,8 @@ export function toSleepNights(samples: readonly SleepRecord[]): SleepSession[] {
     clusters[clusters.length - 1].push(sample);
     clusterEnd = Math.max(clusterEnd, sample.endDate.getTime());
   }
-  return clusters.map(toNight);
+  // A cluster with no asleep sample is not a night: it would displace a real one.
+  return clusters.filter((cluster) => cluster.some((s) => ASLEEP.has(s.value))).map(toNight);
 }
 
 function toNight(cluster: SleepRecord[]): SleepSession {
