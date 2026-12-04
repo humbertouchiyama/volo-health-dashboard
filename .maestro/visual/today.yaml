@@ -1,0 +1,13 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/today
+- extendedWaitUntil:
+    visible: "Welcome back, Luke."
+    timeout: 180000
+# The date line shows the fake week's day only after the health read lands.
+- extendedWaitUntil:
+    visible: "Thu 3 Dec.*|THU 3 DEC.*"
+    timeout: 30000
+- waitForAnimationToEnd

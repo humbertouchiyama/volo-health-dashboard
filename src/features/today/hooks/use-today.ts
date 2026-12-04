@@ -1,0 +1,74 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
+
+import { toLocalDate } from '@/shared/health/local-date';
+import type { HealthWeekResult } from '@/shared/health/types';
+import { HEALTH_WEEK_KEY, useHealthWeek } from '@/shared/health/use-health-week';
+import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import type { LabsReport } from '@/shared/labs/types';
+
+export type TodayActivity = {
+  // null = no value; 0 is a value
+  steps: number | null;
+  zone2Today: number | null;
+  zone2Week: number | null;
+  sleepMinutes: number | null;
+  restingBpm: number | null;
+};
+export type TodayModel = { date: string; report: LabsReport; activity: TodayActivity };
+export type TodayState =
+  | { status: 'loading' }
+  | { status: 'empty'; retry(): void }
+  | { status: 'error'; retry(): void }
+  | { status: 'offline'; model: TodayModel; savedAt: string; activityReadAt: string | null; retry(): void } // ISO instants
+  | { status: 'ready'; model: TodayModel };
+
+export function toActivity(result: HealthWeekResult | undefined): TodayActivity {
+  const data = result && result.status !== 'permissionDenied' ? result.data : null;
+  const day = data?.days.at(-1);
+  const zone2 = data?.days.flatMap((d) => (d.zone2Minutes === null ? [] : [d.zone2Minutes])) ?? [];
+  return {
+    steps: day?.steps ?? null,
+    zone2Today: day?.zone2Minutes ?? null,
+    zone2Week: zone2.length ? zone2.reduce((sum, minutes) => sum + minutes, 0) : null,
+    sleepMinutes: data?.sleep?.minutes ?? null,
+    restingBpm: day?.heart?.restingBpm ?? null,
+  };
+}
+
+export function useToday(): TodayState {
+  // The compiler would freeze the device date read below.
+  'use no memo';
+  const repository = useLabsRepository();
+  const labs = useQuery({ queryKey: LABS_QUERY_KEY, queryFn: () => repository.getReport(), retry: false });
+  const snapshot = labs.data;
+  const health = useHealthWeek(snapshot?.report.profile.chronologicalAge ?? null, { enabled: !labs.isPending });
+  const refresh = useRefresh();
+  const retry = useCallback(() => refresh(true), [refresh]);
+  useFocusEffect(useCallback(() => refresh(false), [refresh]));
+
+  if (!snapshot) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
+  if (snapshot.report.tests.length === 0) return { status: 'empty', retry };
+
+  const result = health.isError ? undefined : health.data;
+  const data = result && result.status !== 'permissionDenied' ? result.data : null;
+  const activity = toActivity(result);
+  const model = { date: data?.today ?? toLocalDate(new Date()), report: snapshot.report, activity };
+  if (snapshot.source !== 'cache' || snapshot.reason !== 'offline') return { status: 'ready', model };
+  const read = Object.values(activity).some((value) => value !== null);
+  return { status: 'offline', model, savedAt: snapshot.savedAt, activityReadAt: read ? (data?.readAt ?? null) : null, retry };
+}
+
+// Reads the cache, not hook state, so the focus callback stays stable and cannot loop.
+function useRefresh(): (cancelRefetch: boolean) => void {
+  const client = useQueryClient();
+  return useCallback(
+    (cancelRefetch: boolean) => {
+      const settled = client.getQueryState(LABS_QUERY_KEY)?.status !== 'pending';
+      void client.refetchQueries({ queryKey: LABS_QUERY_KEY }, { cancelRefetch });
+      if (settled) void client.refetchQueries({ queryKey: HEALTH_WEEK_KEY, type: 'active' }, { cancelRefetch });
+    },
+    [client],
+  );
+}

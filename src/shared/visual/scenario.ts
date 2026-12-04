@@ -17,6 +17,9 @@ export type Scenario = { route: Href | null; flags: ScenarioFlags };
 export const scenarios: Record<string, Scenario> = {
   smoke: { route: null, flags: { network: 'online' } },
   'shell-today': { route: '/', flags: { network: 'online' } },
+  today: { route: '/', flags: { network: 'online' } },
+  'today-loading': { route: '/', flags: { network: 'online', labs: 'pending' } },
+  'today-offline': { route: '/', flags: { network: 'offline', labs: 'seeded', health: 'earlyMorning' } },
   'connect-android': { route: '/connect', flags: { network: 'online' } },
   'connect-ios': { route: { pathname: '/connect', params: { platform: 'ios' } }, flags: { network: 'online' } },
   'connect-import': { route: '/importing', flags: { network: 'online', health: 'importing' } },

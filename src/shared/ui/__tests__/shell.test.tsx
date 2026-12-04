@@ -5,12 +5,12 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StyleSheet } from 'react-native';
 
 import Activity from '@/app/(tabs)/activity';
-import Today from '@/app/(tabs)/index';
 import Labs from '@/app/(tabs)/labs';
 import Scores from '@/app/(tabs)/scores';
 import TabsLayout from '@/app/(tabs)/_layout';
 import RootLayout from '@/app/_layout';
 import { Fonts, useColors } from '@/constants/theme';
+import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
 
 // Access is granted, so the shell draws its tabs and never opens Connect.
 jest.mock('@/shared/health/create-health-repository', () => ({
@@ -33,6 +33,8 @@ jest.mock('expo-splash-screen', () => ({
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
 
+// Today lives in a feature, which shared code never imports.
+const Today = () => <TabPlaceholder title="Today" />;
 const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,
