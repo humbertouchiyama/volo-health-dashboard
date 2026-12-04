@@ -2,7 +2,7 @@
 
 Practice app for a React Native interview. Expo SDK 58, React Native 0.88, TypeScript, Expo Router.
 Reads Android Health Connect data, shows it, syncs to a fake API. Rules: `docs/architecture.md`.
-Sections §19 to §24 are not used.
+§23 (visual verify) is in build.md. §19 to §22 and §24 are not used.
 
 ## §1 — Identity and layout
 
@@ -59,6 +59,14 @@ Single-package Expo app. No backend, no monorepo.
 - Never run `expo prebuild` or `expo run:android` in a worktree. A device build happens only in the main checkout, by the owner.
 - Diff adds an npm dependency: `npx expo install <dep>` from `$WT`'s root, never `npm install` (it skips the SDK-compatible version).
 
+> **Exception, intent volo-v2 (owner answer Q2).** The run builds the debug APK on AVD `Pixel_8`
+> itself. Built once by the u1 implementer, from the u1 worktree after its gates pass and before
+> §3.2a; after u1 merges into `adw/volo-v2`, rebuild only when the stamp differs from that branch.
+> From the worktree root, in the background with one blocking wait:
+> `R="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"; S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && adb -s "$S" install -r android/app/build/outputs/apk/debug/app-debug.apk`
+> then write the stamp: `mkdir -p "$R/.claude/adw/visual" && printf '*\n' > "$R/.claude/adw/visual/.gitignore" && printf '%s %s\n' "$(git rev-parse HEAD)" "$(cat package-lock.json app.json | shasum -a 256 | cut -c1-64)" > "$R/.claude/adw/visual/devbuild.txt"`.
+> `android/` stays in that worktree and goes with it. Never the main checkout, never the phone.
+
 ## §8 — Blast-radius paths
 
 Fall back to comment-only when applied remediation touched any of these:
@@ -90,3 +98,5 @@ for f in <paths>; do [ -f "$f" ] || { echo "VERIFY missing $f"; exit 1; }; done 
 - `.cache/export` inside a worktree: delete after gate 4.
 - `.expo/`, `node_modules/`: ignored, removed with the worktree.
 - `android/` and `ios/`: generated in the main checkout only. Never touched by cleanup.
+- `.cache/visual/` (renders and `metro.log`, per worktree: removed with it).
+- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild.txt`; gitignored; cleanup never touches it).
