@@ -44,7 +44,7 @@ No `.github/` workflows. **No CI runs on any PR**: the gates in §5 are the only
 
 | Domain | Match |
 |---|---|
-| health data | `react-native-health-connect\|readRecords\|aggregateRecord\|requestPermission\|HealthKit` |
+| health data | `react-native-health-connect\|readRecords\|aggregateRecord\|aggregateGroupByPeriod\|requestPermission\|HealthKit\|react-native-healthkit\|requestAuthorization\|query(Category\|Quantity\|Statistics\|Workout)` |
 | secrets and storage | `SecureStore\|AsyncStorage\|token\|Authorization` |
 | logging | `console\.(log\|info\|warn\|error\|debug)` |
 | date/TZ | `new Date\(\|toISOString\|getTimezoneOffset\|Intl\.` |

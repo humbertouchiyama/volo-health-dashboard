@@ -1,7 +1,7 @@
 # Repo profile: health-dashboard
 
 Practice app for a React Native interview. Expo SDK 58, React Native 0.88, TypeScript, Expo Router.
-Reads Android Health Connect and iOS HealthKit data and shows it; labs come from a fake API. Rules: `docs/architecture.md`.
+Reads Android Health Connect and iOS HealthKit data and shows it; labs come from an API (a fake one unless `EXPO_PUBLIC_LABS_API_URL` is set). Rules: `docs/architecture.md`.
 §23 (visual verify) is in build.md. §19 to §22 and §24 are not used.
 
 ## §1 — Identity and layout
