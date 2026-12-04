@@ -40,6 +40,9 @@ export function potentialLabelX(youX: number, potX: number): number {
   return youX >= 66 ? youX - 36 : youX + 36;
 }
 
+// The YOU label stays whole when the marker sits on an edge.
+export const youLabelX = (youX: number) => Math.max(10, Math.min(340, youX));
+
 export function historyGeometry(scores: number[]) {
   const lo = Math.min(195, ...scores) - 4;
   const hi = Math.max(205, ...scores) + 4;
@@ -75,7 +78,7 @@ export function DistributionCurve({ score, potential, color, label }: CurveProps
         </SvgText>
         <Line x1={youX} x2={youX} y1={12} y2={124} stroke={color} strokeWidth={1.5} />
         <Circle cx={youX} cy={youY} r={4.5} fill={colors.surface} stroke={color} strokeWidth={2} />
-        <SvgText x={youX} y={8} fill={color} {...text}>
+        <SvgText x={youLabelX(youX)} y={8} fill={color} {...text}>
           YOU
         </SvgText>
       </Svg>
@@ -88,13 +91,13 @@ const signed = (points: number) => `${points > 0 ? '+' : points < 0 ? '−' : ''
 // One link per driver; the bar grows from the centre, 24 points fill a half.
 export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers']; onPress(): void }) {
   const colors = useColors();
-  return drivers.map(({ name, value, points }) => {
+  return drivers.map(({ name, value, points }, i) => {
     const color = points < 0 ? colors.crit : '#3DBE7A';
     const width = Math.min(Math.abs(points) / 24, 1) * 50;
     const size = `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'}`;
     return (
       <Pressable
-        key={name}
+        key={`${i}-${name}`}
         accessibilityRole="link"
         accessibilityLabel={`${name}, ${value}, ${points < 0 ? 'lowers' : 'raises'} by ${size}`}
         onPress={onPress}
@@ -131,9 +134,9 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
           strokeLinejoin="round"
         />
         {points.map(({ x, y, value }, i) => [
-          <Circle key={`${history[i].date}-dot`} cx={x} cy={y} r={3} fill={color} />,
+          <Circle key={`${i}-dot`} cx={x} cy={y} r={3} fill={color} />,
           <SvgText
-            key={`${history[i].date}-value`}
+            key={`${i}-value`}
             x={x}
             y={y - 8}
             textAnchor="middle"
@@ -143,7 +146,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
             {String(value)}
           </SvgText>,
           <SvgText
-            key={`${history[i].date}-month`}
+            key={`${i}-month`}
             x={x}
             y={94}
             textAnchor="middle"

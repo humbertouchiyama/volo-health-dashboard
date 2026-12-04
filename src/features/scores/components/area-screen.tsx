@@ -155,7 +155,7 @@ function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['
       <Heading style={styles.section}>WHAT MOVES IT</Heading>
       {area.actions.map((action, i) => (
         <Pressable
-          key={action}
+          key={`${i}-${action}`}
           accessibilityRole="link"
           onPress={openActivity}
           style={({ pressed }) => [styles.action, { borderBottomColor: colors.line }, pressed && styles.pressed]}>

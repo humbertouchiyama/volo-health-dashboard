@@ -12,7 +12,7 @@ import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
-import { curveGeometry, historyGeometry, potentialLabelX } from '../area-charts';
+import { curveGeometry, historyGeometry, potentialLabelX, youLabelX } from '../area-charts';
 import { AreaScreen } from '../area-screen';
 
 jest.mock('expo-router', () => {
@@ -260,6 +260,12 @@ test('AC 8 the POTENTIAL label stays whole and clear of the YOU marker', () => {
     expect(x - half).toBeGreaterThanOrEqual(0);
     expect(x + half).toBeLessThanOrEqual(350);
   }
+});
+
+test('AC 8 the YOU label stays whole at both edges', () => {
+  expect(youLabelX(curveGeometry(90, 200).youX)).toBe(10);
+  expect(youLabelX(curveGeometry(320, 400).youX)).toBe(340);
+  expect(youLabelX(127.5)).toBe(127.5);
 });
 
 test.each([
