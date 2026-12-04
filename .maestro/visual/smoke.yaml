@@ -1,7 +1,7 @@
 appId: dev.practice.healthdashboard
 ---
 - stopApp
-- clearState
+# render.sh clears app data and sets the Metro host before this flow.
 - openLink: healthdashboard://visual/smoke
 - extendedWaitUntil:
     visible:

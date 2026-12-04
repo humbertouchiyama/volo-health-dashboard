@@ -99,7 +99,6 @@ Files: `src/shared/visual/visual-scenario.tsx`, `src/shared/visual/__tests__/vis
 appId: dev.practice.healthdashboard
 ---
 - stopApp
-- clearState
 - openLink: healthdashboard://visual/smoke
 - extendedWaitUntil:
     visible:
@@ -131,13 +130,14 @@ Functions, in order:
    `render: dev build stale (native inputs changed); renders continue` to stderr. Never exit.
 6. `mkdir -p "$OUT"`. Then `trap restore EXIT`, before anything changes. `restore` undoes only what
    a flag says was done, and keeps the script's exit code: `MPID` set → `pkill -P "$MPID"; kill "$MPID"`;
-   `REVERSED=1` → `adb reverse --remove tcp:8081`; `SIZED=1` → `wm size reset; wm density reset`;
+   `REVERSED=1` → `adb reverse --remove tcp:$PORT`; `PREF_SET=1` → put the app's saved prefs file back (or remove ours); `SIZED=1` → `wm size reset; wm density reset`;
    `ANIM_SAVED=1` → put the three saved animation scales back; `OVERLAY_ON=1` → disable the overlay.
-7. Metro: `lsof -nP -iTCP:8081 -sTCP:LISTEN` busy → `exit 7`. Start, always with the fake source
+7. Metro (run decision: 8082, owner's Metro keeps 8081; `PORT=${VISUAL_PORT:-8082}`): `lsof -nP -iTCP:$PORT -sTCP:LISTEN` busy → `exit 7`. Start, always with the fake source
    (this exact text; the verify greps it):
-   `CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port 8081 --clear >"$OUT/metro.log" 2>&1 &`,
-   `MPID=$!`; poll `curl -s localhost:8081/status` for `packager-status:running` (at most 90 × 2 s),
-   else `exit 7`. `adb -s "$S" reverse tcp:8081 tcp:8081`; `REVERSED=1`.
+   `CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port "$PORT" --clear >"$OUT/metro.log" 2>&1 &`,
+   `MPID=$!`; poll `curl -s localhost:$PORT/status` for `packager-status:running` (at most 90 × 2 s),
+   else `exit 7`. `adb -s "$S" reverse tcp:$PORT tcp:$PORT`; `REVERSED=1`. Before each flow: `pm clear` the app and write
+   `debug_http_host=localhost:$PORT` into its default prefs with `run-as` (the flow has no `clearState`).
 8. Prepare device, saving old values first, setting each flag right after its change:
    `wm size 780x1688`, `wm density 320` (`SIZED=1`);
    `settings put global {window_animation_scale,transition_animation_scale,animator_duration_scale} 0`
@@ -180,7 +180,7 @@ No `sleep`-free busy loops without a bound; no lock file (one emulator, one port
 
 | | |
 |---|---|
-| **Renders** | `bash scripts/visual/render.sh <state>...` from the worktree root. A state is the stem of `.maestro/visual/<state>.yaml` (the `state` column). Boots AVD `Pixel_8` if needed and pins its serial (a phone is also on adb); starts Metro from the worktree with `EXPO_PUBLIC_HEALTH_SOURCE=fake`; sizes the emulator to 390x844 dp at density 320, hides system bars and the cutout; runs each flow (deep link `healthdashboard://visual/<state>`); writes `.cache/visual/<state>.png`; restores the emulator; stops Metro. Exit: 0 ok · 2 usage or no flow · 3 no device · 4 app not installed (shared.md §4) · 5 flow failed · 6 size or calibration wrong · 7 Metro did not start (port 8081 busy: §10). One call renders many states; under 600000 ms for up to 8. Renders use the installed debug APK; a stale-build warning is not a failure. A new state = one `scenarios` entry in `src/shared/visual/scenario.ts` and one flow |
+| **Renders** | `bash scripts/visual/render.sh <state>...` from the worktree root. A state is the stem of `.maestro/visual/<state>.yaml` (the `state` column). Boots AVD `Pixel_8` if needed and pins its serial (a phone is also on adb); starts its own Metro from the worktree with `EXPO_PUBLIC_HEALTH_SOURCE=fake` on host port `$VISUAL_PORT` (default 8082; run decision: 8082, owner's Metro keeps 8081), clears the app's data and points it at that Metro (`debug_http_host` via `run-as`, restored after); sizes the emulator to 390x844 dp at density 320, hides system bars and the cutout (disables the `com.android.internal.emulation.pixel_8` overlay, confirms the immersive prompt); runs each flow (deep link `healthdashboard://visual/<state>`); writes `.cache/visual/<state>.png`; restores the emulator; stops Metro. Exit: 0 ok · 2 usage or no flow · 3 no device · 4 app not installed (shared.md §4) · 5 flow failed · 6 size or calibration wrong · 7 Metro did not start (its port busy: §10). One call renders many states; under 600000 ms for up to 8. Renders use the installed debug APK; a stale-build warning is not a failure. A new state = one `scenarios` entry in `src/shared/visual/scenario.ts` and one flow |
 | **Size** | Render and design are both 780x1688 (390x844 at 2x), no status or navigation bar on either, so a crop uses the same `x,y,w,h` on both. `@x,y,w,h` only when the design draws the area elsewhere |
 | **Compare** | `magick \( "<render>" -crop <w>x<h>+<x>+<y> +repage \) \( "<design or base>" -crop <w>x<h>+<x>+<y> +repage \) -alpha off -metric RMSE -compare -format "%[distortion]\n" info:` prints RMSE on a 0 to 1 scale (0 = identical) |
 | **Side by side** | `magick montage \( "<design or base>" -crop <crop> +repage \) \( "<render>" -crop <crop> +repage \) -tile 2x1 -geometry +8+0 -background '#FF00FF' "<out>.png"` (design left, render right) |
@@ -213,7 +213,7 @@ No `sleep`-free busy loops without a bound; no lock file (one emulator, one port
   exact plugin list, unchanged permissions and the nine `package.json` dependencies; by `grep`, the
   §4 exception, the §18 paths, the `.gitignore` line, the fake source in `render.sh` and no
   `console.` in the visual code; and that the dev-build stamp matches this tree. Then check AC 6's restore by hand once:
-  `adb -s "$S" shell wm size` prints only `Physical size: 1080x2400`; `lsof -iTCP:8081 -sTCP:LISTEN` prints nothing.
+  `adb -s "$S" shell wm size` prints only `Physical size: 1080x2400`; `lsof -iTCP:8082 -sTCP:LISTEN` prints nothing.
 - [ ] PR body `## For your check`: the §23 Blind spots second list; that `expo-network` adds
   `ACCESS_NETWORK_STATE` and `ACCESS_WIFI_STATE` through its own manifest; the HealthKit/Nitro
   compatibility with RN 0.88 is seen on Android only (iOS: no gate, ⚠).

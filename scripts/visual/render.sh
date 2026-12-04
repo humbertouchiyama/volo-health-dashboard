@@ -12,6 +12,9 @@ OVERLAY=com.android.internal.display.cutout.emulation.noCutout
 # The Pixel_8 image draws its cutout from this overlay; it has no noCutout overlay.
 DEVICE_OVERLAY=com.android.internal.emulation.pixel_8
 ANIMS=(window_animation_scale transition_animation_scale animator_duration_scale)
+# Own Metro port: the owner's Metro keeps 8081 (run decision).
+PORT="${VISUAL_PORT:-8082}"
+PREFS="shared_prefs/${APP}_preferences.xml"
 
 S=""
 MPID=""
@@ -23,6 +26,9 @@ DEVICE_OVERLAY_OFF=0
 IMMERSIVE_SAVED=0
 SAVED_IMMERSIVE=""
 SAVED_ANIMS=()
+PREF_SET=0
+HAD_PREFS=0
+SAVED_PREFS=""
 
 find_serial() {
   local s name
@@ -53,6 +59,21 @@ boot() {
   exit 3
 }
 
+# Writes stdin to the app's default prefs file (debug APK, so run-as works).
+write_prefs() {
+  local tmp="/data/local/tmp/visual_prefs.xml"
+  adb -s "$S" shell "cat > $tmp" &&
+    adb -s "$S" shell "run-as $APP mkdir -p shared_prefs && run-as $APP cp $tmp $PREFS"
+  local rc=$?
+  adb -s "$S" shell rm -f "$tmp"
+  return "$rc"
+}
+
+point_app_at_metro() {
+  adb -s "$S" shell pm clear "$APP" >/dev/null &&
+    printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n    <string name="debug_http_host">localhost:%s</string>\n</map>\n' "$PORT" | write_prefs
+}
+
 kill_tree() {
   local child
   for child in $(pgrep -P "$1"); do
@@ -68,7 +89,7 @@ restore() {
     kill_tree "$MPID"
   fi
   if [ "$REVERSED" = 1 ]; then
-    adb -s "$S" reverse --remove tcp:8081 >/dev/null 2>&1
+    adb -s "$S" reverse --remove "tcp:$PORT" >/dev/null 2>&1
   fi
   if [ "$SIZED" = 1 ]; then
     adb -s "$S" shell wm size reset
@@ -85,6 +106,13 @@ restore() {
   fi
   if [ "$OVERLAY_ON" = 1 ]; then
     adb -s "$S" shell cmd overlay disable "$OVERLAY"
+  fi
+  if [ "$PREF_SET" = 1 ]; then
+    if [ "$HAD_PREFS" = 1 ]; then
+      printf '%s\n' "$SAVED_PREFS" | write_prefs
+    else
+      adb -s "$S" shell run-as "$APP" rm -f "$PREFS"
+    fi
   fi
   if [ "$DEVICE_OVERLAY_OFF" = 1 ]; then
     adb -s "$S" shell cmd overlay enable "$DEVICE_OVERLAY"
@@ -133,15 +161,15 @@ fi
 mkdir -p "$OUT"
 trap restore EXIT
 
-if lsof -nP -iTCP:8081 -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "render: port 8081 busy (environment fault, shared.md §10)" >&2
+if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
   exit 7
 fi
-CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port 8081 --clear >"$OUT/metro.log" 2>&1 &
+CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port "$PORT" --clear >"$OUT/metro.log" 2>&1 &
 MPID=$!
 ready=0
 for ((i = 0; i < 90; i++)); do
-  if curl -s localhost:8081/status 2>/dev/null | grep -q 'packager-status:running'; then
+  if curl -s "localhost:$PORT/status" 2>/dev/null | grep -q 'packager-status:running'; then
     ready=1
     break
   fi
@@ -151,7 +179,7 @@ if [ "$ready" != 1 ]; then
   echo "render: Metro did not start (see $OUT/metro.log)" >&2
   exit 7
 fi
-adb -s "$S" reverse tcp:8081 tcp:8081 >/dev/null
+adb -s "$S" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null
 REVERSED=1
 
 adb -s "$S" shell wm size 780x1688
@@ -176,8 +204,17 @@ fi
 SAVED_IMMERSIVE="$(adb -s "$S" shell settings get secure immersive_mode_confirmations | tr -d '\r')"
 IMMERSIVE_SAVED=1
 adb -s "$S" shell settings put secure immersive_mode_confirmations confirmed
+if adb -s "$S" shell run-as "$APP" test -f "$PREFS"; then
+  HAD_PREFS=1
+  SAVED_PREFS="$(adb -s "$S" shell run-as "$APP" cat "$PREFS" | tr -d '\r')"
+fi
+PREF_SET=1
 
 for state in "$@"; do
+  if ! point_app_at_metro; then
+    echo "render: could not point the app at Metro on port $PORT" >&2
+    exit 5
+  fi
   if ! "$MAESTRO" --device "$S" test ".maestro/visual/$state.yaml"; then
     echo "render: flow $state failed" >&2
     exit 5

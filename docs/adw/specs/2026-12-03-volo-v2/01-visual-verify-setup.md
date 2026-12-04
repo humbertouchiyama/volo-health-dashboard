@@ -19,6 +19,7 @@ designs:
 ## Handoff decisions
 
 - Q4 — When does the run build the dev APK: u1 builds and installs it on Pixel_8 from the u1 worktree before its verify, writes the stamp, rebuilds later only if native inputs differ (decided).
+- run decision: 8082, owner's Metro keeps 8081 (render.sh Metro port, overridable by `VISUAL_PORT`).
 
 ## Answers that touch this unit
 
@@ -132,13 +133,16 @@ Brainstormed (superpowers:brainstorming; HARD-GATE satisfied by the owner's gate
   colour, `#0A0A0C`. `render.sh` always starts Metro as `EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start`
   (verify greps it). It creates `.cache/visual/` and installs its restore trap before Metro starts,
   and restores only what it changed: the emulator is back at its own size, density, cutout and
-  animation scales; Metro is stopped.
+  animation scales, the Pixel_8 cutout overlay, the immersive-confirmation setting and the app's
+  `debug_http_host` preference; Metro is stopped.
 - AC 6a: no `console.` in `src/shared/visual` or `src/app/visual` (verify greps it).
 - AC 6b: `<main checkout>/.claude/adw/visual/devbuild.txt` holds the hash of the tree's
   `package-lock.json` + `app.json` (verify compares), and that folder has a `.gitignore` of `*`.
 - AC 7: `render.sh` exit codes: 0 ok · 2 usage or no `.maestro/visual/<state>.yaml` · 3 no device
   (Pixel_8 did not boot) · 4 app not installed · 5 flow failed · 6 size or calibration wrong ·
-  7 Metro did not start (port 8081 busy: an environment fault, §10). `render.sh --boot` boots the
+  7 Metro did not start (its port busy: an environment fault, §10). Metro runs on host port
+  `$VISUAL_PORT`, default 8082 (run decision: 8082, owner's Metro keeps 8081); the app is pointed at it by
+  `debug_http_host` written with `run-as`, and that preference is restored after. `render.sh --boot` boots the
   AVD if needed, prints its serial and exits 0 or 3.
 - AC 8: `render.sh` targets only the Pixel_8 serial (`adb -s`, `maestro --device`), never the
   attached phone.
