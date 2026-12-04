@@ -6,8 +6,8 @@ appId: dev.practice.healthdashboard
 - extendedWaitUntil:
     visible: "Welcome back, Luke."
     timeout: 180000
-# The health read lands after the report.
+# The date line shows the fake week's day only after the health read lands.
 - extendedWaitUntil:
-    visible: "Moved since last test|MOVED SINCE LAST TEST"
+    visible: "Thu 3 Dec.*|THU 3 DEC.*"
     timeout: 30000
 - waitForAnimationToEnd
