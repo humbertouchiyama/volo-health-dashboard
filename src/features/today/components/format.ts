@@ -1,22 +1,9 @@
 import { formatDayMonth, toLocalDate, weekday } from '@/shared/health/local-date';
+import { clockTime } from '@/shared/ui/format';
 
-export const DASH = '—';
-
-const pad = (value: number) => String(value).padStart(2, '0');
-
-export const thousands = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-
-export const hoursMinutes = (minutes: number) => `${Math.floor(minutes / 60)}:${pad(minutes % 60)}`;
-
-export const orDash = (value: number | null, format: (value: number) => string = String) => (value === null ? DASH : format(value));
+export { clockTime, DASH, hoursMinutes, orDash, thousands } from '@/shared/ui/format';
 
 export const introDate = (today: string, drawnOn: string) => `${weekday(today)} ${formatDayMonth(today)} · Test of ${formatDayMonth(drawnOn)}`;
-
-// Instants read as local wall time.
-export function clockTime(instant: string): string {
-  const date = new Date(instant);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export function savedTime(instant: string, today: string): string {
   const day = toLocalDate(new Date(instant));

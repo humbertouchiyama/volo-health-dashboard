@@ -26,6 +26,7 @@ export const scenarios: Record<string, Scenario> = {
   'connect-android': { route: '/connect', flags: { network: 'online' } },
   'connect-ios': { route: { pathname: '/connect', params: { platform: 'ios' } }, flags: { network: 'online' } },
   'connect-import': { route: '/importing', flags: { network: 'online', health: 'importing' } },
+  activity: { route: '/activity', flags: { network: 'online' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
 };

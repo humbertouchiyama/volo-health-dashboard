@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react-native';
 
+import { FakeSource } from '@/shared/health/fake-source';
+
 import {
   getActiveScenario,
   resolveScenario,
@@ -80,4 +82,14 @@ test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
 
 test('u10 the VOLO Age state resolves with the Today flags', () => {
   expect(resolveScenario('bio-age', true)).toEqual({ route: '/age', flags: scenarios.today.flags });
+});
+
+test('u11 AC 17 the Activity state is the ready fake on the design clock', async () => {
+  const scenario = resolveScenario('activity', true);
+  expect(scenario).toEqual({ route: '/activity', flags: scenarios.today.flags });
+  setActiveScenario(scenario);
+
+  const week = await new FakeSource().getWeek({ age: 37 });
+
+  expect(week).toMatchObject({ status: 'ok', data: { today: '2026-12-03' } });
 });
