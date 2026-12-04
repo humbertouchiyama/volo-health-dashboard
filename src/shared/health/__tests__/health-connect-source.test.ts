@@ -34,13 +34,18 @@ jest.mock('react-native-health-connect', () => ({
   openHealthConnectSettings: jest.fn(),
 }));
 
+const length = (inMeters: number) => ({ inMeters, inKilometers: 0, inMiles: 0, inInches: 0, inFeet: 0 });
+
 const mocked = {
   getSdkStatus: jest.mocked(getSdkStatus),
   initialize: jest.mocked(initialize),
   getGrantedPermissions: jest.mocked(getGrantedPermissions),
   requestPermission: jest.mocked(requestPermission),
   aggregateGroupByPeriod: jest.mocked(aggregateGroupByPeriod),
-  aggregateRecord: jest.mocked(aggregateRecord),
+  aggregateRecord: jest.mocked(aggregateRecord) as unknown as jest.Mock<
+    Promise<{ DISTANCE: ReturnType<typeof length>; dataOrigins: string[] }>,
+    [unknown]
+  >,
   openHealthConnectSettings: jest.mocked(openHealthConnectSettings),
   // The native side sends pageToken: null on the last page, which the library type omits.
   readRecords: jest.mocked(readRecords) as unknown as jest.Mock<
@@ -49,7 +54,7 @@ const mocked = {
   >,
 };
 
-const read = (recordType: string) => ({ accessType: 'read', recordType }) as const;
+const read = <T extends string>(recordType: T) => ({ accessType: 'read', recordType }) as const;
 const STEPS_READ = read('Steps');
 const HEART_RATE_READ = read('HeartRate');
 const SLEEP_READ = read('SleepSession');
@@ -115,8 +120,6 @@ const b = (day: string, count: number, origins: string[] = ['com.app']): Aggrega
   endTime: `${day}T23:59`,
   result: { COUNT_TOTAL: count, dataOrigins: origins },
 });
-
-const length = (inMeters: number) => ({ inMeters, inKilometers: 0, inMiles: 0, inInches: 0, inFeet: 0 });
 
 const dates = ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'];
 
@@ -200,7 +203,7 @@ describe('HealthConnectSource', () => {
     });
 
     test('none of the six reads granted is denied', async () => {
-      const writes = [{ accessType: 'write', recordType: 'Steps' }];
+      const writes = [{ accessType: 'write', recordType: 'Steps' } as const];
       mocked.getGrantedPermissions.mockResolvedValue(writes);
       mocked.requestPermission.mockResolvedValue(writes);
       await expect(source().getAccess()).resolves.toEqual({ status: 'denied' });
