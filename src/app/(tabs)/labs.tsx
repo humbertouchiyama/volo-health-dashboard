@@ -1,5 +1,5 @@
-import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
+import { LabsScreen } from '@/features/labs/components/labs-screen';
 
 export default function Labs() {
-  return <TabPlaceholder title="Labs" />;
+  return <LabsScreen />;
 }
