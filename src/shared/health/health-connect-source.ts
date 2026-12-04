@@ -87,31 +87,25 @@ export class HealthConnectSource implements HealthRepository {
   }
 
   async getWeek({ age }: { age: number | null }): Promise<HealthWeekResult> {
-    await this.ensureReady();
-    const types = grantedTypes(await getGrantedPermissions());
-    if (types.length === 0) return { status: 'permissionDenied' };
+    return withFixedError(async () => {
+      await this.ensureReady();
+      const types = grantedTypes(await getGrantedPermissions());
+      if (types.length === 0) return { status: 'permissionDenied' };
 
-    const now = this.now();
-    const today = toLocalDate(now);
-    const dates = lastDates(now, WEEK_DAYS);
-    const band = zone2Band(age);
-    try {
-      return await this.readWeek(new Set(types), { now, today, dates, band });
-    } catch {
-      throw new Error(READ_FAILED); // AC 10: no native text, no values
-    }
+      const now = this.now();
+      const today = toLocalDate(now);
+      const dates = lastDates(now, WEEK_DAYS);
+      return this.readWeek(new Set(types), { now, today, dates, band: zone2Band(age) });
+    });
   }
 
   async getHistoryCount(type: HistoryType): Promise<RepositoryResult<number>> {
-    await this.ensureReady();
-    if (!grantedTypes(await getGrantedPermissions()).includes(type)) return { status: 'permissionDenied' };
-    let count: number;
-    try {
-      count = await this.countHistory(type, this.now());
-    } catch {
-      throw new Error(READ_FAILED);
-    }
-    return count === 0 ? { status: 'empty' } : { status: 'ok', data: count };
+    return withFixedError(async () => {
+      await this.ensureReady();
+      if (!grantedTypes(await getGrantedPermissions()).includes(type)) return { status: 'permissionDenied' };
+      const count = await this.countHistory(type, this.now());
+      return count === 0 ? { status: 'empty' } : { status: 'ok', data: count };
+    });
   }
 
   // The native launch is unguarded, so check status first (D2, f1 u2).
@@ -163,15 +157,24 @@ export class HealthConnectSource implements HealthRepository {
   private async countHistory(type: HistoryType, now: Date): Promise<number> {
     const start = midnight(toLocalDate(now), -(HISTORY_DAYS - 1));
     const end = midnight(toLocalDate(now), 1);
+    const first = toLocalDate(start);
+    // A skipped midnight adds a bucket before the window.
+    const countBuckets = async (recordType: DayGroups) =>
+      countDaysWithData(
+        (await this.readDailyGroups(recordType, HISTORY_DAYS, now)).filter((g) => g.startTime.slice(0, 10) >= first),
+      );
     switch (type) {
       case 'steps':
-        return countDaysWithData(await this.readDailyGroups('Steps', HISTORY_DAYS, now));
+        return countBuckets('Steps');
       case 'heartRate':
-        return countDaysWithData(await this.readDailyGroups('HeartRate', HISTORY_DAYS, now));
+        return countBuckets('HeartRate');
       case 'workouts':
         return dedupeSessions(await readAllRecords('ExerciseSession', start, end)).length;
-      case 'sleep':
-        return countWakeDates(await readAllRecords('SleepSession', start, end));
+      case 'sleep': {
+        // Counted by wake date, so day 1's night starts the evening before.
+        const nights = await readAllRecords('SleepSession', midnight(first, -1), end);
+        return countWakeDates(nights.filter((night) => toLocalDate(new Date(night.endTime)) >= first));
+      }
       case 'vo2Max':
         return (await readAllRecords('Vo2Max', start, end)).length > 0 ? 1 : 0;
     }
@@ -203,6 +206,15 @@ export class HealthConnectSource implements HealthRepository {
       if (this.ready === ready) this.ready = null;
       throw error;
     }
+  }
+}
+
+// AC 10: only our own message leaves a read, never native text or values.
+async function withFixedError<T>(read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    throw error instanceof HealthSourceError ? error : new Error(READ_FAILED);
   }
 }
 

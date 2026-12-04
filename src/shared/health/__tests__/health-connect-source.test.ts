@@ -505,6 +505,12 @@ describe('HealthConnectSource', () => {
     expect(mocked.aggregateRecord).toHaveBeenCalledTimes(1);
   });
 
+  test.each(['initialize', 'getGrantedPermissions'] as const)('AC 10 a rejected %s keeps native text out', async (call) => {
+    mocked[call].mockRejectedValue(new Error('android.os.RemoteException'));
+    await expect(source().getWeek({ age: 37 })).rejects.toThrow(new Error(READ_FAILED));
+    await expect(source().getHistoryCount('steps')).rejects.toThrow(new Error(READ_FAILED));
+  });
+
   test('heart rate reads every page and never sends a falsy token', async () => {
     mocked.getGrantedPermissions.mockResolvedValue([HEART_RATE_READ]);
     mocked.readRecords
@@ -564,6 +570,19 @@ describe('HealthConnectSource', () => {
         SleepSession: [night(at(12, 2, 23), at(12, 3, 6)), night(at(12, 3, 13), at(12, 3, 14))],
       });
       await expect(source().getHistoryCount('sleep')).resolves.toEqual({ status: 'ok', data: 1 });
+    });
+
+    test('a bucket before the window is not counted', async () => {
+      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-03', 10), b('2026-11-04', 10)]);
+      await expect(source().getHistoryCount('steps')).resolves.toEqual({ status: 'ok', data: 1 });
+    });
+
+    test('sleep reads from the evening before day 1 and counts only wake dates in the window', async () => {
+      givenRecords({ SleepSession: [night(at(11, 2, 23), at(11, 3, 6)), night(at(11, 3, 23), at(11, 4, 6))] });
+      await expect(source().getHistoryCount('sleep')).resolves.toEqual({ status: 'ok', data: 1 });
+      expect(callsOf('SleepSession')).toStrictEqual([
+        ['SleepSession', { timeRangeFilter: between(new Date(2026, 10, 3), new Date(2026, 11, 4)) }],
+      ]);
     });
 
     test('vo2Max is 1 with any reading, empty with none', async () => {
