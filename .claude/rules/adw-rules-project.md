@@ -2,7 +2,7 @@
 
 | # | Anti-pattern | How to detect | Severity |
 |---|---|---|---|
-| 1 | Library call outside `data/` | grep `react-native-health-connect` in `src/` outside `src/features/*/data/` | Blocking |
+| 1 | Health library call outside the data layer | grep `react-native-health-connect` and `react-native-healthkit` in `src/` outside `src/shared/health/` and `src/features/*/data/` | Blocking |
 | 2 | Health value or token in a log | grep `console\.` lines in changed files that print records, samples or tokens | Blocking |
 | 3 | Token in `AsyncStorage` | grep `AsyncStorage` in changed files | Blocking |
 | 4 | Screen state as booleans | `isLoading` with `isError` or `hasError` in one hook or component | Warning |
