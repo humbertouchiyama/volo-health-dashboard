@@ -24,7 +24,7 @@ const ACTIVITY = { steps: 6482, zone2Today: 22, zone2Week: 95, sleepMinutes: 432
 const NONE = { steps: null, zone2Today: null, zone2Week: null, sleepMinutes: null, restingBpm: null };
 const model = (over: Partial<TodayModel> = {}): TodayModel => ({ date: '2026-12-03', report: FIXTURE, activity: ACTIVITY, ...over });
 const ready = (over: Partial<TodayModel> = {}): TodayState => ({ status: 'ready', model: model(over) });
-const REASON = "It's the habit most tied to lowering ALT before your 12 Jan draw.";
+const REASON = "It's the habit most linked to lower ALT, and your next draw is Jan 12.";
 const DISCLAIMER = 'Estimates from models in development. Not a diagnosis; review results with your doctor.';
 const SAVED = new Date(2026, 11, 3, 7, 40).toISOString();
 
@@ -73,8 +73,8 @@ describe('AC 4 ready view', () => {
 
     const rows = screen.getAllByTestId(/^mover-/);
     expect(rows.map((row) => row.props.testID)).toEqual(['mover-liver', 'mover-kidney']);
-    for (const text of ['Liver', 'ALT and triglycerides up', '181', '−11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
-    for (const text of ['Kidney', 'eGFR improving, 3rd test in a row', '190', '+4'])
+    for (const text of ['Liver', 'ALT and triglycerides rose', '181', '−11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
+    for (const text of ['Kidney', 'eGFR up for the third test in a row', '190', '+4'])
       expect(within(rows[1]).getByText(text)).toBeOnTheScreen();
   });
 

@@ -29,6 +29,7 @@ export interface Area {
 export interface Marker {
   id: string;
   name: string;
+  description: string;
   unit: string;
   optimalLow: number | null;
   optimalHigh: number;
@@ -63,6 +64,7 @@ export interface LabsReport {
     scoresNote: string;
     ageNote: string;
     biggestLever: string;
+    firstInsight: string;
   };
   plan: {
     stepGoal: number;
