@@ -67,7 +67,7 @@ The app still has v1's light and dark teal theme, system fonts and a text-only S
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | shell-today | 0,1528,780,160 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | baseline | Four tabs Today, Scores, Activity and Labs with line icons on near-black; Today is white with a violet bar above it. |
+| V1 | shell-today | 0,1528,780,160 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | 0.0454 | Four tabs Today, Scores, Activity and Labs with line icons on near-black; Today is white with a violet bar above it. |
 
 No `G` row: the whole shell changes, and the `shell-today` state does not exist at `<BASE>`. Content above the bar is a placeholder and out of scope.
 

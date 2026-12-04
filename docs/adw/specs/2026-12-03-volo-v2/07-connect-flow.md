@@ -118,12 +118,12 @@ Later units (u11) reuse `HealthGate`, `BlockedView` and `sourceName` from `src/s
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | connect-android | 0,0,780,1688 | Connect.png | baseline | Intro with two ring groups labelled HC, VOLO and BLOOD, one lit step dash, and a violet "Connect Health Connect" button |
-| V2 | connect-ios | 0,0,780,1688 | ConnectIOS.png | baseline | Same intro in Apple Health wording, left rings labelled HEALTH |
-| V3 | connect-import | 0,0,780,1688 | ConnectImport.png | baseline | Three lit dashes, steps and workouts green (30 DAYS, 11 SESSIONS), heart rate and sleep reading, VO₂ max queued |
-| V4 | activity-denied | 0,0,780,1688 | StateHealth.png | baseline | Activity tab saying access is off, last data 26 NOV, "Open Health Connect" button |
-| V5 | activity-nohc | 0,0,780,1688 | StateNoHC.png | baseline | Activity tab saying Health Connect needs installing, last data NONE, "Get it on Google Play" button |
-| G1 | shell-today | 0,0,780,1688 | base | baseline | Today is unchanged and no Connect screen appears over it |
+| V1 | connect-android | 0,0,780,1688 | Connect.png | 0.1008 | Intro with two ring groups labelled HC, VOLO and BLOOD, one lit step dash, and a violet "Connect Health Connect" button |
+| V2 | connect-ios | 0,0,780,1688 | ConnectIOS.png | 0.1017 | Same intro in Apple Health wording, left rings labelled HEALTH |
+| V3 | connect-import | 0,0,780,1688 | ConnectImport.png | 0.0670 | Three lit dashes, steps and workouts green (30 DAYS, 11 SESSIONS), heart rate and sleep reading, VO₂ max queued |
+| V4 | activity-denied | 0,0,780,1688 | StateHealth.png | 0.0955 | Activity tab saying access is off, last data 26 NOV, "Open Health Connect" button |
+| V5 | activity-nohc | 0,0,780,1688 | StateNoHC.png | 0.0719 | Activity tab saying Health Connect needs installing, last data NONE, "Get it on Google Play" button |
+| G1 | shell-today | 0,0,780,1688 | base | 0.0001 | Today is unchanged and no Connect screen appears over it |
 
 ## Implementation
 

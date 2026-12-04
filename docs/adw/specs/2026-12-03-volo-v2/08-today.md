@@ -154,13 +154,13 @@ the screen state, so Today has no `permissionDenied` variant; the blocked view l
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | today | 0,0,780,410 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | baseline | Wordmark, LM ring, the date line and the two-tone welcome text. |
-| V2 | today | 0,410,780,696 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | baseline | The radar with eight labelled areas, Liver selected in coral and age 34.6 in the centre; labels follow Today.dc.html. |
-| V3 | today | 0,1106,780,224 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | baseline | The Liver panel reads 181 POOR with Open, above the three-item legend. |
-| V4 | today | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | baseline | Moved since last test heading and the Liver row with sparkline, 181 and a down 11. |
-| V5 | today-loading | 0,0,780,1528 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/StateScores.png | baseline | Header over grey skeleton bars and empty rings. |
-| V6 | today-offline | 0,0,780,1528 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/StateOffline.png | baseline | Amber offline banner saved at 07:40, welcome text, three muted stats and the offline list. |
-| G1 | shell-today | 0,1528,780,160 | base | baseline | The four-tab bar is unchanged, Today still marked. |
+| V1 | today | 0,0,780,410 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | 0.0730 | Wordmark, LM ring, the date line and the two-tone welcome text. |
+| V2 | today | 0,410,780,696 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | 0.0675 | The radar with eight labelled areas, Liver selected in coral and age 34.6 in the centre; labels follow Today.dc.html. |
+| V3 | today | 0,1106,780,224 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | 0.0700 | The Liver panel reads 181 POOR with Open, above the three-item legend. |
+| V4 | today | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Today.png | 0.0723 | Moved since last test heading and the Liver row with sparkline, 181 and a down 11. |
+| V5 | today-loading | 0,0,780,1528 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/StateScores.png | 0.0183 | Header over grey skeleton bars and empty rings. |
+| V6 | today-offline | 0,0,780,1528 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/StateOffline.png | 0.0922 | Amber offline banner saved at 07:40, welcome text, three muted stats and the offline list. |
+| G1 | shell-today | 0,1528,780,160 | base | 0.0001 | The four-tab bar is unchanged, Today still marked. |
 
 Crops measured on the 780x1688 PNGs. Content below the first viewport (second mover, Today block, disclaimer) is not rendered; AC 4 covers it.
 

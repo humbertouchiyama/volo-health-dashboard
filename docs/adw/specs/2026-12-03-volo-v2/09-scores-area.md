@@ -114,14 +114,14 @@ Loading: skeleton blocks, `testID="scores-loading"`. Error: "Could not load your
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | scores | 0,0,780,360 | ScoreMap.png | baseline | The title, share icon, subtitle, two tabs and the 150 / AVG 200 / 250 column head. |
-| V2 | scores | 0,360,780,975 | ScoreMap.png | baseline | Eight area rows, Liver first, each with a coloured dot, potential ring, score and change. |
-| V3 | scores | 0,1340,780,188 | ScoreMap.png | baseline | The legend and the start of the explanation above the tab bar. |
-| V4 | area | 0,0,780,460 | Area.png | baseline | Back, area chips with Liver underlined, and 181 with potential 256. |
-| V5 | area | 0,470,780,370 | Area.png | baseline | "Higher than 19%" and the bell curve with YOU and POTENTIAL markers; axis labels per Area.dc.html. |
-| V6 | area | 0,870,780,590 | Area.png | baseline | Four driver bars, three to the left in coral and Albumin to the right in green. |
-| V7 | area | 0,1480,780,208 | Area.png | baseline | The Last 4 Tests heading and a falling line that starts above the 200 mark and crosses below it; values and months per Area.dc.html. |
-| G1 | today | 0,0,780,1688 | base | baseline | Today looks exactly as before this unit. |
+| V1 | scores | 0,0,780,360 | ScoreMap.png | 0.0608 | The title, share icon, subtitle, two tabs and the 150 / AVG 200 / 250 column head. |
+| V2 | scores | 0,360,780,975 | ScoreMap.png | 0.1086 | Eight area rows, Liver first, each with a coloured dot, potential ring, score and change. |
+| V3 | scores | 0,1340,780,188 | ScoreMap.png | 0.0984 | The legend and the start of the explanation above the tab bar. |
+| V4 | area | 0,0,780,460 | Area.png | 0.0787 | Back, area chips with Liver underlined, and 181 with potential 256. |
+| V5 | area | 0,470,780,370 | Area.png | 0.0532 | "Higher than 19%" and the bell curve with YOU and POTENTIAL markers; axis labels per Area.dc.html. |
+| V6 | area | 0,870,780,590 | Area.png | 0.0743 | Four driver bars, three to the left in coral and Albumin to the right in green. |
+| V7 | area | 0,1480,780,208 | Area.png | 0.0601 | The Last 4 Tests heading and a falling line that starts above the 200 mark and crosses below it; values and months per Area.dc.html. |
+| G1 | today | 0,0,780,1688 | base | 0.0001 | Today looks exactly as before this unit. |
 
 ## Implementation
 

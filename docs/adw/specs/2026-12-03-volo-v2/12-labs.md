@@ -158,10 +158,10 @@ opening the area screen, the real offline switch, iOS.
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | labs | 0,0,780,340 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | baseline | Title Labs, the 42 biomarker line, and four draws with NOV selected before a violet NEXT JAN |
-| V2 | labs | 0,350,780,240 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | baseline | A strip with 8 coral segments at the right, 34 in range, and Out of range underlined on one line |
-| V3 | labs | 0,590,780,480 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | baseline | ALT 52 open with range bar, rising four-dot chart with month labels, and two area chips |
-| V4 | labs | 0,1070,780,458 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | baseline | GGT 41 and Triglycerides 168 rows marked HIGH, then the top of ApoB |
+| V1 | labs | 0,0,780,340 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | 0.0660 | Title Labs, the 42 biomarker line, and four draws with NOV selected before a violet NEXT JAN |
+| V2 | labs | 0,350,780,240 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | 0.0991 | A strip with 8 coral segments at the right, 34 in range, and Out of range underlined on one line |
+| V3 | labs | 0,590,780,480 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | 0.0630 | ALT 52 open with range bar, rising four-dot chart with month labels, and two area chips |
+| V4 | labs | 0,1070,780,458 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/Labs.png | 0.0548 | GGT 41 and Triglycerides 168 rows marked HIGH, then the top of ApoB |
 | G1 | labs | 0,1528,780,160 | base | baseline | The four-tab bar is unchanged, with Labs marked active |
 
 ## Implementation

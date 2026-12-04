@@ -96,12 +96,12 @@ Access states (`checking`, denied, not installed or update required, access erro
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | activity | 0,0,780,200 | Move.png | baseline | The title Activity and a green-dot Health Connect synced line (the time reads just now or minutes, not necessarily 8). |
-| V2 | activity | 0,230,780,500 | Move.png | baseline | The weekly plan shows three rows with day squares and 95 of 150, 1 of 2, 0 of 1. |
-| V3 | activity | 0,770,780,600 | Move.png | baseline | Steps tab shows 6,482 over seven bars with a dashed goal line; day letters and GOAL 8K appear though the design image lacks them. |
-| V4 | activity | 0,1410,780,118 | Move.png | baseline | The Sessions heading with Log session sits just above the tab bar. |
-| G1 | activity-denied | 0,0,780,1688 | base | baseline | The access-off Activity view is unchanged. |
-| G2 | activity-nohc | 0,0,780,1688 | base | baseline | The Health Connect missing view is unchanged. |
+| V1 | activity | 0,0,780,200 | Move.png | 0.0677 | The title Activity and a green-dot Health Connect synced line (the time reads just now or minutes, not necessarily 8). |
+| V2 | activity | 0,230,780,500 | Move.png | 0.0811 | The weekly plan shows three rows with day squares and 95 of 150, 1 of 2, 0 of 1. |
+| V3 | activity | 0,770,780,600 | Move.png | 0.0785 | Steps tab shows 6,482 over seven bars with a dashed goal line; day letters and GOAL 8K appear though the design image lacks them. |
+| V4 | activity | 0,1410,780,118 | Move.png | 0.0851 | The Sessions heading with Log session sits just above the tab bar. |
+| G1 | activity-denied | 0,0,780,1688 | base | 0.0001 | The access-off Activity view is unchanged. |
+| G2 | activity-nohc | 0,0,780,1688 | base | 0.0001 | The Health Connect missing view is unchanged. |
 
 References are in `/Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/`. Heart and Sleep tabs have no PNG; tests and `Move.dc.html` cover them.
 

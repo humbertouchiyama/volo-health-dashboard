@@ -123,10 +123,10 @@ calendar age can clip or overlap a label. The data is the fake API's.
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | bio-age | 0,0,780,460 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | baseline | Back, a large 34.6 with "2.4 younger than 37", and the age ruler with VOLO and YOU markers; tick numbers per BioAge.dc.html. |
-| V2 | bio-age | 0,520,780,480 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | baseline | Pace of ageing: +0.8 beside −1.3 above a rising dashed line and a falling blue line over FEB to NOV. |
-| V3 | bio-age | 0,1030,780,658 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | baseline | By area rows from Brain 29.5 to Kidney 39.0, blue dots left of your age and an amber one right. |
-| G1 | scores | 0,0,780,1688 | base | baseline | The Scores tab looks exactly as before this unit. |
+| V1 | bio-age | 0,0,780,460 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | 0.1087 | Back, a large 34.6 with "2.4 younger than 37", and the age ruler with VOLO and YOU markers; tick numbers per BioAge.dc.html. |
+| V2 | bio-age | 0,520,780,480 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | 0.0643 | Pace of ageing: +0.8 beside −1.3 above a rising dashed line and a falling blue line over FEB to NOV. |
+| V3 | bio-age | 0,1030,780,658 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v2/png/BioAge.png | 0.0583 | By area rows from Brain 29.5 to Kidney 39.0, blue dots left of your age and an amber one right. |
+| G1 | scores | 0,0,780,1688 | base | 0.0001 | The Scores tab looks exactly as before this unit. |
 
 ## Implementation
 
