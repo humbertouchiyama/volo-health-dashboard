@@ -1,5 +1,5 @@
-import { SummaryScreen } from '@/features/health/components/summary-screen';
+import { TodayScreen } from '@/features/today/components/today-screen';
 
-export default function Index() {
-  return <SummaryScreen />;
+export default function TodayRoute() {
+  return <TodayScreen />;
 }

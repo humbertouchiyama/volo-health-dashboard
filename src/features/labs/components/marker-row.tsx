@@ -1,0 +1,121 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+
+import { Fonts, StatusColors, useColors } from '@/constants/theme';
+
+import type { MarkerView } from '../hooks/use-labs';
+
+export const OPTIMAL_BAND = '#2F5A41';
+
+type Props = { marker: MarkerView; open: boolean; onToggle(): void; onArea(id: string): void };
+
+export function MarkerRow({ marker, open, onToggle, onArea }: Props) {
+  const colors = useColors();
+  const { name, value, unit, flag, rangeText, change, bar } = marker;
+  const color = flag === 'IN RANGE' ? StatusColors.excellent : colors.crit;
+  return (
+    <View style={[styles.row, { borderBottomColor: colors.line }]}>
+      <Pressable
+        testID={`marker-${name}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onToggle}
+        style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
+        <View style={styles.titleLine}>
+          <Text style={[styles.name, { color: colors.fg }]}>{name}</Text>
+          <View style={styles.reading}>
+            <Text style={[styles.value, { color }]}>{value}</Text>
+            <Text style={[styles.mono, { color: colors.muted }]}>{unit}</Text>
+          </View>
+        </View>
+        <View style={styles.bar}>
+          <View style={[styles.track, { backgroundColor: colors.lineStrong }]} />
+          <View style={[styles.band, { left: `${bar.bandLeft}%`, width: `${bar.bandWidth}%` }]} />
+          <View style={[styles.mark, { left: `${bar.mark}%`, backgroundColor: color }]} />
+        </View>
+        <View style={styles.legend}>
+          <Text style={[styles.mono, { color: colors.muted }]}>
+            {`OPTIMAL ${rangeText} · `}
+            <Text style={{ color }}>{flag}</Text>
+          </Text>
+          <Text style={[styles.mono, { color: colors.muted }]}>{change}</Text>
+        </View>
+      </Pressable>
+      {open && (
+        <View style={styles.detail}>
+          <History chart={marker.chart} color={color} />
+          <View style={styles.chips}>
+            {marker.areas.map((area) => (
+              <Pressable
+                key={area.id}
+                accessibilityRole="link"
+                hitSlop={{ top: 3, bottom: 3 }}
+                onPress={() => onArea(area.id)}
+                style={({ pressed }) => [styles.chip, { borderColor: colors.lineStrong }, pressed && styles.pressed]}>
+                <Text style={[styles.chipLabel, { color: colors.textSoft }]}>
+                  {`${area.name.toUpperCase()} · STRENGTH ${area.strength}/10`}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function History({ chart, color }: { chart: MarkerView['chart']; color: string }) {
+  const colors = useColors();
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={chart.label}>
+      <Svg width="100%" height={64} viewBox="0 0 350 64">
+        <Rect x={0} y={chart.bandY} width={350} height={chart.bandHeight} fill={OPTIMAL_BAND} fillOpacity={0.25} />
+        <Polyline
+          points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.5}
+          strokeLinejoin="round"
+        />
+        {chart.points.map((p) => (
+          <Circle
+            key={p.x}
+            testID="labs-dot"
+            cx={p.x}
+            cy={p.y}
+            r={p.selected ? 4 : 2.5}
+            fill={p.selected ? colors.surface : color}
+            stroke={color}
+            strokeWidth={1.5}
+          />
+        ))}
+        {chart.points.map((p) => (
+          <SvgText key={p.label + p.x} x={p.x} y={62} textAnchor="middle" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
+            {p.label}
+          </SvgText>
+        ))}
+      </Svg>
+    </View>
+  );
+}
+
+// Sizes from Labs.dc.html.
+const styles = StyleSheet.create({
+  row: { borderBottomWidth: 1 },
+  head: { paddingVertical: 14 },
+  titleLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
+  name: { flexShrink: 1, fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
+  reading: { flexDirection: 'row', alignItems: 'baseline', gap: 3.5 },
+  value: { fontFamily: Fonts.light, fontSize: 18, lineHeight: 22.5, fontVariant: ['tabular-nums'] },
+  mono: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
+  bar: { height: 10, marginTop: 10 },
+  track: { position: 'absolute', left: 0, right: 0, top: 4, height: 1 },
+  band: { position: 'absolute', top: 3, height: 3, backgroundColor: OPTIMAL_BAND },
+  mark: { position: 'absolute', top: 0, width: 2, height: 10, marginLeft: -1 },
+  legend: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 8 },
+  detail: { paddingBottom: 16 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  chip: { paddingVertical: 5, paddingHorizontal: 8, borderWidth: 1, borderRadius: 3 },
+  chipLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.44 },
+  pressed: { opacity: 0.7 },
+});

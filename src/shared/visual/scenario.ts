@@ -1,0 +1,62 @@
+import type { Href } from 'expo-router';
+import { useSyncExternalStore } from 'react';
+
+// Fakes read these per call; u4/u6 add keys (spec 01 D-4).
+export type FakeHealthScenario =
+  | 'ready'
+  | 'earlyMorning'
+  | 'empty'
+  | 'permissionDenied'
+  | 'notInstalled'
+  | 'updateRequired'
+  | 'error'
+  | 'importing';
+export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario; labs?: 'live' | 'pending' | 'seeded' };
+export type Scenario = { route: Href | null; flags: ScenarioFlags };
+
+export const scenarios: Record<string, Scenario> = {
+  smoke: { route: null, flags: { network: 'online' } },
+  'shell-today': { route: '/', flags: { network: 'online' } },
+  today: { route: '/', flags: { network: 'online' } },
+  scores: { route: '/scores', flags: { network: 'online' } },
+  area: { route: '/area/liver', flags: { network: 'online' } },
+  'bio-age': { route: '/age', flags: { network: 'online' } },
+  'today-loading': { route: '/', flags: { network: 'online', labs: 'pending' } },
+  'today-offline': { route: '/', flags: { network: 'offline', labs: 'seeded', health: 'earlyMorning' } },
+  'connect-android': { route: '/connect', flags: { network: 'online' } },
+  'connect-ios': { route: { pathname: '/connect', params: { platform: 'ios' } }, flags: { network: 'online' } },
+  'connect-import': { route: '/importing', flags: { network: 'online', health: 'importing' } },
+  activity: { route: '/activity', flags: { network: 'online' } },
+  'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
+  'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
+  labs: { route: '/labs', flags: { network: 'online' } },
+};
+
+let active: Scenario | null = null;
+const listeners = new Set<() => void>();
+
+export function resolveScenario(state: string | undefined, dev: boolean = __DEV__): Scenario | null {
+  if (!dev || state === undefined || !Object.hasOwn(scenarios, state)) return null;
+  return scenarios[state];
+}
+
+export function setActiveScenario(s: Scenario | null, opts?: { silent?: boolean }): void {
+  active = s;
+  if (opts?.silent) return;
+  listeners.forEach((listener) => listener());
+}
+
+export function getActiveScenario(): Scenario | null {
+  return active;
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function useActiveScenario(): Scenario | null {
+  return useSyncExternalStore(subscribe, getActiveScenario);
+}

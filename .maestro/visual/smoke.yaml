@@ -1,0 +1,10 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/smoke
+- extendedWaitUntil:
+    visible:
+      id: visual-ready
+    timeout: 180000
+- waitForAnimationToEnd

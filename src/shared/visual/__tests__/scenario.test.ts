@@ -1,0 +1,99 @@
+import { act, renderHook } from '@testing-library/react-native';
+
+import { FakeSource } from '@/shared/health/fake-source';
+
+import {
+  getActiveScenario,
+  resolveScenario,
+  scenarios,
+  setActiveScenario,
+  useActiveScenario,
+} from '../scenario';
+
+afterEach(() => setActiveScenario(null));
+
+test('AC 3 resolveScenario returns the smoke scenario in dev', () => {
+  expect(resolveScenario('smoke', true)).toBe(scenarios.smoke);
+  expect(scenarios.smoke.route).toBeNull();
+  expect(scenarios.smoke.flags.network).toBe('online');
+});
+
+test('AC 3 AC 5 resolveScenario returns null for unknown, missing or release', () => {
+  expect(resolveScenario('nope', true)).toBeNull();
+  expect(resolveScenario('toString', true)).toBeNull();
+  expect(resolveScenario(undefined, true)).toBeNull();
+  expect(resolveScenario('smoke', false)).toBeNull();
+});
+
+test('AC 4 set and get round-trip, null clears', () => {
+  setActiveScenario(scenarios.smoke);
+  expect(getActiveScenario()).toBe(scenarios.smoke);
+  setActiveScenario(null);
+  expect(getActiveScenario()).toBeNull();
+});
+
+test('u4 a health flag round-trips', () => {
+  const scenario = { route: null, flags: { network: 'online', health: 'earlyMorning' } } as const;
+  setActiveScenario(scenario);
+  expect(getActiveScenario()?.flags.health).toBe('earlyMorning');
+});
+
+test('AC 4 useActiveScenario re-renders on change', async () => {
+  const { result } = await renderHook(() => useActiveScenario());
+  expect(result.current).toBeNull();
+
+  await act(async () => setActiveScenario(scenarios.smoke));
+
+  expect(result.current).toBe(scenarios.smoke);
+});
+
+test('AC 4 a silent set notifies no one', async () => {
+  const listener = jest.fn();
+  const { result } = await renderHook(() => {
+    listener();
+    return useActiveScenario();
+  });
+  listener.mockClear();
+
+  await act(async () => setActiveScenario(scenarios.smoke, { silent: true }));
+  expect(getActiveScenario()).toBe(scenarios.smoke);
+  expect(listener).not.toHaveBeenCalled();
+  expect(result.current).toBeNull();
+
+  await act(async () => setActiveScenario(scenarios.smoke));
+  expect(listener).toHaveBeenCalled();
+  expect(result.current).toBe(scenarios.smoke);
+});
+
+test('u7 AC 14 the five connect and blocked states exist, online', () => {
+  const online = { network: 'online' } as const;
+  expect(scenarios['connect-android']).toEqual({ route: '/connect', flags: online });
+  expect(scenarios['connect-ios']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios' } }, flags: online });
+  expect(scenarios['connect-import']).toEqual({ route: '/importing', flags: { ...online, health: 'importing' } });
+  expect(scenarios['activity-denied']).toEqual({ route: '/activity', flags: { ...online, health: 'permissionDenied' } });
+  expect(scenarios['activity-nohc']).toEqual({ route: '/activity', flags: { ...online, health: 'notInstalled' } });
+});
+
+test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
+  const { flags } = scenarios.today;
+  expect(resolveScenario('scores', true)).toEqual({ route: '/scores', flags });
+  expect(resolveScenario('area', true)).toEqual({ route: '/area/liver', flags });
+});
+
+test('u10 the VOLO Age state resolves with the Today flags', () => {
+  expect(resolveScenario('bio-age', true)).toEqual({ route: '/age', flags: scenarios.today.flags });
+});
+
+test('u11 AC 17 the Activity state is the ready fake on the design clock', async () => {
+  const scenario = resolveScenario('activity', true);
+  expect(scenario).toEqual({ route: '/activity', flags: scenarios.today.flags });
+  setActiveScenario(scenario);
+
+  const week = await new FakeSource().getWeek({ age: 37 });
+
+  expect(week).toMatchObject({ status: 'ok', data: { today: '2026-12-03' } });
+});
+
+test('u12 AC 15 the Labs state resolves online', () => {
+  expect(resolveScenario('labs', true)).toEqual({ route: '/labs', flags: { network: 'online' } });
+});
