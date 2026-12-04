@@ -14,7 +14,6 @@ import {
   type Vo2MaxRecord,
 } from 'react-native-health-connect';
 
-import { createHealthRepository } from '../create-health-repository';
 import { FakeSource } from '../fake-source';
 import { toStepDays } from '../health-connect-mapper';
 import { HealthConnectSource } from '../health-connect-source';
@@ -642,6 +641,10 @@ describe('HealthConnectSource', () => {
 });
 
 describe('createHealthRepository', () => {
+  // Explicit .ts: jest-expo would resolve the .ios file (spec Design 3).
+  const { createHealthRepository } =
+    jest.requireActual<typeof import('../create-health-repository')>('../create-health-repository.ts');
+
   test.each([
     ['android', undefined, HealthConnectSource],
     ['android', 'fake', FakeSource],

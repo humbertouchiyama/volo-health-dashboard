@@ -8,7 +8,8 @@
     "scheme": "healthdashboard",
     "userInterfaceStyle": "dark",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "dev.practice.healthdashboard"
     },
     "android": {
       "adaptiveIcon": {
@@ -57,6 +58,14 @@
         "expo-sqlite",
         {
           "useSQLCipher": true
+        }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Volo reads your steps, heart rate, sleep, workouts, distance and VO₂ max to estimate your health scores. It never writes to Apple Health.",
+          "NSHealthUpdateUsageDescription": false,
+          "background": false
         }
       ]
     ],
