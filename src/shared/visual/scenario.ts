@@ -10,7 +10,7 @@ export type FakeHealthScenario =
   | 'notInstalled'
   | 'updateRequired'
   | 'error';
-export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario };
+export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario; labs?: 'live' | 'pending' | 'seeded' };
 export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {
