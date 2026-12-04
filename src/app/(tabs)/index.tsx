@@ -1,5 +1,5 @@
-import { SummaryScreen } from '@/features/health/components/summary-screen';
+import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
 
-export default function Index() {
-  return <SummaryScreen />;
+export default function Today() {
+  return <TabPlaceholder title="Today" />;
 }

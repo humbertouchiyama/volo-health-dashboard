@@ -3,8 +3,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 
-import HistoryRoute from '@/app/(tabs)/history';
-
 import { FakeSource } from '../../data/fake-source';
 import { HealthSourceError, type HealthRepository } from '../../data/health-repository';
 import { HealthRepositoryProvider } from '../../data/repository-context';
@@ -113,7 +111,7 @@ test('AC 2 shows one row per day, newest first, with the repository counts', asy
   if (result.status !== 'ok') throw new Error('fake is not ready');
   const newestFirst = [...result.data].reverse();
 
-  await renderHistory(new FakeSource(), <HistoryRoute />);
+  await renderHistory(new FakeSource());
   await screen.findByText('Steps, last 7 days');
 
   expectTitle();

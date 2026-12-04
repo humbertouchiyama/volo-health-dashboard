@@ -1,40 +1,26 @@
-import { useColorScheme } from 'react-native';
-
-// Tokens from docs/mockup.html.
-export const Colors = {
-  light: {
-    surface: '#FFFFFF',
-    surface2: '#F3F7F8',
-    fg: '#14282C',
-    muted: '#566C71',
-    line: '#D3DEE0',
-    accent: '#0E7C86',
-    accentInk: '#FFFFFF',
-    accentSoft: '#D7EEF0',
-    accentLight: '#75B3B9',
-    warn: '#9A6410',
-    crit: '#B3372B',
-    critSoft: '#F8E1DE',
-  },
-  dark: {
-    surface: '#132327',
-    surface2: '#192D32',
-    fg: '#E3EEEF',
-    muted: '#92A9AD',
-    line: '#25393D',
-    accent: '#52C5CE',
-    accentInk: '#062428',
-    accentSoft: '#163A3F',
-    accentLight: '#388188',
-    warn: '#E0A84A',
-    crit: '#F08A7E',
-    critSoft: '#3A1F1C',
-  },
+// Tokens from the v2 design snapshot (u2 spec).
+const palette = {
+  surface: '#0A0A0C', surface2: '#16171A', fg: '#EDEDEF', muted: '#8B8D94',
+  line: '#1F2024', lineStrong: '#2A2B30', textSoft: '#C9CACF',
+  accent: '#A99EFF', accentInk: '#0A0A0C', accentSoft: '#1A182D', accentLight: '#7B6CF6',
+  warn: '#F5B661', crit: '#FF8A73', critSoft: '#3A2A27',
 } as const;
 
+export const Colors = { light: palette, dark: palette } as const;
+
 export function useColors() {
-  return Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  return Colors.dark;
 }
+
+export const StatusColors = {
+  excellent: '#3DBE7A', good: '#C8EB8A', average: '#E4E4E7', marginal: '#F5B661', poor: '#FF8A73',
+} as const;
+
+export const Fonts = {
+  extraLight: 'Outfit_200ExtraLight', light: 'Outfit_300Light', regular: 'Outfit_400Regular',
+  medium: 'Outfit_500Medium', semiBold: 'Outfit_600SemiBold',
+  mono: 'JetBrainsMono_400Regular', monoMedium: 'JetBrainsMono_500Medium',
+} as const;
 
 export const Spacing = {
   half: 2,
