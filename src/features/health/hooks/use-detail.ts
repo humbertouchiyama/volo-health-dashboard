@@ -4,7 +4,7 @@ import type { HealthRepository } from '../data/health-repository';
 import { toLocalDate } from '../data/local-date';
 import { useHealthRepository } from '../data/repository-context';
 import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay } from '../types';
-import { toErrorMessage, useRefreshSummary, type NotReadyState } from './use-summary';
+import { settingsAction, toErrorMessage, useRefreshSummary, type NotReadyState } from './use-summary';
 
 const METRICS = ['steps', 'heart-rate', 'sleep'] as const;
 
@@ -54,7 +54,7 @@ export function useDetail(metric: DetailMetric): DetailState {
       return {
         status: 'permissionDenied',
         request: () => void repository.requestPermissions().then(refreshAll, refreshAll),
-        ...(repository.openSettings && { openSettings: repository.openSettings.bind(repository) }),
+        ...settingsAction(repository, refreshAll),
       };
   }
 }

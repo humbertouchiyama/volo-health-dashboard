@@ -315,3 +315,21 @@ test('u4 a refused request keeps the settings button as the way out', async () =
   expect(await screen.findByRole('button', { name: SETTINGS })).toBeOnTheScreen();
   expect(repository.requestPermissions).toHaveBeenCalledTimes(1);
 });
+
+test('f1 u2 Summary: a refused settings open reads again and shows why', async () => {
+  const error = new HealthSourceError('notInstalled');
+  const client = await renderScreen(
+    stub({
+      getTodaySummary: jest.fn().mockResolvedValueOnce({ status: 'permissionDenied' }).mockRejectedValue(error),
+      openSettings: jest.fn().mockRejectedValue(error),
+    }),
+  );
+  const button = await screen.findByRole('button', { name: SETTINGS });
+  client.setQueryData(['health', 'detail', 'steps'], 'old data');
+
+  await fireEvent.press(button);
+
+  expect(await screen.findByText(error.message)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  expect(client.getQueryData(['health', 'detail', 'steps'])).toBeUndefined();
+});

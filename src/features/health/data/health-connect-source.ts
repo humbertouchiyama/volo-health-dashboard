@@ -85,7 +85,9 @@ export class HealthConnectSource implements HealthRepository {
     return READS.some((read) => isGranted(granted, read));
   }
 
-  openSettings(): void {
+  // The native launch is unguarded, so check status first (D2, f1 u2).
+  async openSettings(): Promise<void> {
+    assertAvailable(await getSdkStatus().catch(() => SdkAvailabilityStatus.SDK_UNAVAILABLE));
     openHealthConnectSettings();
   }
 
@@ -124,11 +126,7 @@ export class HealthConnectSource implements HealthRepository {
   }
 
   private async ensureReady(): Promise<void> {
-    const status = await getSdkStatus();
-    if (status === SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
-      throw new HealthSourceError('updateRequired');
-    }
-    if (status !== SdkAvailabilityStatus.SDK_AVAILABLE) throw new HealthSourceError('notInstalled');
+    assertAvailable(await getSdkStatus());
 
     const ready = (this.ready ??= initialize().then((ok) => {
       if (!ok) throw new Error('Could not connect to Health Connect.');
@@ -140,6 +138,13 @@ export class HealthConnectSource implements HealthRepository {
       throw error;
     }
   }
+}
+
+function assertAvailable(status: number): void {
+  if (status === SdkAvailabilityStatus.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED) {
+    throw new HealthSourceError('updateRequired');
+  }
+  if (status !== SdkAvailabilityStatus.SDK_AVAILABLE) throw new HealthSourceError('notInstalled');
 }
 
 function lastDates(now: Date, days: number): string[] {

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatDayMonth, toLocalDate, weekday } from '../data/local-date';
 import { useHealthRepository } from '../data/repository-context';
 import type { StepsDay } from '../types';
-import { toErrorMessage, useRefreshSummary } from './use-summary';
+import { settingsAction, toErrorMessage, useRefreshSummary } from './use-summary';
 
 export type HistoryRow = { date: string; dayLabel: string; dateLabel: string; count: number; percent: number };
 
@@ -59,7 +59,7 @@ export function useHistory(): HistoryState {
       return {
         status: 'permissionDenied',
         request: () => void repository.requestPermissions().then(refreshAll, refreshAll),
-        ...(repository.openSettings && { openSettings: repository.openSettings.bind(repository) }),
+        ...settingsAction(repository, refreshAll),
       };
   }
 }
