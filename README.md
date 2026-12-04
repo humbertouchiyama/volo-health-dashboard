@@ -1,46 +1,38 @@
-# Welcome to your Expo app 👋
+# Volo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A practice health app (Expo SDK 58, React Native, TypeScript). It reads Android Health Connect
+and iOS HealthKit data and shows scores, activity and lab results. It is not a medical device.
 
-## Get started
+## Run
 
-1. Install dependencies
+```bash
+npm ci
+npx expo run:android   # or: npx expo run:ios
+```
 
-   ```bash
-   npm install
-   ```
+Expo Go does not work: the app has native modules and needs a development build.
 
-2. Start the app
+| Variable | Effect |
+|---|---|
+| `EXPO_PUBLIC_HEALTH_SOURCE=fake` | demo health data, no device permissions needed |
+| `EXPO_PUBLIC_LABS_API_URL` | real labs API; unset uses a fake one |
 
-   ```bash
-   npx expo start
-   ```
+## Check
 
-In the output, you'll find options to open the app in a
+```bash
+npx tsc --noEmit
+npx expo lint
+CI=1 npx jest
+```
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+Screen renders: `bash scripts/visual/render.sh <state>` (needs the `Pixel_8` emulator and Maestro).
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+## Layout
 
-### Other setup steps
+| Path | What |
+|---|---|
+| `src/app/` | routes |
+| `src/features/` | one folder per feature |
+| `src/shared/` | shared code, including health and labs data |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Read [docs/architecture.md](docs/architecture.md) before adding a feature. Agent rules: [AGENTS.md](AGENTS.md).
