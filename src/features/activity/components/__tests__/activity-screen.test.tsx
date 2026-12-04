@@ -580,6 +580,19 @@ describe('reads', () => {
     expect(getAccess).toHaveBeenCalledTimes(2);
   });
 
+  test('a cached permissionDenied week shows loading while it reads again', async () => {
+    const getWeek = reads().mockResolvedValueOnce({ status: 'permissionDenied' });
+    await mount(repo({ getWeek }));
+    expect(await screen.findByText(FAILED)).toBeOnTheScreen();
+    getWeek.mockImplementation(() => new Promise<HealthWeekResult>(() => {}));
+
+    await act(async () => focus());
+
+    expect(await screen.findByTestId('activity-loading')).toBeOnTheScreen();
+    expect(getWeek).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
   test('AC 13 focus and foreground each read health and labs again', async () => {
     const getWeek = reads();
     const labs = labsRepo();

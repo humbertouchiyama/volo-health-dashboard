@@ -12,8 +12,10 @@ function erf(x: number): number {
   return x >= 0 ? y : -y;
 }
 
-export const percentileForAge = (score: number, mean = 200, sd = 22) =>
-  Math.min(99, Math.max(1, Math.round(50 * (1 + erf((score - mean) / (sd * Math.SQRT2))))));
+export function percentileForAge(score: number, mean = 200, sd = 22): number {
+  if (!(sd > 0)) return score > mean ? 99 : score < mean ? 1 : 50;
+  return Math.min(99, Math.max(1, Math.round(50 * (1 + erf((score - mean) / (sd * Math.SQRT2))))));
+}
 
 export function ordinal(n: number): string {
   const teen = n % 100 >= 11 && n % 100 <= 13;

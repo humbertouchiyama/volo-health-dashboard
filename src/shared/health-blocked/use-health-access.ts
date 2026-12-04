@@ -53,7 +53,7 @@ export function useHealthAccess({ enabled = true }: { enabled?: boolean } = {}):
   };
 
   if (settingsFailure) return { status: 'error', settingsFailure, retry };
-  if (isError) return { status: 'error', retry };
+  if (isError && data?.status !== 'granted') return { status: 'error', retry }; // a failed re-read keeps a granted screen
   if (!data) return { status: 'checking' };
   if (data.status === 'granted') return { status: 'granted' };
   return {

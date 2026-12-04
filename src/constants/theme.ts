@@ -22,13 +22,3 @@ export const Fonts = {
   medium: 'Outfit_500Medium', semiBold: 'Outfit_600SemiBold',
   mono: 'JetBrainsMono_400Regular', monoMedium: 'JetBrainsMono_500Medium',
 } as const;
-
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;

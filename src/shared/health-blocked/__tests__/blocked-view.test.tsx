@@ -10,6 +10,7 @@ import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import type { HealthAccess } from '@/shared/health/types';
 
 import { BlockedView, HealthGate, sourceName } from '../blocked-view';
+import { HEALTH_ACCESS_KEY } from '../use-health-access';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
@@ -290,6 +291,21 @@ describe('AC 10 AC 16 a failed access check', () => {
     await press('Try again');
 
     expect(await screen.findByText(CONTENT)).toBeOnTheScreen();
+  });
+
+  test('a failed re-read keeps a granted screen', async () => {
+    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'granted', types: ['steps'] }));
+    const { client } = await gate(repo({ getAccess }));
+    await screen.findByText(CONTENT);
+
+    getAccess.mockRejectedValue(new Error('MARKER'));
+    await emit('active');
+    await waitFor(() => expect(client.getQueryState(HEALTH_ACCESS_KEY)?.status).toBe('error'));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20))); // let the observer's batched notify render
+
+    expect(getAccess).toHaveBeenCalledTimes(2);
+    expect(screen.getByText(CONTENT)).toBeOnTheScreen();
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 });
 

@@ -22,3 +22,8 @@ test('AC 2 percentile is clamped to 1..99 and takes the peer group', () => {
   expect([percentileForAge(50), percentileForAge(400)]).toEqual([1, 99]);
   expect(percentileForAge(181, 181, 10)).toBe(50);
 });
+
+test('a peer sd of zero or below gives a percentile, not NaN', () => {
+  expect([180, 200, 220].map((s) => percentileForAge(s, 200, 0))).toEqual([1, 50, 99]);
+  expect(percentileForAge(220, 200, -5)).toBe(99);
+});

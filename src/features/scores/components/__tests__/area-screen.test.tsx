@@ -211,6 +211,14 @@ test('AC 7 with a single test there is no delta', async () => {
   expect(tree()).not.toContain('NaN');
 });
 
+test('the percentile uses the report peer group mean and sd', async () => {
+  await show(undefined, answering({ ...FIXTURE, peerGroup: { ...FIXTURE.peerGroup, mean: 181, sd: 10 } }));
+  await loaded();
+
+  expectTexts('50%');
+  expect(screen.getByRole('image', { name: /higher than 50 percent of them\.$/ })).toBeOnTheScreen();
+});
+
 test('AC 9 test months render without shifting a day', async () => {
   const days = ['2026-02-01', '2026-05-01', '2026-08-01', '2026-11-01'];
   const report: LabsReport = { ...FIXTURE, tests: FIXTURE.tests.map((t, i) => ({ ...t, drawnOn: days[i] })) };

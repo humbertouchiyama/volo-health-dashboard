@@ -101,7 +101,7 @@ function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['
   const colors = useColors();
   const color = STATUS_COLOR[area.status];
   const { name, score, previousScore, potential, history } = area;
-  const percentile = percentileForAge(score);
+  const percentile = percentileForAge(score, peer.mean, peer.sd);
   const people = peer.label.split(' ')[0].toLowerCase();
   const previous = history.length > 1 ? history[history.length - 2] : null;
   const moved = previousScore === null ? null : scoreChange(score, previousScore);

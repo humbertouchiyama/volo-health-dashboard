@@ -18,7 +18,7 @@ export type AreaView = {
   actions: string[];
 };
 export type ScoresView = {
-  peer: { label: string; ageFrom: number; ageTo: number };
+  peer: { label: string; ageFrom: number; ageTo: number; mean: number; sd: number };
   age: number;
   testDate: string;
   areas: AreaView[];
@@ -54,7 +54,7 @@ function toView(report: LabsReport): ScoresView {
     actions: area.actions,
   }));
   return {
-    peer: { label: peerGroup.label, ageFrom: peerGroup.ageFrom, ageTo: peerGroup.ageTo },
+    peer: { label: peerGroup.label, ageFrom: peerGroup.ageFrom, ageTo: peerGroup.ageTo, mean: peerGroup.mean, sd: peerGroup.sd },
     age: report.profile.chronologicalAge,
     testDate: tests[tests.length - 1].drawnOn,
     areas: sortAreas(areas),

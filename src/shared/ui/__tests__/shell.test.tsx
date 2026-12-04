@@ -2,7 +2,7 @@ import { fireEvent, renderHook } from '@testing-library/react-native';
 import { useFonts } from 'expo-font';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import * as SplashScreen from 'expo-splash-screen';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import Activity from '@/app/(tabs)/activity';
 import Labs from '@/app/(tabs)/labs';
@@ -10,7 +10,6 @@ import Scores from '@/app/(tabs)/scores';
 import TabsLayout from '@/app/(tabs)/_layout';
 import RootLayout from '@/app/_layout';
 import { Fonts, useColors } from '@/constants/theme';
-import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
 
 // Access is granted, so the shell draws its tabs and never opens Connect.
 jest.mock('@/shared/health/create-health-repository', () => ({
@@ -34,7 +33,7 @@ jest.mock('expo-splash-screen', () => ({
 }));
 
 // Today lives in a feature, which shared code never imports.
-const Today = () => <TabPlaceholder title="Today" />;
+const Today = () => <Text accessibilityRole="header">Today</Text>;
 const routes = {
   _layout: RootLayout,
   '(tabs)/_layout': TabsLayout,

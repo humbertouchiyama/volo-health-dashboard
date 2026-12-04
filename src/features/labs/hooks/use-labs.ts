@@ -66,8 +66,9 @@ export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Op
   const lo = low - pad;
   const span = high + pad - lo;
   const y = (v: number) => 46 - ((v - lo) / span) * 40;
+  const step = values.length > 1 ? Math.min(103, 310 / (values.length - 1)) : 0;
   return {
-    points: values.slice(0, upTo + 1).map((v, i) => ({ x: 20 + i * 103, y: y(v) })),
+    points: values.slice(0, upTo + 1).map((v, i) => ({ x: 20 + i * step, y: y(v) })),
     bandY: y(optHi),
     bandHeight: Math.max(0, y(Math.max(optLo ?? 0, lo)) - y(optHi)),
   };

@@ -299,6 +299,12 @@ test('AC 12 the ALT chart geometry', () => {
   expect(chartGeometry([31, 36, 44, 52], 1, [7, 35], 0).points).toHaveLength(2);
 });
 
+test('every draw stays inside the 350-wide chart', () => {
+  const five = chartGeometry([31, 36, 44, 52, 40], 4, [7, 35], 0).points.map((p) => p.x);
+  expect(five).toEqual([20, 97.5, 175, 252.5, 330]);
+  expect(chartGeometry([31], 0, [7, 35], 0).points.map((p) => p.x)).toEqual([20]);
+});
+
 test('AC 12 range limits are inclusive and a null low has no bound', () => {
   expect(flagFor(35, 7, 35)).toBe('IN RANGE');
   expect(flagFor(7, 7, 35)).toBe('IN RANGE');

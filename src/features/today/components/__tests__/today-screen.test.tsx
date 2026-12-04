@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, StyleSheet, type AppStateStatus } from 'react-native';
 
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
@@ -491,6 +491,25 @@ describe('retry and focus', () => {
 
     await waitFor(() => expect(getReport).toHaveBeenCalledTimes(2));
     expect(repository.getWeek).toHaveBeenCalledTimes(2);
+  });
+
+  test('returning to the app refreshes labs and health', async () => {
+    const handlers = new Set<(state: AppStateStatus) => void>();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+      handlers.add(handler as (state: AppStateStatus) => void);
+      return { remove: () => void handlers.delete(handler as (state: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const getReport = jest.fn(async () => snapshot());
+    const repository = health();
+    const { result } = await hook(getReport, repository.source);
+    await waitFor(() => expect(modelOf(result).activity.steps).toBe(6482));
+
+    await act(async () => handlers.forEach((handler) => handler('background')));
+    expect([getReport.mock.calls.length, repository.getWeek.mock.calls.length]).toEqual([1, 1]);
+    await act(async () => handlers.forEach((handler) => handler('active')));
+
+    await waitFor(() => expect(getReport).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(repository.getWeek).toHaveBeenCalledTimes(2));
   });
 
   test('a focus while labs is pending starts no health read', async () => {

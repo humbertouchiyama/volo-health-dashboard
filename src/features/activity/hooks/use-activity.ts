@@ -228,6 +228,7 @@ export function useActivity(): ActivityState {
   if (week.data && week.data !== lastWeek) setLastWeek(week.data);
   const result = week.data ?? (week.isError && lastWeek?.status !== 'permissionDenied' ? lastWeek : undefined);
   if (result?.status === 'permissionDenied') {
+    if (week.isFetching) return { status: 'loading' }; // a grant may have just come in
     return { status: 'error', message: READ_FAILED_COPY, retry: () => void client.resetQueries({ queryKey: ['health'] }) };
   }
   // Data on screen wins over a failed refetch.
