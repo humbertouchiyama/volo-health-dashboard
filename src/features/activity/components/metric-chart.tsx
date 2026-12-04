@@ -224,16 +224,16 @@ function DayLetters({ letters }: { letters: string[] }) {
 
 // Sizes from Move.dc.html.
 const styles = StyleSheet.create({
-  block: { marginTop: 26 },
+  block: { marginTop: 25.5 },
   tabs: { flexDirection: 'row', gap: 22, borderBottomWidth: 1 },
-  tab: { paddingTop: 12, paddingBottom: 10, borderBottomWidth: 2 },
+  tab: { paddingTop: 11, paddingBottom: 10, borderBottomWidth: 2 },
   tabLabel: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   headline: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingTop: 16 },
   kicker: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.88 },
-  value: { flexDirection: 'row', alignItems: 'baseline', marginTop: 4 },
+  value: { flexDirection: 'row', alignItems: 'baseline', marginTop: 4, top: -3 },
   big: { fontFamily: Fonts.extraLight, fontSize: 44, lineHeight: 44, fontVariant: ['tabular-nums'] },
   unit: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 18, marginLeft: 6 },
   link: { maxWidth: 120, textAlign: 'right', fontFamily: Fonts.mono, fontSize: 11, lineHeight: 16.5 },
   sub: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5, marginTop: 8 },
-  chart: { marginTop: 14 },
+  chart: { marginTop: 14.5 },
 });

@@ -42,7 +42,7 @@ export function SessionList({ rows }: { rows: ActivityView['sessions'] }) {
 // Sizes from Move.dc.html.
 const styles = StyleSheet.create({
   block: { marginTop: 26 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: 1 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 7, borderBottomWidth: 1 },
   heading: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   log: { paddingVertical: 6 },
   logLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },

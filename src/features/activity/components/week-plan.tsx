@@ -75,14 +75,14 @@ function PlanRow({ row }: { row: Row }) {
 // Sizes from Move.dc.html.
 const styles = StyleSheet.create({
   block: { marginTop: 26 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: 1 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8.5, borderBottomWidth: 1 },
   heading: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   letters: { flexDirection: 'row', gap: 4, marginRight: 74 },
   letter: { width: 12, textAlign: 'center', fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
   unavailable: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 19, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: ROW_LINE },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: ROW_LINE },
   names: { flex: 1, minWidth: 0 },
-  name: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
+  name: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 18.5 },
   for: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.66, marginTop: 4 },
   days: { flexDirection: 'row', gap: 4 },
   day: { width: 12, height: 12, borderRadius: 2 },
