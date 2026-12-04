@@ -6,7 +6,7 @@ export interface HealthRepository {
   getHeartRate(date: string): Promise<RepositoryResult<HeartRateSample[]>>; // date: local YYYY-MM-DD
   getSleep(date: string): Promise<RepositoryResult<SleepSession>>; // latest finished night as of date
   requestPermissions(): Promise<boolean>;
-  openSettings?(): void;
+  openSettings?(): Promise<void>;
 }
 
 export type HealthSourceErrorReason = 'notInstalled' | 'updateRequired';

@@ -288,9 +288,27 @@ describe('HealthConnectSource', () => {
     await expect(new HealthConnectSource({ now }).requestPermissions()).resolves.toBe(false);
   });
 
-  test('AC 6 openSettings opens Health Connect settings', () => {
-    new HealthConnectSource({ now }).openSettings();
+  test('AC 6 f1 u2 openSettings opens Health Connect settings when available', async () => {
+    await expect(new HealthConnectSource({ now }).openSettings()).resolves.toBeUndefined();
     expect(mocked.openHealthConnectSettings).toHaveBeenCalledTimes(1);
+    expect(mocked.initialize).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [1, 'notInstalled'],
+    [2, 'updateRequired'],
+    [0, 'notInstalled'],
+    [null, 'notInstalled'], // null: the status call rejects
+  ] as const)('f1 u2 openSettings with status %s rejects %s and opens nothing', async (status, reason) => {
+    if (status === null) mocked.getSdkStatus.mockRejectedValue(new Error('x'));
+    else mocked.getSdkStatus.mockResolvedValue(status);
+
+    const error = await new HealthConnectSource({ now }).openSettings().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(HealthSourceError);
+    expect(error).toMatchObject({ reason });
+    expect(mocked.openHealthConnectSettings).not.toHaveBeenCalled();
+    expect(mocked.initialize).not.toHaveBeenCalled();
   });
 
   test('AC 7 an aggregate rejection rejects getTodaySummary', async () => {

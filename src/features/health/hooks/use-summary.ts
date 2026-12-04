@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { HealthSourceError } from '../data/health-repository';
+import { HealthSourceError, type HealthRepository } from '../data/health-repository';
 import { useHealthRepository } from '../data/repository-context';
 import type { TodaySummary } from '../types';
 
@@ -21,6 +21,19 @@ export function toErrorMessage(error: unknown): string {
 export function useRefreshSummary(): () => void {
   const queryClient = useQueryClient();
   return () => void queryClient.resetQueries({ queryKey: ['health'] });
+}
+
+// A failed open reads again, so the screen shows why (f1 u2).
+export function settingsAction(repository: HealthRepository, refresh: () => void): { openSettings?(): void } {
+  if (!repository.openSettings) return {};
+  const open = async () => {
+    try {
+      await repository.openSettings?.(); // await also accepts a stub that returns nothing
+    } catch {
+      refresh();
+    }
+  };
+  return { openSettings: () => void open() };
 }
 
 export function useSummary(): SummaryState {
@@ -47,7 +60,7 @@ export function useSummary(): SummaryState {
       return {
         status: 'permissionDenied',
         request: () => void repository.requestPermissions().then(refresh, refresh),
-        ...(repository.openSettings && { openSettings: repository.openSettings.bind(repository) }),
+        ...settingsAction(repository, refresh),
       };
   }
 }
