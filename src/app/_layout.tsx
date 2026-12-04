@@ -1,18 +1,30 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+import { useColors } from '@/constants/theme';
+import { createHealthRepository } from '@/features/health/data/create-health-repository';
+import { HealthRepositoryProvider } from '@/features/health/data/repository-context';
 
-SplashScreen.preventAutoHideAsync();
+const queryClient = new QueryClient();
+const repository = createHealthRepository();
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const base = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
+  const colors = useColors();
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <HealthRepositoryProvider repository={repository}>
+        <ThemeProvider value={{ ...base, colors: { ...base.colors, background: colors.surface } }}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="detail/[metric]" />
+          </Stack>
+          <StatusBar style="auto" />
+        </ThemeProvider>
+      </HealthRepositoryProvider>
+    </QueryClientProvider>
   );
 }
