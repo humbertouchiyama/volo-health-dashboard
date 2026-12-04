@@ -5,11 +5,14 @@ import { StatusBar } from 'expo-status-bar';
 import { useColors } from '@/constants/theme';
 import { createHealthRepository } from '@/shared/health/create-health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
+import { createLabsRepository } from '@/shared/labs/create-labs-repository';
+import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { useAppFonts } from '@/shared/ui/use-app-fonts';
 import { useActiveScenario } from '@/shared/visual/scenario';
 
 const queryClient = new QueryClient();
 const repository = createHealthRepository();
+const labsRepository = createLabsRepository();
 
 export default function RootLayout() {
   const scenario = useActiveScenario();
@@ -23,15 +26,17 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <HealthRepositoryProvider repository={repository}>
-        <ThemeProvider value={theme}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="visual/[state]" />
-          </Stack>
-          <StatusBar style="light" hidden={scenario !== null} />
-        </ThemeProvider>
-      </HealthRepositoryProvider>
+      <LabsRepositoryProvider repository={labsRepository}>
+        <HealthRepositoryProvider repository={repository}>
+          <ThemeProvider value={theme}>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="visual/[state]" />
+            </Stack>
+            <StatusBar style="light" hidden={scenario !== null} />
+          </ThemeProvider>
+        </HealthRepositoryProvider>
+      </LabsRepositoryProvider>
     </QueryClientProvider>
   );
 }

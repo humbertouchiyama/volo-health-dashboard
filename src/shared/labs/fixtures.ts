@@ -1,0 +1,152 @@
+import type { Driver, LabsReport } from './types';
+
+const d = (marker: string, value: number, unit: string, points: number): Driver => ({ marker, value, unit, points });
+
+// Every number and text the design shows; satisfies fails tsc on shape drift (spec 06 Design).
+export const FIXTURE = {
+  version: 1,
+  profile: { firstName: 'Luke', initials: 'LM', chronologicalAge: 37 },
+  peerGroup: { label: 'Men 35–39', ageFrom: 35, ageTo: 39, mean: 200, sd: 22 },
+  model: { name: 'JUPITER', version: '1.2', reference: 'UK Biobank' },
+  tests: [
+    { id: '2026-02', drawnOn: '2026-02-11', bioAge: 35.9, calendarAge: 36.3 },
+    { id: '2026-05', drawnOn: '2026-05-13', bioAge: 35.4, calendarAge: 36.5 },
+    { id: '2026-08', drawnOn: '2026-08-12', bioAge: 35.2, calendarAge: 36.8 },
+    { id: '2026-11', drawnOn: '2026-11-18', bioAge: 34.6, calendarAge: 37.0 },
+  ],
+  nextDraw: {
+    at: '2027-01-12T08:00',
+    note: 'Fast 10 hours before. Avoid hard training for 48 hours so hs-CRP and ALT reflect your baseline.',
+  },
+  panel: { name: 'Comprehensive panel', markerCount: 42 },
+  pace: { sinceTestId: '2026-02', calendarYears: 0.8, biologicalYears: -1.3 },
+  areas: [
+    {
+      id: 'longevity', name: 'Longevity', shortName: 'LONGEVITY', scores: [204, 206, 205, 205], status: 'average',
+      potential: 241, bioAge: 36.1,
+      drivers: [d('RDW', 13.1, '%', 4), d('HbA1c', 5.3, '%', 3), d('Albumin', 4.6, 'g/dL', 1), d('ALT', 52, 'U/L', -3)],
+      actions: [
+        'Two strength sessions a week. Muscle mass is among the strongest predictors of longevity.',
+        'Bringing ALT into range would also lift this score by about 3 points.',
+      ],
+    },
+    {
+      id: 'heart', name: 'Heart', shortName: 'HEART', scores: [212, 210, 208, 205], status: 'average',
+      potential: 241, bioAge: 36.4,
+      drivers: [d('HDL-C', 54, 'mg/dL', 9), d('hs-CRP', 0.8, 'mg/L', 6), d('ApoB', 98, 'mg/dL', -6), d('LDL-C', 121, 'mg/dL', -4)],
+      actions: [
+        'One interval session a week raises VO₂ max, the activity measure most tied to heart score.',
+        'ApoB is your largest drag. Worth discussing with your doctor at your next visit.',
+      ],
+    },
+    {
+      id: 'lung', name: 'Lung', shortName: 'LUNG', scores: [205, 209, 214, 217], status: 'good',
+      potential: 246, bioAge: 33.2,
+      drivers: [d('Hemoglobin', 15.1, 'g/dL', 8), d('hs-CRP', 0.8, 'mg/L', 6), d('RDW', 13.1, '%', 3)],
+      actions: [
+        'Up 12 points since February, in step with your rising cardio minutes.',
+        'Add one interval session to keep the trend going.',
+      ],
+    },
+    {
+      id: 'brain', name: 'Brain', shortName: 'BRAIN', scores: [236, 240, 242, 245], status: 'excellent',
+      potential: 262, bioAge: 29.5,
+      drivers: [
+        d('Homocysteine', 8.2, 'µmol/L', 18), d('Vitamin B12', 612, 'pg/mL', 14), d('hs-CRP', 0.8, 'mg/L', 7),
+        d('Omega-3 index', 7.8, '%', 6),
+      ],
+      actions: [
+        'Keep a steady sleep schedule; consistency is the habit most linked to this score.',
+        'Omega-3 index is just under 8 %, the last point of headroom.',
+      ],
+    },
+    {
+      id: 'inflammation', name: 'Inflammation', shortName: 'INFLAM.', scores: [230, 236, 241, 245], status: 'excellent',
+      potential: 250, bioAge: 30.1,
+      drivers: [
+        d('hs-CRP', 0.8, 'mg/L', 24), d('White cells', 5.4, 'K/µL', 12), d('Ferritin', 110, 'ng/mL', 6),
+        d('Albumin', 4.6, 'g/dL', 3),
+      ],
+      actions: [
+        'Near your potential. Keep a recovery day after hard sessions.',
+        'Avoid testing within 48 hours of a hard workout; it can raise hs-CRP.',
+      ],
+    },
+    {
+      id: 'metabolic', name: 'Metabolic', shortName: 'METABOLIC', scores: [203, 205, 204, 204], status: 'average',
+      potential: 274, bioAge: 36.8,
+      drivers: [
+        d('HbA1c', 5.3, '%', 5), d('Fasting glucose', 94, 'mg/dL', 3), d('HDL-C', 54, 'mg/dL', 2),
+        d('Triglycerides', 168, 'mg/dL', -6),
+      ],
+      actions: [
+        'Walk 10 minutes after your largest meal. It blunts glucose spikes, your biggest gap to potential.',
+        'Two strength sessions a week build muscle that clears glucose.',
+      ],
+    },
+    {
+      id: 'kidney', name: 'Kidney', shortName: 'KIDNEY', scores: [182, 184, 186, 190], status: 'marginal',
+      potential: 239, bioAge: 39.0,
+      drivers: [
+        d('eGFR', 88, 'mL/min', -6), d('Creatinine', 1.12, 'mg/dL', -3), d('Cystatin C', 0.94, 'mg/L', -2),
+        d('BUN', 14, 'mg/dL', 1),
+      ],
+      actions: [
+        'Keep your daily walks. Steady low-intensity movement tracks with your eGFR gains over three tests.',
+        'Hydrate before your draw: dehydration can lower eGFR on the day.',
+      ],
+    },
+    {
+      id: 'liver', name: 'Liver', shortName: 'LIVER', scores: [204, 198, 192, 181], status: 'poor',
+      potential: 256, bioAge: 41.8,
+      drivers: [
+        d('ALT', 52, 'U/L', -11), d('Triglycerides', 168, 'mg/dL', -7), d('GGT', 41, 'U/L', -3),
+        d('Albumin', 4.6, 'g/dL', 2),
+      ],
+      actions: [
+        'Zone 2 cardio, 150 min a week. The habit most linked to lowering ALT in people with your profile. You are at 95 this week.',
+        'Fewer than 4 drinks a week. Alcohol is the second-largest lever on GGT and triglycerides.',
+      ],
+    },
+  ],
+  markers: [
+    { id: 'alt', name: 'ALT', unit: 'U/L', optimalLow: 7, optimalHigh: 35, scaleLow: 0, scaleHigh: 80, values: [31, 36, 44, 52], areas: [{ area: 'liver', strength: 9 }, { area: 'metabolic', strength: 5 }] },
+    { id: 'ggt', name: 'GGT', unit: 'U/L', optimalLow: 8, optimalHigh: 40, scaleLow: 0, scaleHigh: 80, values: [30, 33, 37, 41], areas: [{ area: 'liver', strength: 8 }, { area: 'longevity', strength: 4 }] },
+    { id: 'tg', name: 'Triglycerides', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 0, scaleHigh: 250, values: [118, 131, 149, 168], areas: [{ area: 'liver', strength: 7 }, { area: 'metabolic', strength: 8 }] },
+    { id: 'apob', name: 'ApoB', unit: 'mg/dL', optimalLow: null, optimalHigh: 80, scaleLow: 40, scaleHigh: 160, values: [91, 93, 95, 98], areas: [{ area: 'heart', strength: 9 }] },
+    { id: 'ldl', name: 'LDL-C', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 40, scaleHigh: 200, values: [114, 116, 119, 121], areas: [{ area: 'heart', strength: 8 }] },
+    { id: 'egfr', name: 'eGFR', unit: 'mL/min', optimalLow: 90, optimalHigh: 130, scaleLow: 40, scaleHigh: 140, values: [84, 85, 86, 88], areas: [{ area: 'kidney', strength: 10 }] },
+    { id: 'creatinine', name: 'Creatinine', unit: 'mg/dL', optimalLow: 0.7, optimalHigh: 1.1, scaleLow: 0.4, scaleHigh: 1.6, values: [1.18, 1.16, 1.14, 1.12], areas: [{ area: 'kidney', strength: 9 }] },
+    { id: 'omega3', name: 'Omega-3 index', unit: '%', optimalLow: 8, optimalHigh: 12, scaleLow: 2, scaleHigh: 12, values: [6.9, 7.2, 7.5, 7.8], areas: [{ area: 'brain', strength: 6 }, { area: 'heart', strength: 4 }] },
+    { id: 'hscrp', name: 'hs-CRP', unit: 'mg/L', optimalLow: null, optimalHigh: 1, scaleLow: 0, scaleHigh: 5, values: [1.6, 1.2, 1.0, 0.8], areas: [{ area: 'inflammation', strength: 10 }, { area: 'heart', strength: 6 }] },
+    { id: 'hba1c', name: 'HbA1c', unit: '%', optimalLow: 4, optimalHigh: 5.6, scaleLow: 4, scaleHigh: 7, values: [5.4, 5.3, 5.3, 5.3], areas: [{ area: 'metabolic', strength: 9 }, { area: 'longevity', strength: 8 }] },
+    { id: 'glucose', name: 'Fasting glucose', unit: 'mg/dL', optimalLow: 70, optimalHigh: 99, scaleLow: 60, scaleHigh: 130, values: [96, 93, 95, 94], areas: [{ area: 'metabolic', strength: 9 }] },
+    { id: 'homocysteine', name: 'Homocysteine', unit: 'µmol/L', optimalLow: null, optimalHigh: 10, scaleLow: 4, scaleHigh: 20, values: [9.1, 8.8, 8.4, 8.2], areas: [{ area: 'brain', strength: 8 }] },
+  ],
+  summary: {
+    focusArea: 'liver',
+    headline: 'Liver slipped to 181. Zone 2 is your lever this month.',
+    moved: [
+      { area: 'liver', why: 'ALT and triglycerides up' },
+      { area: 'kidney', why: 'eGFR improving, 3rd test in a row' },
+    ],
+    coaching: { area: 'liver', planItem: 'zone2', reason: "It's the habit most tied to lowering ALT before your 12 Jan draw." },
+    scoresNote:
+      'Each line runs from your score to your potential, the score that area would reach if every out-of-range biomarker were optimal. A long line means a lot is left to gain; Liver has the most.',
+    ageNote:
+      'VOLO™ Age is how old each system looks from your blood, measured against people of known age. Liver reads 4.8 years older than you, which is where the most is to gain.',
+    biggestLever:
+      'Liver reads 41.8, the only area over 3 years older than you. Bringing ALT into range is the change most likely to lower your VOLO™ Age on 12 Jan.',
+  },
+  plan: {
+    stepGoal: 8000,
+    sleepGoalMinutes: 480,
+    restingHrReference: 60,
+    items: [
+      { id: 'zone2', name: 'Zone 2 cardio', areas: ['liver', 'metabolic'], goal: 150, unit: 'min' },
+      { id: 'strength', name: 'Strength', areas: ['longevity', 'metabolic'], goal: 2, unit: 'sessions' },
+      { id: 'intervals', name: 'Intervals', areas: ['heart', 'lung'], goal: 1, unit: 'sessions' },
+    ],
+    metricLinks: { steps: [], heart: ['heart', 'lung'], sleep: ['brain'] },
+  },
+} satisfies LabsReport;
