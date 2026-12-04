@@ -1,5 +1,5 @@
-import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
+import { TodayScreen } from '@/features/today/components/today-screen';
 
-export default function Today() {
-  return <TabPlaceholder title="Today" />;
+export default function TodayRoute() {
+  return <TodayScreen />;
 }

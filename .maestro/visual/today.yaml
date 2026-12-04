@@ -1,0 +1,13 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/today
+- extendedWaitUntil:
+    visible: "Welcome back, Luke."
+    timeout: 180000
+# The health read lands after the report.
+- extendedWaitUntil:
+    visible: "Moved since last test|MOVED SINCE LAST TEST"
+    timeout: 30000
+- waitForAnimationToEnd

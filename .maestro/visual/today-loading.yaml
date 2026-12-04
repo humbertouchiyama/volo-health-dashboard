@@ -1,0 +1,9 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/today-loading
+- extendedWaitUntil:
+    visible: "Loading your scores"
+    timeout: 180000
+- waitForAnimationToEnd
