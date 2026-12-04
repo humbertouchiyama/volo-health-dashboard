@@ -48,7 +48,8 @@ export const fetchTransport: Transport = async ({ method, url }) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, { method, signal: controller.signal });
+    // no-store keeps the report out of the native HTTP disk cache, which is unencrypted.
+    const res = await fetch(url, { method, headers: { 'Cache-Control': 'no-store' }, signal: controller.signal });
     return { status: res.status, body: await res.text() };
   } catch {
     throw new LabsError('offline');

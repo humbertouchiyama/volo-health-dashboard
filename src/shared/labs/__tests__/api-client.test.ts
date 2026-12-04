@@ -52,6 +52,8 @@ describe('LabsApiClient', () => {
     ['optimalLow string', JSON.stringify(mutated((r) => ((r.markers as Record<string, unknown>[])[0].optimalLow = '7')))],
     ['coaching planItem', JSON.stringify(mutated((r) => (((r.summary as Record<string, Record<string, unknown>>).coaching).planItem = 'yoga')))],
     ['3 actions', JSON.stringify(mutated((r) => ((r.areas as Record<string, unknown>[])[0].actions = ['a', 'b', 'c'])))],
+    ['duplicate area id', JSON.stringify(mutated((r) => ((r.areas as Record<string, unknown>[])[1].id = 'longevity')))],
+    ['short marker values', JSON.stringify(mutated((r) => ((r.markers as Record<string, unknown>[])[0].values = [1, 2, 3])))],
   ])('AC 1 %s gives invalid without the body in the message', async (_, body) => {
     const err = await new LabsApiClient('https://x.test', async () => ({ status: 200, body })).getReport().catch((e: unknown) => e);
     expect((err as LabsError).reason).toBe('invalid');
@@ -102,6 +104,13 @@ describe('fetchTransport', () => {
   test('AC 3 returns status and body', async () => {
     globalThis.fetch = jest.fn(async () => new Response('hello', { status: 201 }));
     await expect(fetchTransport({ method: 'GET', url: 'https://x.test/v1/report' })).resolves.toEqual({ status: 201, body: 'hello' });
+  });
+
+  test('the request forbids the native HTTP cache from storing the report', async () => {
+    const f = jest.fn(async (_url: unknown, _init?: RequestInit) => new Response('{}', { status: 200 }));
+    globalThis.fetch = f;
+    await fetchTransport({ method: 'GET', url: 'https://x.test/v1/report' });
+    expect(f.mock.calls[0][1]?.headers).toEqual({ 'Cache-Control': 'no-store' });
   });
 });
 
