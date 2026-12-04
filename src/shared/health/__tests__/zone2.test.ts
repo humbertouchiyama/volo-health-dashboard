@@ -1,5 +1,5 @@
-import type { HeartRateSample } from '../types';
-import { heartDay, zone2Band, zone2Minutes } from '../zone2';
+import type { ActivityDay, HeartRateSample } from '../types';
+import { heartDay, withResting, zone2Band, zone2Minutes } from '../zone2';
 
 const minute = (i: number, bpm: number): HeartRateSample => ({
   time: new Date(2026, 11, 3, 9, i).toISOString(),
@@ -57,18 +57,51 @@ describe('heartDay', () => {
     expect(heartDay([])).toBeNull();
   });
 
-  test('AC 6 under twenty samples has no resting rate', () => {
-    const samples = Array.from({ length: 19 }, (_, i) => minute(i, 60 + i));
-    expect(heartDay(samples)).toEqual({ lowBpm: 60, highBpm: 78, restingBpm: null });
+  test('Q1 heartDay never derives resting', () => {
+    const samples = Array.from({ length: 40 }, (_, i) => minute(i, 50 + i));
+    expect(heartDay(samples)).toEqual({ lowBpm: 50, highBpm: 89, restingBpm: null });
+  });
+});
+
+describe('withResting', () => {
+  const at = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
+  const day = (date: string, heart = true): ActivityDay => ({
+    date,
+    steps: null,
+    zone2Minutes: heart ? 0 : null,
+    heart: heart ? { lowBpm: 50, highBpm: 120, restingBpm: null } : null,
   });
 
-  test('AC 6 resting is the 10th percentile, nearest rank', () => {
-    const samples = Array.from({ length: 100 }, (_, i) => minute(i, 149 - i));
-    expect(heartDay(samples)).toEqual({ lowBpm: 50, highBpm: 149, restingBpm: 59 });
+  test('AC 8 withResting puts the latest reading of the local day on heart', () => {
+    const days = [day('2026-12-02'), day('2026-12-03')];
+    const readings = [
+      { time: at(3, 9), bpm: 56 },
+      { time: at(3, 6), bpm: 58 },
+      { time: at(1, 7), bpm: 60 },
+    ];
+    expect(withResting(days, readings).map((d) => d.heart?.restingBpm)).toEqual([null, 56]);
   });
 
-  test('AC 6 twenty samples take the second smallest', () => {
-    const samples = Array.from({ length: 20 }, (_, i) => minute(i, 70 + i));
-    expect(heartDay(samples)?.restingBpm).toBe(71);
+  test('AC 8 a reading at 23:30 local counts on that local day', () => {
+    const days = [day('2026-12-02'), day('2026-12-03')];
+    // 23:30 in Sao Paulo is 02:30 UTC the next day.
+    const readings = [{ time: at(2, 23, 30), bpm: 61 }];
+    expect(readings[0].time.slice(0, 10)).toBe('2026-12-03');
+    expect(withResting(days, readings).map((d) => d.heart?.restingBpm)).toEqual([61, null]);
+  });
+
+  test('AC 8 a day without heart samples stays heart null', () => {
+    const result = withResting([day('2026-12-03', false)], [{ time: at(3, 7), bpm: 55 }]);
+    expect(result[0].heart).toBeNull();
+  });
+
+  test('AC 8 readings are rounded', () => {
+    expect(withResting([day('2026-12-03')], [{ time: at(3, 7), bpm: 55.6 }])[0].heart?.restingBpm).toBe(56);
+  });
+
+  test('AC 8 the input days are not changed', () => {
+    const days = [day('2026-12-03')];
+    withResting(days, [{ time: at(3, 7), bpm: 55 }]);
+    expect(days[0].heart?.restingBpm).toBeNull();
   });
 });

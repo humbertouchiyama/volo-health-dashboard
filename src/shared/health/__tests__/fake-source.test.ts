@@ -1,9 +1,17 @@
 import { setActiveScenario, type FakeHealthScenario } from '@/shared/visual/scenario';
 
+import { memoryConnectionStore, type ConnectionStore } from '../connection-store';
 import { DESIGN_NOW, FakeSource } from '../fake-source';
 import { HealthSourceError } from '../health-repository';
 import { weekday } from '../local-date';
-import { HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult, type SleepStage } from '../types';
+import {
+  DISCONNECT_FAILED,
+  HEALTH_DATA_TYPES,
+  READ_FAILED,
+  type HealthWeek,
+  type HealthWeekResult,
+  type SleepStage,
+} from '../types';
 import { zone2Band } from '../zone2';
 
 afterEach(() => setActiveScenario(null));
@@ -105,8 +113,8 @@ describe('AC 13 ready', () => {
     await expect(source.getHistoryCount('vo2Max')).resolves.toEqual({ status: 'empty' });
   });
 
-  test('access is granted for all six types', async () => {
-    await expect(new FakeSource().getAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+  test('access is granted for all seven types', async () => {
+    await expect(new FakeSource().getAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES, pastData: 'offered' });
   });
 
   test('a later clock moves the week, numbers unchanged', async () => {
@@ -159,8 +167,9 @@ describe('AC 14 scenarios', () => {
     await expect(source.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
     await expect(source.getHistoryCount('steps')).resolves.toEqual({ status: 'permissionDenied' });
 
-    await expect(source.requestAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
-    await expect(source.getAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+    const granted = { status: 'granted', types: HEALTH_DATA_TYPES, pastData: 'offered' };
+    await expect(source.requestAccess()).resolves.toEqual(granted);
+    await expect(source.getAccess()).resolves.toEqual(granted);
     await expect(source.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'ok' });
   });
 
@@ -170,7 +179,12 @@ describe('AC 14 scenarios', () => {
 
     await expect(source.getAccess()).resolves.toEqual({ status: scenario });
     await expect(source.requestAccess()).resolves.toEqual({ status: scenario });
-    for (const call of [() => source.getWeek({ age: 37 }), () => source.getHistoryCount('sleep'), () => source.openSettings()]) {
+    for (const call of [
+      () => source.getWeek({ age: 37 }),
+      () => source.getHistoryCount('sleep'),
+      () => source.openSettings(),
+      () => source.requestPastData(),
+    ]) {
       const error = await call().catch((e: unknown) => e);
       expect(error).toBeInstanceOf(HealthSourceError);
       expect(error).toMatchObject({ reason: scenario });
@@ -190,6 +204,7 @@ describe('AC 14 scenarios', () => {
           (date) => ({ date, steps: null, zone2Minutes: null, heart: null }),
         ),
         sleep: null,
+        sleepNights: 0,
         workouts: [],
         vo2Max: null,
         zone2Band: zone2Band(37),
@@ -237,5 +252,157 @@ describe('importing scenario (u7)', () => {
     for (const type of ['heartRate', 'sleep'] as const) void source.getHistoryCount(type).then(settled, settled);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(settled).not.toHaveBeenCalled();
+  });
+});
+
+describe('u7 seam', () => {
+  const source = (o: ConstructorParameters<typeof FakeSource>[0] = {}) =>
+    new FakeSource({ store: memoryConnectionStore(), ...o });
+
+  test('AC 3 past data offered, then requested', async () => {
+    const s = source();
+    expect(await s.getAccess()).toEqual({ status: 'granted', types: HEALTH_DATA_TYPES, pastData: 'offered' });
+    expect(await s.requestPastData()).toMatchObject({ pastData: 'requested' });
+    expect(await s.getAccess()).toMatchObject({ pastData: 'requested' });
+  });
+
+  test('AC 2 requestAccess grants exactly the asked types, in contract order', async () => {
+    const s = source({ scenario: 'permissionDenied' });
+    expect(await s.requestAccess(['sleep', 'steps', 'sleep'])).toEqual({
+      status: 'granted',
+      types: ['steps', 'sleep'],
+      pastData: 'offered',
+    });
+    expect(await s.getAccess()).toMatchObject({ types: ['steps', 'sleep'] });
+  });
+
+  test('AC 13 ungranted types: count denied, week fields empty', async () => {
+    const s = source();
+    await s.requestAccess(['steps']);
+    expect(await s.getHistoryCount('sleep')).toEqual({ status: 'permissionDenied' });
+    expect(await s.getHistoryCount('restingHeartRate')).toEqual({ status: 'permissionDenied' });
+    expect(await s.getHistoryCount('steps')).toEqual({ status: 'ok', data: 30 });
+    const data = weekOf(await s.getWeek({ age: 37 }));
+    expect(data.sleep).toBeNull();
+    expect(data.sleepNights).toBe(0);
+    expect(data.workouts).toEqual([]);
+    expect(data.days.every((d) => d.heart === null && d.zone2Minutes === null)).toBe(true);
+    expect(data.days[6].steps).toBe(6482);
+  });
+
+  test('AC 13 resting off keeps heart but clears restingBpm; distance off clears distance', async () => {
+    const s = source();
+    await s.requestAccess(['heartRate', 'workouts']);
+    const data = weekOf(await s.getWeek({ age: 37 }));
+    expect(data.days.map((d) => d.heart?.restingBpm)).toEqual([null, null, null, null, null, null, null]);
+    expect(data.days[6].heart?.lowBpm).toBe(53);
+    expect(data.days.every((d) => d.steps === null)).toBe(true);
+    expect(data.workouts.map((w) => w.distanceMeters)).toEqual([null, null, null]);
+    expect(data.workouts.map((w) => w.avgBpm)).toEqual([132, null, 138]);
+  });
+
+  test('AC 13 heart rate off clears workout heart values', async () => {
+    const s = source();
+    await s.requestAccess(['workouts']);
+    const data = weekOf(await s.getWeek({ age: 37 }));
+    expect(data.workouts.map((w) => [w.avgBpm, w.zone2Minutes])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  test('AC 13 a granted type with no data in the week is empty', async () => {
+    const s = source();
+    await s.requestAccess(['vo2Max']);
+    expect(await s.getWeek({ age: 37 })).toMatchObject({ status: 'empty' });
+  });
+
+  test('AC 1 AC 13 requestAccess([]) changes nothing', async () => {
+    const s = source();
+    await s.requestAccess(['steps']);
+    expect(await s.requestAccess([])).toEqual({ status: 'granted', types: ['steps'], pastData: 'offered' });
+    expect(await s.getAccess()).toMatchObject({ types: ['steps'] });
+  });
+
+  test('AC 1 requestAccess([]) while denied stays denied', async () => {
+    expect(await source({ scenario: 'permissionDenied' }).requestAccess([])).toEqual({ status: 'denied' });
+  });
+
+  test('AC 5 AC 6 disconnect stops reads; AC 7 requestAccess clears it', async () => {
+    const store = memoryConnectionStore({ pastDataAsked: true });
+    const s = source({ store });
+    await s.requestAccess(['steps']);
+    await s.disconnect();
+    expect(await store.read()).toEqual({ stopped: true, pastDataAsked: false });
+    expect(await s.getAccess()).toEqual({ status: 'denied', stopped: true });
+    expect(await s.requestAccess([])).toEqual({ status: 'denied', stopped: true });
+    expect(await s.getWeek({ age: 37 })).toEqual({ status: 'permissionDenied' });
+    expect(await s.getHistoryCount('steps')).toEqual({ status: 'permissionDenied' });
+    expect((await s.requestAccess()).status).toBe('granted');
+    expect(await store.read()).toEqual({ stopped: false, pastDataAsked: false });
+    expect(await s.getAccess()).toMatchObject({ types: HEALTH_DATA_TYPES });
+    expect((await s.getWeek({ age: 37 })).status).toBe('ok');
+  });
+
+  test('AC 6 stopped: notInstalled still wins', async () => {
+    withHealth('notInstalled');
+    const s = source({ store: memoryConnectionStore({ stopped: true }) });
+    expect(await s.getAccess()).toEqual({ status: 'notInstalled' });
+    await expect(s.getWeek({ age: 37 })).rejects.toBeInstanceOf(HealthSourceError);
+  });
+
+  test('AC 6 a failing flag read rejects READ_FAILED; AC 5 a failing save rejects DISCONNECT_FAILED', async () => {
+    const broken: ConnectionStore = {
+      read: () => Promise.reject(new Error('keystore')),
+      write: () => Promise.reject(new Error('keystore')),
+    };
+    const s = source({ store: broken });
+    await expect(s.getAccess()).rejects.toThrow(new Error(READ_FAILED));
+    await expect(s.getWeek({ age: 37 })).rejects.toThrow(new Error(READ_FAILED));
+    await expect(s.getHistoryCount('steps')).rejects.toThrow(new Error(READ_FAILED));
+    await expect(s.requestAccess()).rejects.toThrow(new Error(READ_FAILED));
+    await expect(s.requestPastData()).rejects.toThrow(new Error(READ_FAILED));
+    await expect(s.disconnect()).rejects.toThrow(new Error(DISCONNECT_FAILED));
+  });
+
+  test('AC 13 sleepNights: ready 7, empty 0', async () => {
+    expect(weekOf(await source().getWeek({ age: 37 })).sleepNights).toBe(7);
+    const empty = await source({ scenario: 'empty' }).getWeek({ age: 37 });
+    expect(empty.status === 'empty' && empty.data.sleepNights).toBe(0);
+  });
+
+  test('AC 13 resting unchanged: today restingBpm 56; restingHeartRate count 30', async () => {
+    const s = source();
+    expect(weekOf(await s.getWeek({ age: 37 })).days[6].heart?.restingBpm).toBe(56);
+    expect(await s.getHistoryCount('restingHeartRate')).toEqual({ status: 'ok', data: 30 });
+  });
+
+  test('AC 13 history long with since gives the artboard counts', async () => {
+    const s = source({ history: 'long' });
+    const since = { since: '2026-02-10' };
+    expect(await s.getHistoryCount('steps', since)).toEqual({ status: 'ok', data: 612 });
+    expect(await s.getHistoryCount('workouts', since)).toEqual({ status: 'ok', data: 148 });
+    expect(await s.getHistoryCount('heartRate', since)).toEqual({ status: 'ok', data: 598 });
+    expect(await s.getHistoryCount('sleep', since)).toEqual({ status: 'ok', data: 401 });
+    expect(await s.getHistoryCount('restingHeartRate', since)).toEqual({ status: 'ok', data: 598 });
+    expect(await s.getHistoryCount('vo2Max', since)).toEqual({ status: 'empty' });
+    expect(await s.getHistoryCount('steps')).toEqual({ status: 'ok', data: 30 });
+    expect(await s.getAccess()).toMatchObject({ pastData: 'offered' });
+  });
+
+  test('AC 13 recent history ignores since', async () => {
+    expect(await source().getHistoryCount('steps', { since: '2026-02-10' })).toEqual({ status: 'ok', data: 30 });
+  });
+
+  test('AC 11 since after today is empty', async () => {
+    expect(await source({ history: 'long' }).getHistoryCount('steps', { since: '2026-12-04' })).toEqual({ status: 'empty' });
+  });
+
+  test('default store is in memory', async () => {
+    const s = new FakeSource();
+    await s.disconnect();
+    expect(await s.getAccess()).toEqual({ status: 'denied', stopped: true });
+    expect(await new FakeSource().getAccess()).toMatchObject({ status: 'granted' });
   });
 });

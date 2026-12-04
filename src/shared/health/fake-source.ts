@@ -1,20 +1,23 @@
 import { getActiveScenario, type FakeHealthScenario } from '@/shared/visual/scenario';
 
 import {
+  DISCONNECT_FAILED,
   HEALTH_DATA_TYPES,
   READ_FAILED,
   type ActivityDay,
+  type CountType,
   type HealthAccess,
+  type HealthDataType,
   type HealthWeek,
   type HealthWeekResult,
-  type HistoryType,
   type RepositoryResult,
   type SleepSession,
   type SleepStage,
   type Workout,
 } from './types';
+import { memoryConnectionStore, type ConnectionState, type ConnectionStore } from './connection-store';
 import { HealthSourceError, type HealthRepository } from './health-repository';
-import { toLocalDate } from './local-date';
+import { parseLocalDate, toLocalDate } from './local-date';
 import { zone2Band } from './zone2';
 
 export const DESIGN_NOW = new Date(2026, 11, 3, 18, 30); // Thu: days read F S S M T W T
@@ -25,7 +28,9 @@ const HEART_LOW = [53, 54, 52, 55, 54, 52, 53];
 const HEART_HIGH = [148, 162, 118, 141, 155, 139, 134];
 const RESTING = [58, 57, 56, 59, 57, 56, 56];
 const ZONE2 = [33, 0, 40, 0, 0, 0, 22];
-const HISTORY: Record<HistoryType, number> = { steps: 30, workouts: 11, heartRate: 30, sleep: 27, vo2Max: 0 };
+const HISTORY: Record<CountType, number> = { steps: 30, workouts: 11, heartRate: 30, sleep: 27, restingHeartRate: 30, vo2Max: 0 };
+// ConnectIOSDone counts since the first blood test (u7 AC 13).
+const LONG_HISTORY: Record<CountType, number> = { steps: 612, workouts: 148, heartRate: 598, sleep: 401, restingHeartRate: 598, vo2Max: 0 };
 const EARLY = { steps: 2140, hour: 7, minute: 40 }; // StateScores offline: AS OF 07:40
 const SLEEP_MINUTES = 432;
 const SLEEP_END_HOUR = 6;
@@ -60,44 +65,75 @@ const LAST_DATA = '2026-11-26'; // StateHealth: last data 26 NOV
 export class FakeSource implements HealthRepository {
   private readonly initial: FakeHealthScenario | undefined;
   private readonly now: Date;
+  private readonly store: ConnectionStore;
+  private readonly history: 'recent' | 'long';
   private requested = false;
+  private types: HealthDataType[] | null = null; // null: all seven
 
-  constructor(options: { scenario?: FakeHealthScenario; now?: Date } = {}) {
+  constructor(
+    options: { scenario?: FakeHealthScenario; now?: Date; store?: ConnectionStore; history?: 'recent' | 'long' } = {},
+  ) {
     this.initial = options.scenario;
     this.now = options.now ?? DESIGN_NOW;
+    this.store = options.store ?? memoryConnectionStore();
+    this.history = options.history ?? 'recent';
   }
 
   async getAccess(): Promise<HealthAccess> {
     const scenario = this.scenario();
     if (scenario === 'notInstalled' || scenario === 'updateRequired') return { status: scenario };
-    return this.granted(scenario) ? { status: 'granted', types: [...HEALTH_DATA_TYPES] } : { status: 'denied' };
+    const state = await this.flags();
+    if (state.stopped) return { status: 'denied', stopped: true };
+    if (!this.granted(scenario)) return { status: 'denied' };
+    return { status: 'granted', types: this.types ?? [...HEALTH_DATA_TYPES], pastData: state.pastDataAsked ? 'requested' : 'offered' };
   }
 
-  async requestAccess(): Promise<HealthAccess> {
+  async requestAccess(types: readonly HealthDataType[] = HEALTH_DATA_TYPES): Promise<HealthAccess> {
     const scenario = this.scenario();
     if (scenario === 'notInstalled' || scenario === 'updateRequired') return { status: scenario };
+    if (types.length === 0) return this.getAccess();
+    const state = await this.flags();
+    if (state.stopped) await this.save({ ...state, stopped: false });
     this.requested = true;
-    return { status: 'granted', types: [...HEALTH_DATA_TYPES] };
+    this.types = HEALTH_DATA_TYPES.filter((type) => types.includes(type));
+    return this.getAccess();
+  }
+
+  async requestPastData(): Promise<HealthAccess> {
+    this.assertReadable(this.scenario());
+    await this.save({ ...(await this.flags()), pastDataAsked: true });
+    return this.getAccess();
+  }
+
+  async disconnect(): Promise<void> {
+    await this.store.write({ stopped: true, pastDataAsked: false }).catch(() => {
+      throw new Error(DISCONNECT_FAILED);
+    });
+    this.types = null;
   }
 
   async getWeek({ age }: { age: number | null }): Promise<HealthWeekResult> {
     const scenario = this.scenario();
     this.assertReadable(scenario);
-    if (!this.granted(scenario)) return { status: 'permissionDenied' };
+    if ((await this.flags()).stopped || !this.granted(scenario)) return { status: 'permissionDenied' };
     if (scenario === 'empty') return { status: 'empty', data: emptyWeek(this.now, age) };
     if (scenario === 'error') throw new Error(READ_FAILED);
-    return { status: 'ok', data: buildWeek(this.now, age, scenario === 'earlyMorning') };
+    const data = blank(buildWeek(this.now, age, scenario === 'earlyMorning'), new Set(this.types ?? HEALTH_DATA_TYPES));
+    return { status: hasData(data) ? 'ok' : 'empty', data };
   }
 
-  async getHistoryCount(type: HistoryType): Promise<RepositoryResult<number>> {
+  async getHistoryCount(type: CountType, options: { since?: string } = {}): Promise<RepositoryResult<number>> {
     const scenario = this.scenario();
     this.assertReadable(scenario);
-    if (!this.granted(scenario)) return { status: 'permissionDenied' };
+    if ((await this.flags()).stopped || !this.granted(scenario)) return { status: 'permissionDenied' };
+    if (this.types && !this.types.includes(type)) return { status: 'permissionDenied' };
     // Holds the import screen mid-read for the visual state.
     if (scenario === 'importing' && (type === 'heartRate' || type === 'sleep')) return new Promise(() => {});
     if (scenario === 'empty') return { status: 'empty' };
     if (scenario === 'error') throw new Error(READ_FAILED);
-    const count = HISTORY[type];
+    const { since } = options;
+    if (since !== undefined && new Date(...parseLocalDate(since)) > this.now) return { status: 'empty' };
+    const count = (this.history === 'long' && since !== undefined ? LONG_HISTORY : HISTORY)[type];
     return count === 0 ? { status: 'empty' } : { status: 'ok', data: count };
   }
 
@@ -121,6 +157,54 @@ export class FakeSource implements HealthRepository {
   private assertReadable(scenario: FakeHealthScenario): void {
     if (scenario === 'notInstalled' || scenario === 'updateRequired') throw new HealthSourceError(scenario);
   }
+
+  // A failing flag read or write is a read failure (u7 AC 6).
+  private flags(): Promise<ConnectionState> {
+    return this.store.read().catch(() => {
+      throw new Error(READ_FAILED);
+    });
+  }
+
+  private save(state: ConnectionState): Promise<void> {
+    return this.store.write(state).catch(() => {
+      throw new Error(READ_FAILED);
+    });
+  }
+}
+
+// Ungranted types read as no data (u7 AC 13).
+function blank(week: HealthWeek, granted: Set<HealthDataType>): HealthWeek {
+  const days = week.days.map((day): ActivityDay => {
+    const steps = granted.has('steps') ? day.steps : null;
+    if (!granted.has('heartRate') || !day.heart) return { ...day, steps, zone2Minutes: null, heart: null };
+    const restingBpm = granted.has('restingHeartRate') ? day.heart.restingBpm : null;
+    return { ...day, steps, heart: { ...day.heart, restingBpm } };
+  });
+  const workouts = granted.has('workouts')
+    ? week.workouts.map((w) => ({
+        ...w,
+        distanceMeters: granted.has('distance') ? w.distanceMeters : null,
+        ...(granted.has('heartRate') ? null : { avgBpm: null, zone2Minutes: null }),
+      }))
+    : [];
+  const sleep = granted.has('sleep');
+  return {
+    ...week,
+    days,
+    sleep: sleep ? week.sleep : null,
+    sleepNights: sleep ? week.sleepNights : 0,
+    workouts,
+    vo2Max: granted.has('vo2Max') ? week.vo2Max : null,
+  };
+}
+
+function hasData(week: HealthWeek): boolean {
+  return (
+    week.days.some((day) => day.steps !== null || day.heart !== null) ||
+    week.sleepNights > 0 ||
+    week.workouts.length > 0 ||
+    week.vo2Max !== null
+  );
 }
 
 // Local wall time on the week's day index (0 = six days ago).
@@ -139,6 +223,7 @@ function emptyWeek(now: Date, age: number | null): HealthWeek {
       heart: null,
     })),
     sleep: null,
+    sleepNights: 0,
     workouts: [],
     vo2Max: null,
     zone2Band: zone2Band(age),
@@ -165,6 +250,7 @@ function buildWeek(now: Date, age: number | null, early: boolean): HealthWeek {
     readAt: readAt.toISOString(),
     days,
     sleep: buildSleep(now),
+    sleepNights: 7,
     workouts: early ? workouts.filter((w) => w.id !== 'fake-1') : workouts,
     vo2Max: null,
     zone2Band: zone2Band(age),
