@@ -1,0 +1,124 @@
+import { parseLabsReport } from './api-client';
+import type { LabsReport } from './types';
+
+export interface CacheDb {
+  execAsync(sql: string): Promise<void>;
+  getFirstAsync<T>(sql: string, ...p: string[]): Promise<T | null>;
+  runAsync(sql: string, ...p: string[]): Promise<unknown>;
+  closeAsync(): Promise<void>;
+}
+export interface LabsCacheDeps {
+  openDb(): Promise<CacheDb>;
+  deleteDb(): Promise<void>;
+  getKey(): Promise<string | null>;
+  setKey(hex: string): Promise<void>;
+  randomHex(bytes: number): string;
+}
+export interface CacheEntry {
+  baseUrl: string;
+  report: LabsReport;
+  savedAt: string;
+}
+export interface LabsCache {
+  read(baseUrl: string): Promise<CacheEntry | null>;
+  write(e: CacheEntry): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+
+const KEY_HEX = /^[0-9a-f]{64}$/;
+const CREATE =
+  'CREATE TABLE IF NOT EXISTS labs_cache (id INTEGER PRIMARY KEY CHECK (id = 1), base_url TEXT NOT NULL, body TEXT NOT NULL, saved_at TEXT NOT NULL)';
+
+const validSavedAt = (s: string) => ISO_INSTANT.test(s) && Number.isFinite(Date.parse(s));
+
+// Session-only cache, used when SQLCipher is unavailable (spec 06 AC 7).
+export function createMemoryLabsCache(): LabsCache {
+  let entry: CacheEntry | null = null;
+  return {
+    async read(baseUrl) {
+      return entry && entry.baseUrl === baseUrl && validSavedAt(entry.savedAt) ? entry : null;
+    },
+    async write(e) {
+      entry = e;
+    },
+    async clear() {
+      entry = null;
+    },
+  };
+}
+
+async function getOrCreateKey(deps: LabsCacheDeps): Promise<string> {
+  let key = await deps.getKey();
+  if (key === null) {
+    key = deps.randomHex(32);
+    await deps.setKey(key);
+  }
+  if (!KEY_HEX.test(key)) throw new Error('bad cache key');
+  return key;
+}
+
+// Returns null when the binary has no SQLCipher: fail closed, never write plaintext (spec 06 AC 7).
+async function openEncrypted(deps: LabsCacheDeps): Promise<CacheDb | null> {
+  const key = await getOrCreateKey(deps);
+  for (let attempt = 0; ; attempt += 1) {
+    const db = await deps.openDb();
+    await db.execAsync(`PRAGMA key = "x'${key}'"`);
+    if ((await db.getFirstAsync('PRAGMA cipher_version')) === null) {
+      await db.closeAsync().catch(() => {});
+      return null;
+    }
+    try {
+      await db.execAsync('SELECT count(*) FROM sqlite_master');
+    } catch (e) {
+      await db.closeAsync().catch(() => {});
+      if (attempt > 0) throw e;
+      await deps.deleteDb();
+      continue;
+    }
+    await db.execAsync(CREATE);
+    return db;
+  }
+}
+
+export function createLabsCache(deps: LabsCacheDeps): LabsCache {
+  let opened: Promise<{ db: CacheDb } | { memory: LabsCache }> | null = null;
+  const backend = () =>
+    (opened ??= openEncrypted(deps).then(
+      (db) => (db ? { db } : { memory: createMemoryLabsCache() }),
+      () => ({ memory: createMemoryLabsCache() }),
+    ));
+
+  return {
+    async read(baseUrl) {
+      const b = await backend();
+      if ('memory' in b) return b.memory.read(baseUrl);
+      const row = await b.db.getFirstAsync<{ base_url: string; body: string; saved_at: string }>(
+        'SELECT base_url, body, saved_at FROM labs_cache WHERE id = 1',
+      );
+      if (!row || row.base_url !== baseUrl || !validSavedAt(row.saved_at)) return null;
+      try {
+        return { baseUrl, report: parseLabsReport(row.body), savedAt: row.saved_at };
+      } catch {
+        await b.db.runAsync('DELETE FROM labs_cache WHERE id = 1').catch(() => {});
+        return null;
+      }
+    },
+    async write(e) {
+      const b = await backend();
+      if ('memory' in b) return b.memory.write(e);
+      await b.db.runAsync(
+        'INSERT OR REPLACE INTO labs_cache (id, base_url, body, saved_at) VALUES (1, ?, ?, ?)',
+        e.baseUrl,
+        JSON.stringify(e.report),
+        e.savedAt,
+      );
+    },
+    async clear() {
+      const b = await backend();
+      if ('memory' in b) return b.memory.clear();
+      await b.db.runAsync('DELETE FROM labs_cache WHERE id = 1');
+    },
+  };
+}
