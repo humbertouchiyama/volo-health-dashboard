@@ -44,7 +44,7 @@ function PlanRow({ row }: { row: Row }) {
   return (
     <View
       accessible
-      accessibilityLabel={`${row.name}, ${row.done === '—' ? 'no data' : row.done} of ${row.goal}, ${days} active days, ${row.forLabel.toLowerCase()}`}
+      accessibilityLabel={`${row.name}, ${row.done === '—' ? 'no data' : `${row.done} of ${row.goal}, ${days} active ${days === 1 ? 'day' : 'days'}`}, ${row.forLabel.toLowerCase()}`}
       style={styles.row}>
       <View style={styles.names}>
         <Text style={[styles.name, { color: colors.fg }]}>{row.name}</Text>

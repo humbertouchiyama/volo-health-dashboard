@@ -556,6 +556,11 @@ describe('HealthConnectSource', () => {
       expect(mocked.readRecords).not.toHaveBeenCalled();
     });
 
+    test('workouts skip a session that started before the window', async () => {
+      givenRecords({ ExerciseSession: [session(at(10, 3, 23), at(10, 4, 1)), session(at(11, 20, 8), at(11, 20, 9))] });
+      await expect(source().getHistoryCount('workouts')).resolves.toEqual({ status: 'ok', data: 1 });
+    });
+
     test('workouts count deduped sessions', async () => {
       givenRecords({
         ExerciseSession: [

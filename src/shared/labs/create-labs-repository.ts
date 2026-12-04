@@ -20,7 +20,7 @@ async function defaultIsOnline(): Promise<boolean> {
   return s.isConnected !== false && s.isInternetReachable !== false;
 }
 
-// The only file that touches native storage, crypto and network (spec 06 Change).
+// The only file that touches native storage, crypto and network state (spec 06 Change).
 function sqliteCache(): LabsCache {
   return createLabsCache({
     openDb: () => SQLite.openDatabaseAsync(DB_NAME),

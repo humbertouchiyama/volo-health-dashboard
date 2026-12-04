@@ -177,7 +177,9 @@ export class HealthConnectSource implements HealthRepository {
       case 'heartRate':
         return countBuckets('HeartRate');
       case 'workouts':
-        return dedupeSessions(await readAllRecords('ExerciseSession', start, end)).length;
+        return dedupeSessions(
+          (await readAllRecords('ExerciseSession', start, end)).filter((s) => Date.parse(s.startTime) >= start.getTime()),
+        ).length;
       case 'sleep': {
         // Counted by wake date, so day 1's night starts the evening before.
         const nights = await readAllRecords('SleepSession', midnight(first, -1), end);

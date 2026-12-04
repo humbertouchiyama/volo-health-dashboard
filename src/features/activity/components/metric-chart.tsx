@@ -120,9 +120,15 @@ function HeartChart({ letters, heart }: { letters: string[]; heart: ActivityView
   const colors = useColors();
   const { days, reference } = heart;
   const y = (bpm: number) => PLOT - ((Math.min(BPM_MAX, Math.max(BPM_MIN, bpm)) - BPM_MIN) / (BPM_MAX - BPM_MIN)) * (PLOT - 6);
-  const described = days.map((day, i) => `${letters[i]} ${day.resting ?? 'no data'}`).join(', ');
+  const described = days
+    .map((day, i) => {
+      const range = day.low !== null && day.high !== null ? `${day.low} to ${day.high}` : null;
+      const parts = [day.resting === null ? null : `resting ${day.resting}`, range && `range ${range}`].filter(Boolean);
+      return `${letters[i]} ${parts.length ? parts.join(', ') : 'no data'}`;
+    })
+    .join('; ');
   return (
-    <Chart height={CHART_HEIGHT} label={`Resting heart rate, last 7 days: ${described}`}>
+    <Chart height={CHART_HEIGHT} label={`Heart rate, last 7 days: ${described}`}>
       {reference !== null && <Reference y={y(reference)} />}
       {days.map(({ low, high, resting }, i) => {
         const today = i === days.length - 1;
