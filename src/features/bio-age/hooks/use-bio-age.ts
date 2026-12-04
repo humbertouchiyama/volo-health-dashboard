@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { formatDayMonth } from '@/shared/health/local-date';
+import { monthShort } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import type { LabsReport } from '@/shared/labs/types';
 
@@ -22,7 +22,7 @@ export type BioAgeState =
   | { status: 'error'; retry: () => void }
   | { status: 'ready'; data: BioAgeView };
 
-const month = (date: string) => formatDayMonth(date).split(' ')[1].toUpperCase();
+const month = (date: string) => monthShort(date).toUpperCase();
 
 function toPace({ tests, pace }: LabsReport): BioAgeView['pace'] {
   const first = tests.findIndex((test) => test.id === pace.sinceTestId);

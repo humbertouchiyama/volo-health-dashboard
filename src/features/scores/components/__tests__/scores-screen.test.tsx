@@ -59,7 +59,7 @@ test('AC 1 score mode shows the subtitle and eight rows, lowest first', async ()
   await show();
   await loaded();
 
-  expectTexts('8 AREAS · VS MEN 35–39 · 18 NOV', '150', 'AVG 200', '250', 'YOUR SCORE', 'POTENTIAL', 'HEADROOM');
+  expectTexts('8 AREAS · VS MEN 35–39 · NOV 18', '150', 'AVG 200', '250', 'YOUR SCORE', 'POTENTIAL', 'HEADROOM');
   expect(screen.getByRole('button', { name: 'Share scores' })).toBeOnTheScreen();
   expect(screen.getByRole('tab', { name: 'VOLO™ Score' })).toBeSelected();
   expect(rowNames()).toEqual(ORDER);
@@ -73,9 +73,9 @@ test('AC 1 score mode shows the subtitle and eight rows, lowest first', async ()
     'Brain, 245, Excellent, up 3 since August',
     'Inflammation, 245, Excellent, up 4 since August',
   ]);
-  expectTexts('181', 'POOR', '▼ 11');
-  expect(screen.getAllByText('▲ 3')).toHaveLength(2);
-  expect(screen.getAllByText('— 0')).toHaveLength(2);
+  expectTexts('181', 'POOR', '−11');
+  expect(screen.getAllByText('+3')).toHaveLength(2);
+  expect(screen.getAllByText('±0')).toHaveLength(2);
   expect(parseFloat(left('dot-liver'))).toBeCloseTo((41 / 140) * 100);
   expect(parseFloat(left('potential-liver'))).toBeCloseTo((116 / 140) * 100);
 });
@@ -178,7 +178,7 @@ test('AC 9 the test date renders without shifting a day', async () => {
   const report: LabsReport = { ...FIXTURE, tests: [...FIXTURE.tests.slice(0, 3), { ...FIXTURE.tests[3], drawnOn: '2026-11-01' }] };
   await show(answering(report));
 
-  expect(await screen.findByText('8 AREAS · VS MEN 35–39 · 1 NOV')).toBeOnTheScreen();
+  expect(await screen.findByText('8 AREAS · VS MEN 35–39 · NOV 1')).toBeOnTheScreen();
 });
 
 test('AC 7 with a single test there is no delta', async () => {
@@ -190,7 +190,7 @@ test('AC 7 with a single test there is no delta', async () => {
   await show(answering(report));
   await loaded();
 
-  expect(screen.queryByText(/[▲▼—]/)).toBeNull();
+  expect(screen.queryByText(/^[+−±]\d+$/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Liver, 181, Poor' })).toBeOnTheScreen();
 });
 

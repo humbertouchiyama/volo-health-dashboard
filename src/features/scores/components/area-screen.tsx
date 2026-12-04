@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { formatDayMonth } from '@/shared/health/local-date';
+import { monthShort } from '@/shared/health/local-date';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { percentileForAge, scoreChange, STATUS_COLOR, type AreaId } from '@/shared/scores/score-status';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
@@ -95,7 +95,7 @@ function AreaChips({ areas, selected }: { areas: AreaView[]; selected: AreaId })
   );
 }
 
-const monthOf = (date: string) => formatDayMonth(date).split(' ')[1].toUpperCase();
+const monthOf = (date: string) => monthShort(date).toUpperCase();
 
 function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['peer']; bottom: number }) {
   const colors = useColors();

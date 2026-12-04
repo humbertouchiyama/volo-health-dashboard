@@ -22,10 +22,15 @@ export function weekday(date: string): string {
   return WEEKDAYS[new Date(...parseLocalDate(date)).getDay()];
 }
 
-export function formatDayMonth(date: string): string {
-  const [, monthIndex, day] = parseLocalDate(date);
-  return `${day} ${MONTHS[monthIndex]}`;
+export function monthShort(date: string): string {
+  return MONTHS[parseLocalDate(date)[1]];
 }
+
+export function formatDayMonth(date: string): string {
+  return `${monthShort(date)} ${parseLocalDate(date)[2]}`;
+}
+
+export const formatWeekdayDate = (date: string) => `${weekday(date)}, ${formatDayMonth(date)}`;
 
 export function monthName(date: string): string {
   return MONTH_NAMES[parseLocalDate(date)[1]];

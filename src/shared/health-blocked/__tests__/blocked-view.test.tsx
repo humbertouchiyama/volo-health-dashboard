@@ -105,7 +105,7 @@ describe('AC 10 the gate', () => {
       'Volo has no access in Health Connect. Allow it to see your activity.',
       'WHAT STILL WORKS',
       'VOLO™ Scores, VOLO™ Age and lab results',
-      'Weekly plan paused · last data 26 NOV',
+      'Weekly plan paused · last data NOV 26',
     );
     expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
     // 'denied' also follows a first refusal, when nothing was ever on.
@@ -151,9 +151,9 @@ describe('AC 10 the gate', () => {
 
 describe('AC 15 last data', () => {
   test.each([
-    ['denied', '2026-11-26', 'Weekly plan paused · last data 26 NOV'],
+    ['denied', '2026-11-26', 'Weekly plan paused · last data NOV 26'],
     ['denied', null, 'Weekly plan paused'],
-    ['notInstalled', '2026-11-26', 'Weekly plan paused · last data 26 NOV'],
+    ['notInstalled', '2026-11-26', 'Weekly plan paused · last data NOV 26'],
     ['notInstalled', null, 'Weekly plan paused · last data NONE'],
     ['unsupported', null, 'Weekly plan paused'],
   ] as const)('%s with %s', async (kind, lastData, line) => {
@@ -165,7 +165,7 @@ describe('AC 15 last data', () => {
   test('the fake source gives the design date', async () => {
     await gate(new FakeSource({ scenario: 'permissionDenied' }));
 
-    expect(await screen.findByText('Weekly plan paused · last data 26 NOV')).toBeOnTheScreen();
+    expect(await screen.findByText('Weekly plan paused · last data NOV 26')).toBeOnTheScreen();
   });
 });
 
