@@ -7,6 +7,7 @@ export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {
   smoke: { route: null, flags: { network: 'online' } },
+  'shell-today': { route: '/', flags: { network: 'online' } },
 };
 
 let active: Scenario | null = null;
