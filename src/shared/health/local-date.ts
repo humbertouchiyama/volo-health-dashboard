@@ -1,5 +1,6 @@
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
@@ -24,6 +25,10 @@ export function weekday(date: string): string {
 export function formatDayMonth(date: string): string {
   const [, monthIndex, day] = parseLocalDate(date);
   return `${day} ${MONTHS[monthIndex]}`;
+}
+
+export function monthName(date: string): string {
+  return MONTH_NAMES[parseLocalDate(date)[1]];
 }
 
 export function addDays(date: string, days: number): string {

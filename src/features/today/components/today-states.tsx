@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 
 import type { TodayState } from '../hooks/use-today';
 import { clockTime, hoursMinutes, orDash, savedTime, thousands } from './format';
@@ -45,27 +45,6 @@ export function TodayLoading() {
       </Animated.View>
     </Screen>
   );
-}
-
-// Opacity 1 to 0.45 and back over 1.6 s; still under reduce motion.
-function usePulse(): Animated.Value {
-  const [opacity] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    let live = true;
-    const half = (toValue: number) =>
-      Animated.timing(opacity, { toValue, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true });
-    void AccessibilityInfo.isReduceMotionEnabled().then((reduce) => {
-      if (!live || reduce) return;
-      loop = Animated.loop(Animated.sequence([half(0.45), half(1)]));
-      loop.start();
-    });
-    return () => {
-      live = false;
-      loop?.stop();
-    };
-  }, [opacity]);
-  return opacity;
 }
 
 export function TodayOffline({ state }: { state: Extract<TodayState, { status: 'offline' }> }) {
@@ -123,20 +102,10 @@ export function TodayOffline({ state }: { state: Extract<TodayState, { status: '
 }
 
 export function TodayMessage({ text, retry }: { text: string; retry(): void }) {
-  const colors = useColors();
   return (
     <Screen>
       <TodayHeader />
-      <View style={styles.message}>
-        <Text style={[styles.messageText, { color: colors.textBody }]}>{text}</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Try again"
-          onPress={retry}
-          style={({ pressed }) => [styles.primary, { backgroundColor: colors.accentLight }, pressed && styles.pressed]}>
-          <Text style={[styles.primaryLabel, { color: colors.onAccent }]}>Try again</Text>
-        </Pressable>
-      </View>
+      <MessageBlock text={text} action="Try again" onPress={retry} />
     </Screen>
   );
 }
@@ -186,9 +155,5 @@ const styles = StyleSheet.create({
   },
   item: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 26.6 },
   firstItem: { marginTop: 6.5 },
-  message: { paddingHorizontal: 20, paddingTop: 34, gap: 24 },
-  messageText: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23.25 },
-  primary: { height: 52, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
-  primaryLabel: { fontFamily: Fonts.medium, fontSize: 16 },
   pressed: { opacity: 0.8 },
 });

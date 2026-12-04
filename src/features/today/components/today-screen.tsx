@@ -5,24 +5,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { formatDayMonth } from '@/shared/health/local-date';
+import { formatDayMonth, monthName } from '@/shared/health/local-date';
 import type { Area, AreaId } from '@/shared/labs/types';
+import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { ordinal, percentileForAge, scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
 
 import { useToday, type TodayModel, type TodayState } from '../hooks/use-today';
-import { monthName } from './format';
 import { ScoreMap } from './score-map';
 import { TodayActivityBlock } from './today-activity';
 import { TodayHeader, TodayIntro } from './today-header';
 import { TodayLoading, TodayMessage, TodayOffline } from './today-states';
 
-const DISCLAIMER = 'Estimates from models in development. Not a diagnosis; review results with your doctor.';
 const FINE_PRINT = '#7A7C84';
 const PEER_LINE = '#5C5F68';
 
-// u9 and u10 add these routes; the casts keep typed routes green until then.
+// u10 adds /age; the cast keeps typed routes green until then.
 const openAge = () => router.push('/age' as Href);
-const openArea = (id: AreaId) => router.push(`/area/${id}` as Href);
+const openArea = (id: AreaId) => router.push(`/area/${id}`);
 const openActivity = () => router.push('/activity');
 
 export function TodayScreen() {

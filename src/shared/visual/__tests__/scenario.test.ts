@@ -71,3 +71,9 @@ test('u7 AC 14 the five connect and blocked states exist, online', () => {
   expect(scenarios['activity-denied']).toEqual({ route: '/activity', flags: { ...online, health: 'permissionDenied' } });
   expect(scenarios['activity-nohc']).toEqual({ route: '/activity', flags: { ...online, health: 'notInstalled' } });
 });
+
+test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
+  const { flags } = scenarios.today;
+  expect(resolveScenario('scores', true)).toEqual({ route: '/scores', flags });
+  expect(resolveScenario('area', true)).toEqual({ route: '/area/liver', flags });
+});
