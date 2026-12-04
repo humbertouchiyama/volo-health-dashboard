@@ -2,7 +2,15 @@ import type { Href } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 
 // Fakes read these per call; u4/u6 add keys (spec 01 D-4).
-export type ScenarioFlags = { network: 'online' | 'offline' };
+export type FakeHealthScenario =
+  | 'ready'
+  | 'earlyMorning'
+  | 'empty'
+  | 'permissionDenied'
+  | 'notInstalled'
+  | 'updateRequired'
+  | 'error';
+export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario };
 export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {

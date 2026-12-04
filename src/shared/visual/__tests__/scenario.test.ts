@@ -30,6 +30,12 @@ test('AC 4 set and get round-trip, null clears', () => {
   expect(getActiveScenario()).toBeNull();
 });
 
+test('u4 a health flag round-trips', () => {
+  const scenario = { route: null, flags: { network: 'online', health: 'earlyMorning' } } as const;
+  setActiveScenario(scenario);
+  expect(getActiveScenario()?.flags.health).toBe('earlyMorning');
+});
+
 test('AC 4 useActiveScenario re-renders on change', async () => {
   const { result } = await renderHook(() => useActiveScenario());
   expect(result.current).toBeNull();

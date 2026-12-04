@@ -1,285 +1,212 @@
-import type { RepositoryResult, SleepStage, TodaySummary } from '../types';
-import { FakeSource } from '../fake-source';
-import { toLocalDate } from '../local-date';
+import { setActiveScenario, type FakeHealthScenario } from '@/shared/visual/scenario';
 
-const NOW = new Date(2026, 11, 2, 22, 0);
-const COUNTS = [7421, 9810, 12034, 4120, 8265, 10102, 6482];
-const BPM = [58, 56, 57, 71, 84, 76, 92, 68, 74, 81, 66, 61];
-const ERROR_MESSAGE = 'Something went wrong while reading your data.';
+import { DESIGN_NOW, FakeSource } from '../fake-source';
+import { HealthSourceError } from '../health-repository';
+import { weekday } from '../local-date';
+import { HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult, type SleepStage } from '../types';
+import { zone2Band } from '../zone2';
 
-async function readySummary(now: Date = NOW): Promise<TodaySummary> {
-  const result = await new FakeSource({ now }).getTodaySummary();
+afterEach(() => setActiveScenario(null));
+
+const local = (month: number, day: number, hour: number, minute = 0) =>
+  new Date(2026, month - 1, day, hour, minute).toISOString();
+
+function weekOf(result: HealthWeekResult): HealthWeek {
   if (result.status !== 'ok') throw new Error(`expected ok, got ${result.status}`);
   return result.data;
 }
 
-const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-const minutes = (start: string, end: string) => (new Date(end).getTime() - new Date(start).getTime()) / 60000;
+const withHealth = (health: FakeHealthScenario) => setActiveScenario({ route: null, flags: { network: 'online', health } });
 
-function localParts(instant: string | Date) {
-  const d = new Date(instant);
-  return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()];
-}
+const stageMinutes = (stages: SleepStage[], kind: SleepStage['kind']) =>
+  stages
+    .filter((stage) => stage.kind === kind)
+    .reduce((total, stage) => total + (Date.parse(stage.end) - Date.parse(stage.start)) / 60_000, 0);
 
-function stageMinutes(stages: SleepStage[], kind: SleepStage['kind']) {
-  return sum(stages.filter((stage) => stage.kind === kind).map((stage) => minutes(stage.start, stage.end)));
-}
+const READY_WORKOUTS = [
+  {
+    id: 'fake-1',
+    kind: 'ride',
+    title: 'Zone 2 ride',
+    date: '2026-12-03',
+    start: local(12, 3, 7),
+    end: local(12, 3, 7, 45),
+    minutes: 45,
+    distanceMeters: null,
+    avgBpm: 132,
+    zone2Minutes: 22,
+    exerciseCount: null,
+  },
+  {
+    id: 'fake-2',
+    kind: 'strength',
+    title: 'Strength, lower body',
+    date: '2026-12-01',
+    start: local(12, 1, 18),
+    end: local(12, 1, 18, 50),
+    minutes: 50,
+    distanceMeters: null,
+    avgBpm: null,
+    zone2Minutes: 0,
+    exerciseCount: 6,
+  },
+  {
+    id: 'fake-3',
+    kind: 'run',
+    title: 'Easy run',
+    date: '2026-11-29',
+    start: local(11, 29, 8),
+    end: local(11, 29, 8, 31),
+    minutes: 31,
+    distanceMeters: 5200,
+    avgBpm: 138,
+    zone2Minutes: 25,
+    exerciseCount: null,
+  },
+];
 
-test('AC 1 ready returns today and the last seven days of steps', async () => {
-  const data = await readySummary();
+describe('AC 13 ready', () => {
+  test('the design week at the default clock', async () => {
+    const week = weekOf(await new FakeSource().getWeek({ age: 37 }));
 
-  expect(data.date).toBe('2026-12-02');
-  expect(data.steps).toBe(6482);
-  expect(data.stepsWeek).toEqual(
-    ['2026-11-26', '2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02'].map(
-      (date, i) => ({ date, count: COUNTS[i] }),
-    ),
-  );
+    expect(week.today).toBe('2026-12-03');
+    expect(week.readAt).toBe(DESIGN_NOW.toISOString());
+    expect(week.days.map((d) => weekday(d.date))).toEqual(['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']);
+    expect(week.days.map((d) => d.steps)).toEqual([9810, 12034, 4120, 8265, 10102, 7421, 6482]);
+    expect(week.days.map((d) => d.heart?.lowBpm)).toEqual([53, 54, 52, 55, 54, 52, 53]);
+    expect(week.days.map((d) => d.heart?.highBpm)).toEqual([148, 162, 118, 141, 155, 139, 134]);
+    expect(week.days.map((d) => d.heart?.restingBpm)).toEqual([58, 57, 56, 59, 57, 56, 56]);
+    const zone2 = week.days.map((d) => d.zone2Minutes ?? 0);
+    expect(zone2).toEqual([33, 0, 40, 0, 0, 0, 22]);
+    expect(zone2.reduce((a, b) => a + b, 0)).toBe(95);
+    expect(week.vo2Max).toBeNull();
+    expect(week.zone2Band).toEqual(zone2Band(37));
+    expect(week.workouts).toEqual(READY_WORKOUTS);
+  });
+
+  test('sleep 22:48 to 06:00 with the design stage minutes', async () => {
+    const { sleep } = weekOf(await new FakeSource().getWeek({ age: 37 }));
+
+    expect(sleep).toMatchObject({ start: local(12, 2, 22, 48), end: local(12, 3, 6), minutes: 432 });
+    const stages = sleep?.stages ?? [];
+    expect(stages[0].start).toBe(sleep?.start);
+    expect(stages[stages.length - 1].end).toBe(sleep?.end);
+    expect(['deep', 'rem', 'light', 'awake'].map((kind) => stageMinutes(stages, kind as SleepStage['kind']))).toEqual([
+      95, 95, 207, 35,
+    ]);
+  });
+
+  test('history counts', async () => {
+    const source = new FakeSource();
+    await expect(source.getHistoryCount('steps')).resolves.toEqual({ status: 'ok', data: 30 });
+    await expect(source.getHistoryCount('workouts')).resolves.toEqual({ status: 'ok', data: 11 });
+    await expect(source.getHistoryCount('heartRate')).resolves.toEqual({ status: 'ok', data: 30 });
+    await expect(source.getHistoryCount('sleep')).resolves.toEqual({ status: 'ok', data: 27 });
+    await expect(source.getHistoryCount('vo2Max')).resolves.toEqual({ status: 'empty' });
+  });
+
+  test('access is granted for all six types', async () => {
+    await expect(new FakeSource().getAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+  });
+
+  test('a later clock moves the week, numbers unchanged', async () => {
+    const week = weekOf(await new FakeSource({ now: new Date(2026, 11, 7, 12) }).getWeek({ age: null }));
+    expect(week.days[0].date).toBe('2026-12-01');
+    expect(week.today).toBe('2026-12-07');
+    expect(week.days.map((d) => d.steps)).toEqual([9810, 12034, 4120, 8265, 10102, 7421, 6482]);
+    expect(week.workouts.map((w) => w.date)).toEqual(['2026-12-07', '2026-12-05', '2026-12-03']);
+    expect(week.zone2Band).toEqual(zone2Band(40));
+  });
+
+  test('before 06:00 the night ends yesterday', async () => {
+    const week = weekOf(await new FakeSource({ now: new Date(2026, 11, 3, 5) }).getWeek({ age: 37 }));
+    expect(week.sleep?.end).toBe(local(12, 2, 6));
+  });
 });
 
-test('AC 2 the week yields the expected totals', async () => {
-  const { stepsWeek } = await readySummary();
-  const counts = stepsWeek.map((day) => day.count);
-  const best = Math.max(...counts);
+describe('AC 14 scenarios', () => {
+  test('a scenario set after construction wins; clearing it returns ready', async () => {
+    const source = new FakeSource({ scenario: 'ready' });
+    withHealth('earlyMorning');
 
-  expect(sum(counts)).toBe(58234);
-  expect(Math.round(sum(counts) / counts.length)).toBe(8319);
-  expect(counts.filter((count) => count > 8000)).toHaveLength(4);
-  expect(best).toBe(12034);
-  expect(stepsWeek.find((day) => day.count === best)?.date).toBe('2026-11-28');
-});
+    const early = weekOf(await source.getWeek({ age: 37 }));
 
-test('AC 3 heart rate has twelve samples two hours apart', async () => {
-  const { heartRate } = await readySummary();
-  const bpm = heartRate.map((sample) => sample.bpm);
+    expect(early.days[6]).toMatchObject({ steps: 2140, zone2Minutes: 0 });
+    expect(early.workouts.map((w) => w.id)).toEqual(['fake-2', 'fake-3']);
+    expect(early.readAt).toBe(local(12, 3, 7, 40));
+    expect(early.sleep?.minutes).toBe(432);
+    expect(early.days[5].steps).toBe(7421);
 
-  expect(bpm).toEqual(BPM);
-  expect(heartRate.map((sample) => localParts(sample.time))).toEqual(BPM.map((_, i) => [2026, 12, 2, i * 2, 0]));
-  expect(Math.min(...bpm)).toBe(56);
-  expect(Math.round(sum(bpm) / bpm.length)).toBe(70);
-  expect(Math.max(...bpm)).toBe(92);
-  expect(bpm[bpm.length - 1]).toBe(61);
-});
+    setActiveScenario(null);
+    const ready = weekOf(await source.getWeek({ age: 37 }));
+    expect(ready.days[6].steps).toBe(6482);
+    expect(ready.workouts).toHaveLength(3);
+  });
 
-test('AC 4 sleep covers the last night with contiguous stages', async () => {
-  const { sleep } = await readySummary();
-  if (!sleep) throw new Error('expected a sleep session');
+  test('the constructor scenario applies without a flag', async () => {
+    await expect(new FakeSource({ scenario: 'empty' }).getWeek({ age: 37 })).resolves.toMatchObject({ status: 'empty' });
+  });
 
-  expect(localParts(sleep.start)).toEqual([2026, 12, 1, 22, 48]);
-  expect(localParts(sleep.end)).toEqual([2026, 12, 2, 6, 0]);
-  expect(sleep.stages[0].start).toBe(sleep.start);
-  expect(sleep.stages[sleep.stages.length - 1].end).toBe(sleep.end);
-  sleep.stages.slice(1).forEach((stage, i) => expect(stage.start).toBe(sleep.stages[i].end));
-  expect(sleep.stages.map((stage) => [stage.kind, minutes(stage.start, stage.end)])).toEqual([
-    ['awake', 10],
-    ['light', 50],
-    ['deep', 55],
-    ['light', 45],
-    ['rem', 30],
-    ['awake', 10],
-    ['light', 60],
-    ['deep', 40],
-    ['rem', 35],
-    ['light', 52],
-    ['rem', 30],
-    ['awake', 15],
-  ]);
-  expect(stageMinutes(sleep.stages, 'deep')).toBe(95);
-  expect(stageMinutes(sleep.stages, 'light')).toBe(207);
-  expect(stageMinutes(sleep.stages, 'rem')).toBe(95);
-  expect(stageMinutes(sleep.stages, 'awake')).toBe(35);
-});
+  test('a scenario without a health flag keeps the constructor one', async () => {
+    setActiveScenario({ route: null, flags: { network: 'online' } });
+    await expect(new FakeSource({ scenario: 'empty' }).getWeek({ age: 37 })).resolves.toMatchObject({ status: 'empty' });
+  });
 
-test.each([
-  [0, 30],
-  [23, 30],
-])('AC 5 at %i:%i samples stay on today and never in the future', async (hour, minute) => {
-  const now = new Date(2026, 11, 2, hour, minute);
-  const data = await readySummary(now);
+  test('permissionDenied until requestAccess', async () => {
+    const source = new FakeSource({ scenario: 'permissionDenied' });
 
-  expect(data.date).toBe('2026-12-02');
-  expect(data.heartRate).toHaveLength(12);
-  for (const sample of data.heartRate) {
-    expect(toLocalDate(new Date(sample.time))).toBe('2026-12-02');
-    expect(new Date(sample.time).getTime()).toBeLessThanOrEqual(now.getTime());
-  }
-  expect(localParts(data.sleep!.end)).toEqual([2026, 12, hour < 6 ? 1 : 2, 6, 0]);
-});
+    await expect(source.getAccess()).resolves.toEqual({ status: 'denied' });
+    await expect(source.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+    await expect(source.getHistoryCount('steps')).resolves.toEqual({ status: 'permissionDenied' });
 
-test('AC 5 sleep that ends exactly now counts as finished', async () => {
-  const { sleep } = await readySummary(new Date(2026, 11, 2, 6, 0));
+    await expect(source.requestAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+    await expect(source.getAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+    await expect(source.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'ok' });
+  });
 
-  expect(localParts(sleep!.end)).toEqual([2026, 12, 2, 6, 0]);
-});
-
-test('AC 6 results are deterministic and independent', async () => {
-  const now = new Date(NOW.getTime());
-  const source = new FakeSource({ now });
-  const first = await source.getTodaySummary();
-
-  expect(await new FakeSource({ now: NOW }).getTodaySummary()).toEqual(first);
-
-  const expected = structuredClone(first);
-  if (first.status !== 'ok') throw new Error('expected ok');
-  first.data.stepsWeek[0].count = 0;
-  first.data.heartRate.pop();
-  first.data.sleep!.stages[0].kind = 'unknown';
-  now.setFullYear(2000);
-
-  expect(await source.getTodaySummary()).toEqual(expected);
-});
-
-test('AC 6 without now the date follows the system time', async () => {
-  jest.useFakeTimers();
-  try {
+  test.each(['notInstalled', 'updateRequired'] as const)('%s: access returns it, reads reject', async (scenario) => {
+    withHealth(scenario);
     const source = new FakeSource();
 
-    jest.setSystemTime(new Date(2026, 11, 2, 22, 0));
-    expect(await source.getTodaySummary()).toMatchObject({ status: 'ok', data: { date: '2026-12-02' } });
-
-    jest.setSystemTime(new Date(2026, 11, 3, 22, 0));
-    expect(await source.getTodaySummary()).toMatchObject({ status: 'ok', data: { date: '2026-12-03' } });
-  } finally {
-    jest.useRealTimers();
-  }
-});
-
-test('AC 7 empty and error scenarios', async () => {
-  expect(await new FakeSource({ scenario: 'empty', now: NOW }).getTodaySummary()).toStrictEqual({ status: 'empty' });
-  await expect(new FakeSource({ scenario: 'error', now: NOW }).getTodaySummary()).rejects.toThrow(
-    new Error(ERROR_MESSAGE),
-  );
-});
-
-test.each(['ready', 'empty', 'error', 'permissionDenied'] as const)(
-  'AC 7 requestPermissions resolves true for %s',
-  async (scenario) => {
-    await expect(new FakeSource({ scenario, now: NOW }).requestPermissions()).resolves.toBe(true);
-  },
-);
-
-test('AC 8 permission is denied until requested, per instance', async () => {
-  const source = new FakeSource({ scenario: 'permissionDenied', now: NOW });
-
-  expect(await source.getTodaySummary()).toStrictEqual({ status: 'permissionDenied' });
-  expect(await source.getTodaySummary()).toStrictEqual({ status: 'permissionDenied' });
-
-  await source.requestPermissions();
-
-  expect(await source.getTodaySummary()).toEqual(await new FakeSource({ now: NOW }).getTodaySummary());
-  expect(await new FakeSource({ scenario: 'permissionDenied', now: NOW }).getTodaySummary()).toStrictEqual({
-    status: 'permissionDenied',
-  });
-});
-
-test('AC 9 the week is continuous across the November clock change', async () => {
-  const data = await readySummary(new Date(2026, 10, 3, 12, 0));
-
-  expect(data.stepsWeek.map((day) => day.date)).toEqual([
-    '2026-10-28',
-    '2026-10-29',
-    '2026-10-30',
-    '2026-10-31',
-    '2026-11-01',
-    '2026-11-02',
-    '2026-11-03',
-  ]);
-  expect(minutes(data.sleep!.start, data.sleep!.end)).toBe(432);
-});
-
-test('AC 9 the week is continuous across the March clock change', async () => {
-  const data = await readySummary(new Date(2026, 2, 9, 0, 30));
-
-  expect(data.stepsWeek.map((day) => day.date)).toEqual([
-    '2026-03-03',
-    '2026-03-04',
-    '2026-03-05',
-    '2026-03-06',
-    '2026-03-07',
-    '2026-03-08',
-    '2026-03-09',
-  ]);
-});
-
-const reads = {
-  getStepsHistory: (source: FakeSource) => source.getStepsHistory(7),
-  getHeartRate: (source: FakeSource) => source.getHeartRate('2026-12-02'),
-  getSleep: (source: FakeSource) => source.getSleep('2026-12-02'),
-};
-
-describe.each(Object.entries(reads))('u5 AC 10 %s follows the scenario', (_name, read) => {
-  test('ready is ok', async () => {
-    await expect(read(new FakeSource({ now: NOW }))).resolves.toMatchObject({ status: 'ok' });
+    await expect(source.getAccess()).resolves.toEqual({ status: scenario });
+    await expect(source.requestAccess()).resolves.toEqual({ status: scenario });
+    for (const call of [() => source.getWeek({ age: 37 }), () => source.getHistoryCount('sleep'), () => source.openSettings()]) {
+      const error = await call().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(HealthSourceError);
+      expect(error).toMatchObject({ reason: scenario });
+    }
   });
 
-  test.each(['empty', 'permissionDenied'] as const)('%s returns that status', async (scenario) => {
-    await expect(read(new FakeSource({ scenario, now: NOW }))).resolves.toStrictEqual({ status: scenario });
+  test('empty gives the AC 9 week', async () => {
+    withHealth('empty');
+    const source = new FakeSource();
+
+    await expect(source.getWeek({ age: 37 })).resolves.toEqual({
+      status: 'empty',
+      data: {
+        today: '2026-12-03',
+        readAt: DESIGN_NOW.toISOString(),
+        days: ['2026-11-27', '2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'].map(
+          (date) => ({ date, steps: null, zone2Minutes: null, heart: null }),
+        ),
+        sleep: null,
+        workouts: [],
+        vo2Max: null,
+        zone2Band: zone2Band(37),
+      },
+    });
+    await expect(source.getHistoryCount('steps')).resolves.toEqual({ status: 'empty' });
   });
 
-  test('error rejects', async () => {
-    await expect(read(new FakeSource({ scenario: 'error', now: NOW }))).rejects.toThrow(ERROR_MESSAGE);
+  test('error rejects reads with the fixed message', async () => {
+    withHealth('error');
+    const source = new FakeSource();
+    await expect(source.getWeek({ age: 37 })).rejects.toThrow(new Error(READ_FAILED));
+    await expect(source.getHistoryCount('steps')).rejects.toThrow(new Error(READ_FAILED));
+    await expect(source.getAccess()).resolves.toMatchObject({ status: 'granted' });
   });
 
-  test('requestPermissions lifts permissionDenied', async () => {
-    const source = new FakeSource({ scenario: 'permissionDenied', now: NOW });
-    await source.requestPermissions();
-    await expect(read(source)).resolves.toEqual(await read(new FakeSource({ now: NOW })));
+  test('openSettings resolves when available', async () => {
+    await expect(new FakeSource().openSettings()).resolves.toBeUndefined();
   });
-});
-
-async function data<T>(result: Promise<RepositoryResult<T>>): Promise<T> {
-  const value = await result;
-  if (value.status !== 'ok') throw new Error(`expected ok, got ${value.status}`);
-  return value.data;
-}
-
-test('u5 AC 10 steps history matches the summary week, its tail and its repetition', async () => {
-  const source = new FakeSource({ now: NOW });
-  const { stepsWeek } = await readySummary();
-
-  expect(await data(source.getStepsHistory(7))).toEqual(stepsWeek);
-
-  const three = await data(source.getStepsHistory(3));
-  expect(three).toHaveLength(3);
-  expect(three).toEqual(stepsWeek.slice(-3));
-
-  const ten = await data(source.getStepsHistory(10));
-  expect(ten).toHaveLength(10);
-  expect(ten.slice(-7)).toEqual(stepsWeek);
-  expect(ten.slice(0, 3)).toEqual([
-    { date: '2026-11-23', count: COUNTS[4] },
-    { date: '2026-11-24', count: COUNTS[5] },
-    { date: '2026-11-25', count: COUNTS[6] },
-  ]);
-});
-
-test('u5 AC 10 heart rate of today matches the summary, another date is empty', async () => {
-  const source = new FakeSource({ now: NOW });
-
-  expect(await data(source.getHeartRate('2026-12-02'))).toEqual((await readySummary()).heartRate);
-  expect(await source.getHeartRate('2026-12-01')).toStrictEqual({ status: 'empty' });
-});
-
-test.each([
-  [22, '2026-12-02', '2026-12-01'],
-  [5, '2026-12-01', '2026-11-30'],
-])('u5 AC 10 at %i:00 sleep matches the summary for today and its end date %s', async (hour, endDate, other) => {
-  const now = new Date(2026, 11, 2, hour, 0);
-  const source = new FakeSource({ now });
-  const { sleep } = await readySummary(now);
-
-  expect(await data(source.getSleep('2026-12-02'))).toEqual(sleep);
-  expect(await data(source.getSleep(endDate))).toEqual(sleep);
-  expect(await source.getSleep(other)).toStrictEqual({ status: 'empty' });
-});
-
-test.each([0, -1, 1.5, Number.NaN])('u5 days %d rejects', async (days) => {
-  await expect(new FakeSource({ now: NOW }).getStepsHistory(days)).rejects.toThrow('whole number of days');
-});
-
-test.each(['2026-12-2', '2026-02-30', 'today', '', '2026-12-02T00:00'])('u5 date "%s" rejects', async (date) => {
-  const source = new FakeSource({ now: NOW });
-
-  await expect(source.getHeartRate(date)).rejects.toThrow('YYYY-MM-DD');
-  await expect(source.getSleep(date)).rejects.toThrow('YYYY-MM-DD');
 });
