@@ -1,0 +1,58 @@
+import { act, renderHook } from '@testing-library/react-native';
+
+import {
+  getActiveScenario,
+  resolveScenario,
+  scenarios,
+  setActiveScenario,
+  useActiveScenario,
+} from '../scenario';
+
+afterEach(() => setActiveScenario(null));
+
+test('AC 3 resolveScenario returns the smoke scenario in dev', () => {
+  expect(resolveScenario('smoke', true)).toBe(scenarios.smoke);
+  expect(scenarios.smoke.route).toBeNull();
+  expect(scenarios.smoke.flags.network).toBe('online');
+});
+
+test('AC 3 AC 5 resolveScenario returns null for unknown, missing or release', () => {
+  expect(resolveScenario('nope', true)).toBeNull();
+  expect(resolveScenario('toString', true)).toBeNull();
+  expect(resolveScenario(undefined, true)).toBeNull();
+  expect(resolveScenario('smoke', false)).toBeNull();
+});
+
+test('AC 4 set and get round-trip, null clears', () => {
+  setActiveScenario(scenarios.smoke);
+  expect(getActiveScenario()).toBe(scenarios.smoke);
+  setActiveScenario(null);
+  expect(getActiveScenario()).toBeNull();
+});
+
+test('AC 4 useActiveScenario re-renders on change', async () => {
+  const { result } = await renderHook(() => useActiveScenario());
+  expect(result.current).toBeNull();
+
+  await act(async () => setActiveScenario(scenarios.smoke));
+
+  expect(result.current).toBe(scenarios.smoke);
+});
+
+test('AC 4 a silent set notifies no one', async () => {
+  const listener = jest.fn();
+  const { result } = await renderHook(() => {
+    listener();
+    return useActiveScenario();
+  });
+  listener.mockClear();
+
+  await act(async () => setActiveScenario(scenarios.smoke, { silent: true }));
+  expect(getActiveScenario()).toBe(scenarios.smoke);
+  expect(listener).not.toHaveBeenCalled();
+  expect(result.current).toBeNull();
+
+  await act(async () => setActiveScenario(scenarios.smoke));
+  expect(listener).toHaveBeenCalled();
+  expect(result.current).toBe(scenarios.smoke);
+});
