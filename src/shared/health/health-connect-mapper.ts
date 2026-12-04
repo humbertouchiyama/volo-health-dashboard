@@ -18,14 +18,19 @@ export function toStepDays(groups: AggregationGroupResult<'Steps'>[], dates: str
   const byDate = new Map(groups.map((group) => [group.startTime.slice(0, 10), group.result]));
   return dates.map((date) => {
     const result = byDate.get(date);
-    const hasData = result !== undefined && result.dataOrigins.length > 0;
+    const hasData = result !== undefined && bucketHasData(result);
     return { date, count: result ? Math.round(result.COUNT_TOTAL ?? 0) : 0, hasData };
   });
 }
 
-// A bucket counts only when some app wrote data in it (AC 12).
+// A bucket counts only when it holds data (AC 12).
 export function countDaysWithData(groups: AggregationGroupResult<'Steps' | 'HeartRate'>[]): number {
-  return groups.filter((group) => group.result.dataOrigins.length > 0).length;
+  return groups.filter((group) => bucketHasData(group.result)).length;
+}
+
+// Android 14 can return a grouped bucket with a total and no data origins.
+function bucketHasData(result: { dataOrigins: string[]; COUNT_TOTAL?: number; MEASUREMENTS_COUNT?: number }): boolean {
+  return result.dataOrigins.length > 0 || (result.COUNT_TOTAL ?? result.MEASUREMENTS_COUNT ?? 0) > 0;
 }
 
 export function toHeartRateSamples(records: Pick<HeartRateRecord, 'samples'>[]): HeartRateSample[] {

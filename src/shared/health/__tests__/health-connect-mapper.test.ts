@@ -264,13 +264,25 @@ describe('toDistanceMeters', () => {
 });
 
 describe('counts', () => {
-  test('AC 12 days with data count only buckets with origins', () => {
-    const group = (origins: string[]) => ({
-      startTime: '2026-12-03T00:00',
-      endTime: '2026-12-04T00:00',
-      result: { COUNT_TOTAL: 1, dataOrigins: origins },
-    });
-    expect(countDaysWithData([group(['a']), group([]), group(['b', 'c'])])).toBe(2);
+  const group = <T extends object>(result: T) => ({
+    startTime: '2026-12-03T00:00',
+    endTime: '2026-12-04T00:00',
+    result,
+  });
+
+  test('AC 12 days with data skip empty buckets', () => {
+    const steps = (count: number, origins: string[]) => group({ COUNT_TOTAL: count, dataOrigins: origins });
+    expect(countDaysWithData([steps(1, ['a']), steps(0, []), steps(1, ['b', 'c'])])).toBe(2);
+  });
+
+  // Shape seen on an Android 14 emulator: a grouped bucket has data and no origins.
+  test('AC 12 a step bucket with a total and no origins counts', () => {
+    expect(countDaysWithData([group({ COUNT_TOTAL: 4321, dataOrigins: [] })])).toBe(1);
+  });
+
+  test('AC 12 a heart bucket with measurements and no origins counts', () => {
+    const heart = (count: number) => group({ BPM_AVG: 0, BPM_MAX: 0, BPM_MIN: 0, MEASUREMENTS_COUNT: count, dataOrigins: [] });
+    expect(countDaysWithData([heart(10), heart(0)])).toBe(1);
   });
 
   test('AC 12 sleep counts distinct local wake dates', () => {

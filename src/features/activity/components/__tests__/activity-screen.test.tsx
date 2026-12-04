@@ -104,6 +104,13 @@ describe('buildActivityView with the design week', () => {
     expect(view({ ...data, days }).steps.sub).toBe('7-day average 8,500 · 1 of 2 days over goal');
   });
 
+  test('AC 2 one day with data is singular', async () => {
+    const data = await week();
+    const days = data.days.map((day, i) => ({ ...day, steps: i === 0 ? 4321 : null }));
+
+    expect(view({ ...data, days }).steps.sub).toBe('7-day average 4,321 · 0 of 1 day over goal');
+  });
+
   test('AC 3 resting heart rate, its link and seven ranges', async () => {
     const { heart } = view(await week());
 

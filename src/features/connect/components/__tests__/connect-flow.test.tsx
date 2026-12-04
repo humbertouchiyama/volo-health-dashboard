@@ -277,6 +277,22 @@ describe('AC 5 AC 6 importing', () => {
     expect(navigations()).toBe(1);
   });
 
+  test('AC 6 a count of one is singular', async () => {
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    await counts.answer('steps', ok(1));
+    await counts.answer('workouts', ok(1));
+    await counts.answer('heartRate', ok(1));
+    await counts.answer('sleep', ok(1));
+
+    expect(row('steps').texts).toEqual(['Steps', '1 DAY']);
+    expect(row('workouts').texts).toEqual(['Workouts', '1 SESSION']);
+    expect(row('heartRate').texts).toEqual(['Heart rate', '1 DAY']);
+    expect(row('sleep').texts).toEqual(['Sleep', '1 NIGHT']);
+  });
+
   test('AC 16 rows without data are muted and empty, and one failure stops nothing', async () => {
     const counts = heldCounts();
     await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));

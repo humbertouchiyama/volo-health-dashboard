@@ -151,6 +151,10 @@ describe('toStepDays', () => {
     expect(toStepDays([b('2026-12-03', 6481.6)], dates)[6].count).toBe(6482);
   });
 
+  test('a total with no origins is data (grouped bucket on Android 14)', () => {
+    expect(toStepDays([b('2026-12-03', 4321, [])], dates)[6]).toEqual({ date: '2026-12-03', count: 4321, hasData: true });
+  });
+
   test('HealthSourceError carries reason and safe message', () => {
     const e = new HealthSourceError('notInstalled');
     expect(e).toBeInstanceOf(Error);

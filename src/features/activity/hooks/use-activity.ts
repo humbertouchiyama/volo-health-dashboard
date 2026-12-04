@@ -90,7 +90,7 @@ function stepsMetric({ week, targets }: ActivityInput): ActivityView['steps'] {
   let sub = 'No steps in the last 7 days';
   if (known.length) {
     sub = `7-day average ${thousands(Math.round(sum(known) / known.length))}`;
-    if (goal !== null) sub += ` · ${known.filter((v) => v > goal).length} of ${known.length} days over goal`;
+    if (goal !== null) sub += ` · ${known.filter((v) => v > goal).length} of ${known.length} ${known.length === 1 ? 'day' : 'days'} over goal`;
   }
   return {
     kicker: 'STEPS TODAY',

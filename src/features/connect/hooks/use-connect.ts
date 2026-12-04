@@ -53,11 +53,12 @@ const IMPORTS: { id: HistoryType; label: string }[] = [
   { id: 'vo2Max', label: 'VO₂ max' },
 ];
 const READERS = 2;
+const plural = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 'S'}`;
 const FOUND: Record<HistoryType, (count: number) => string> = {
-  steps: (count) => `${count} DAYS`,
-  workouts: (count) => `${count} SESSIONS`,
-  heartRate: (count) => `${count} DAYS`,
-  sleep: (count) => `${count} NIGHTS`,
+  steps: (count) => plural(count, 'DAY'),
+  workouts: (count) => plural(count, 'SESSION'),
+  heartRate: (count) => plural(count, 'DAY'),
+  sleep: (count) => plural(count, 'NIGHT'),
   vo2Max: () => '1 VALUE',
 };
 
