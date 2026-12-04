@@ -93,3 +93,7 @@ test('u11 AC 17 the Activity state is the ready fake on the design clock', async
 
   expect(week).toMatchObject({ status: 'ok', data: { today: '2026-12-03' } });
 });
+
+test('u12 AC 15 the Labs state resolves online', () => {
+  expect(resolveScenario('labs', true)).toEqual({ route: '/labs', flags: { network: 'online' } });
+});

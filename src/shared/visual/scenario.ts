@@ -29,6 +29,7 @@ export const scenarios: Record<string, Scenario> = {
   activity: { route: '/activity', flags: { network: 'online' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
+  labs: { route: '/labs', flags: { network: 'online' } },
 };
 
 let active: Scenario | null = null;
