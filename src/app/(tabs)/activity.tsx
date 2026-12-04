@@ -1,10 +1,10 @@
+import { ActivityScreen } from '@/features/activity/components/activity-screen';
 import { HealthGate } from '@/shared/health-blocked/blocked-view';
-import { TabPlaceholder } from '@/shared/ui/tab-placeholder';
 
-export default function Activity() {
+export default function ActivityRoute() {
   return (
     <HealthGate>
-      <TabPlaceholder title="Activity" />
+      <ActivityScreen />
     </HealthGate>
   );
 }
