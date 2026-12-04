@@ -1,4 +1,4 @@
-// Tokens from the v2 design snapshot (u2 spec).
+// Tokens from the v2 design snapshot; accentLight and radarFill follow v3 (volo-v2-f1 u2 spec).
 const palette = {
   surface: '#0A0A0C', surface2: '#16171A', fg: '#EDEDEF', muted: '#8B8D94',
   line: '#1F2024', lineStrong: '#2A2B30', textSoft: '#C9CACF',
