@@ -293,6 +293,21 @@ test('AC 8 the settings button calls openSettings once', async () => {
   expect(openSettings).toHaveBeenCalledTimes(1);
 });
 
+test('f1 u2 History: a refused settings open reads again and shows why', async () => {
+  const error = new HealthSourceError('notInstalled');
+  const { source } = stub({ status: 'permissionDenied' }, error);
+  const openSettings = jest.fn().mockRejectedValue(error);
+  const client = await renderHistory(Object.assign(source, { openSettings }));
+  const button = await screen.findByRole('button', { name: SETTINGS });
+  client.setQueryData(['health', 'today'], 'old data');
+
+  await fireEvent.press(button);
+
+  expect(await screen.findByText(error.message)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  expect(client.getQueryData(['health', 'today'])).toBeUndefined();
+});
+
 test('AC 8 there is no settings button without openSettings', async () => {
   await renderHistory(new FakeSource({ scenario: 'permissionDenied' }));
   await screen.findByText('Allow access to see your data');

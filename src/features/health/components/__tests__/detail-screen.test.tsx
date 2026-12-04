@@ -325,6 +325,22 @@ test('AC 5 the settings button calls openSettings once', async () => {
   expect(openSettings).toHaveBeenCalledTimes(1);
 });
 
+test('f1 u2 Detail: a refused settings open reads again and shows why', async () => {
+  const error = new HealthSourceError('updateRequired');
+  const source = new FakeSource();
+  jest.spyOn(source, 'getHeartRate').mockResolvedValueOnce({ status: 'permissionDenied' }).mockRejectedValue(error);
+  const openSettings = jest.fn().mockRejectedValue(error);
+  const client = await renderDetail('heart-rate', Object.assign(source, { openSettings }));
+  const button = await screen.findByRole('button', { name: SETTINGS });
+  client.setQueryData(['health', 'today'], 'old data');
+
+  await fireEvent.press(button);
+
+  expect(await screen.findByText(error.message)).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeOnTheScreen();
+  expect(client.getQueryData(['health', 'today'])).toBeUndefined();
+});
+
 test.each([
   [/^Steps/, 'steps'],
   [/^Heart rate/, 'heart-rate'],
