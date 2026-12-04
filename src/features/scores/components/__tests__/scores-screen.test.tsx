@@ -1,0 +1,203 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
+
+import { LabsApiClient } from '@/shared/labs/api-client';
+import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
+import { FIXTURE } from '@/shared/labs/fixtures';
+import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
+import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
+import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
+
+import { ageDiffLabel, sortAreas, type AreaView } from '../../hooks/use-scores';
+import { ScoresScreen } from '../scores-screen';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+
+const ORDER = ['Liver', 'Kidney', 'Metabolic', 'Heart', 'Longevity', 'Lung', 'Brain', 'Inflammation'];
+
+const clients: QueryClient[] = [];
+
+beforeEach(() => jest.clearAllMocks());
+afterEach(() => clients.splice(0).forEach((client) => client.clear()));
+
+const fakeRepository = (): LabsRepository =>
+  createRepository({
+    client: new LabsApiClient(FAKE_BASE_URL, createFakeTransport({ isOnline: async () => true, latencyMs: 0 })),
+    cache: createMemoryLabsCache(),
+    now: () => new Date(2026, 11, 3, 7, 40),
+  });
+const answering = (report: LabsReport): LabsRepository => ({
+  getReport: async () => ({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z' }),
+});
+
+async function show(repository: LabsRepository = fakeRepository()) {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  clients.push(client);
+  await render(
+    <QueryClientProvider client={client}>
+      <LabsRepositoryProvider repository={repository}>
+        <ScoresScreen />
+      </LabsRepositoryProvider>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+const loaded = () => screen.findByText('LOWEST FIRST');
+const rows = () => screen.getAllByTestId(/^row-/);
+const rowNames = () => rows().map((row) => row.props.accessibilityLabel.split(',')[0]);
+const expectTexts = (...texts: string[]) => {
+  for (const text of texts) expect(screen.getByText(text)).toBeOnTheScreen();
+};
+const header = () => screen.getByRole('header', { name: 'Scores' });
+const left = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).left;
+
+test('AC 1 score mode shows the subtitle and eight rows, lowest first', async () => {
+  await show();
+  await loaded();
+
+  expectTexts('8 AREAS · VS MEN 35–39 · 18 NOV', '150', 'AVG 200', '250', 'YOUR SCORE', 'POTENTIAL', 'HEADROOM');
+  expect(screen.getByRole('button', { name: 'Share scores' })).toBeOnTheScreen();
+  expect(screen.getByRole('tab', { name: 'VOLO™ Score' })).toBeSelected();
+  expect(rowNames()).toEqual(ORDER);
+  expect(rows().map((row) => row.props.accessibilityLabel)).toEqual([
+    'Liver, 181, Poor, down 11 since August',
+    'Kidney, 190, Marginal, up 4 since August',
+    'Metabolic, 204, Average, unchanged since August',
+    'Heart, 205, Average, down 3 since August',
+    'Longevity, 205, Average, unchanged since August',
+    'Lung, 217, Good, up 3 since August',
+    'Brain, 245, Excellent, up 3 since August',
+    'Inflammation, 245, Excellent, up 4 since August',
+  ]);
+  expectTexts('181', 'POOR', '▼ 11');
+  expect(screen.getAllByText('▲ 3')).toHaveLength(2);
+  expect(screen.getAllByText('— 0')).toHaveLength(2);
+  expect(parseFloat(left('dot-liver'))).toBeCloseTo((41 / 140) * 100);
+  expect(parseFloat(left('potential-liver'))).toBeCloseTo((116 / 140) * 100);
+});
+
+test('AC 2 age mode shows years, bio ages and the age note', async () => {
+  await show();
+  await loaded();
+  expect(screen.getByText(FIXTURE.summary.scoresNote)).toBeOnTheScreen();
+  expect(FIXTURE.summary.scoresNote.endsWith('Liver has the most.')).toBe(true);
+  expect(screen.getByText('MODEL JUPITER 1.2 · REFERENCE UK BIOBANK')).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('tab', { name: 'VOLO™ Age' }));
+
+  expect(screen.getByRole('tab', { name: 'VOLO™ Age' })).toBeSelected();
+  expectTexts('YEARS', '30', 'YOU 37', '45', '41.8', '+4.8 Y', '29.5', '−7.5 Y');
+  // Two older areas and six younger ones, plus one legend entry each.
+  expect(screen.getAllByText('OLDER')).toHaveLength(3);
+  expect(screen.getAllByText('YOUNGER')).toHaveLength(7);
+  expect(screen.getByText(FIXTURE.summary.ageNote)).toBeOnTheScreen();
+  expect(screen.queryByText(FIXTURE.summary.scoresNote)).toBeNull();
+  expect(screen.queryByText('HEADROOM')).toBeNull();
+  expect(screen.queryByTestId('potential-liver')).toBeNull();
+  expect(rowNames()).toEqual(ORDER);
+  expect(screen.getByRole('button', { name: 'Liver, VOLO Age 41.8, 4.8 years older' })).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Brain, VOLO Age 29.5, 7.5 years younger' })).toBeOnTheScreen();
+  expect(parseFloat(left('dot-liver'))).toBeCloseTo(67.2);
+  expect(screen.getByText('MODEL JUPITER 1.2 · REFERENCE UK BIOBANK')).toBeOnTheScreen();
+});
+
+test('AC 2 the age difference label signs and rounds', () => {
+  expect(ageDiffLabel(41.8 - 37)).toBe('+4.8 Y');
+  expect(ageDiffLabel(29.5 - 37)).toBe('−7.5 Y');
+  expect(ageDiffLabel(0)).toBe('0.0 Y');
+  expect(ageDiffLabel(-0.04)).toBe('0.0 Y');
+});
+
+test('AC 3 a row press pushes the area in score mode and VOLO Age in age mode', async () => {
+  await show();
+  await loaded();
+
+  await fireEvent.press(screen.getByTestId('row-kidney'));
+  expect(router.push).toHaveBeenLastCalledWith({ pathname: '/area/[id]', params: { id: 'kidney' } });
+
+  await fireEvent.press(screen.getByRole('tab', { name: 'VOLO™ Age' }));
+  await fireEvent.press(screen.getByTestId('row-kidney'));
+  expect(router.push).toHaveBeenLastCalledWith('/age');
+});
+
+test('AC 5 equal scores put the smaller change first, whatever the name or input order', () => {
+  const area = (name: string, score: number, previousScore: number | null) => ({ name, score, previousScore }) as AreaView;
+  const input = [area('Alpha', 205, 200), area('Beta', 205, null), area('Gamma', 205, 209), area('Delta', 190, 100)];
+
+  expect(sortAreas(input).map((a) => a.name)).toEqual(['Delta', 'Gamma', 'Beta', 'Alpha']);
+  expect(input[0].name).toBe('Alpha');
+});
+
+test('AC 7 AC 13 loading keeps the header over skeleton blocks', async () => {
+  await show({ getReport: () => new Promise<LabsSnapshot>(() => {}) });
+
+  expect(header()).toBeOnTheScreen();
+  expect(screen.getByTestId('scores-loading')).toBeOnTheScreen();
+});
+
+test('AC 7 AC 13 an error hides the raw message and retries', async () => {
+  const good = fakeRepository();
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockRejectedValueOnce(new LabsError('server'))
+    .mockRejectedValueOnce(new Error('secret boom 181'))
+    .mockImplementation(() => good.getReport());
+  await show({ getReport });
+  await screen.findByText('Could not load your results');
+  expect(header()).toBeOnTheScreen();
+  expect(getReport).toHaveBeenCalledTimes(1);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(getReport).toHaveBeenCalledTimes(2));
+  await screen.findByText('Could not load your results');
+  expect(JSON.stringify(screen.toJSON())).not.toMatch(/boom|Labs request/);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  await loaded();
+  expect(header()).toBeOnTheScreen();
+});
+
+test.each([
+  ['no areas', { ...FIXTURE, areas: [] }],
+  ['no test', { ...FIXTURE, tests: [] }],
+] as [string, LabsReport][])('AC 7 AC 13 %s is empty and refreshes', async (_name, report) => {
+  const getReport = jest.fn(answering(report).getReport);
+  await show({ getReport });
+  await screen.findByText('No results yet');
+  expect(header()).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(getReport).toHaveBeenCalledTimes(2));
+});
+
+test('AC 9 the test date renders without shifting a day', async () => {
+  const report: LabsReport = { ...FIXTURE, tests: [...FIXTURE.tests.slice(0, 3), { ...FIXTURE.tests[3], drawnOn: '2026-11-01' }] };
+  await show(answering(report));
+
+  expect(await screen.findByText('8 AREAS · VS MEN 35–39 · 1 NOV')).toBeOnTheScreen();
+});
+
+test('AC 7 with a single test there is no delta', async () => {
+  const report: LabsReport = {
+    ...FIXTURE,
+    tests: FIXTURE.tests.slice(-1),
+    areas: FIXTURE.areas.map((area) => ({ ...area, scores: area.scores.slice(-1) })),
+  };
+  await show(answering(report));
+  await loaded();
+
+  expect(screen.queryByText(/[▲▼—]/)).toBeNull();
+  expect(screen.getByRole('button', { name: 'Liver, 181, Poor' })).toBeOnTheScreen();
+});
+
+test.each(['offline', 'server'] as const)('AC 12 a cached snapshot (%s) is ready', async (reason) => {
+  await show({ getReport: async () => ({ source: 'cache', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z', reason }) });
+
+  await loaded();
+  expect(rows()).toHaveLength(8);
+  expect(header()).toBeOnTheScreen();
+});

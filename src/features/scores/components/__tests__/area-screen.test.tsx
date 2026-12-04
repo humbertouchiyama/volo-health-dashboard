@@ -1,0 +1,283 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ScrollView } from 'react-native';
+
+import AreaRoute from '@/app/area/[id]';
+import { LabsApiClient } from '@/shared/labs/api-client';
+import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
+import { FIXTURE } from '@/shared/labs/fixtures';
+import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
+import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
+import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
+
+import { curveGeometry, historyGeometry, potentialLabelX } from '../area-charts';
+import { AreaScreen } from '../area-screen';
+
+jest.mock('expo-router', () => {
+  const { Text } = jest.requireActual('react-native');
+  return {
+    router: { back: jest.fn(), canGoBack: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn() },
+    useLocalSearchParams: jest.fn(),
+    Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text>,
+  };
+});
+jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
+
+const ORDER = ['Liver', 'Kidney', 'Metabolic', 'Heart', 'Longevity', 'Lung', 'Brain', 'Inflammation'];
+const DISCLAIMER = 'Estimates from models in development. Not a diagnosis; review results with your doctor.';
+
+const clients: QueryClient[] = [];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+});
+afterEach(() => clients.splice(0).forEach((client) => client.clear()));
+
+const fakeRepository = (): LabsRepository =>
+  createRepository({
+    client: new LabsApiClient(FAKE_BASE_URL, createFakeTransport({ isOnline: async () => true, latencyMs: 0 })),
+    cache: createMemoryLabsCache(),
+    now: () => new Date(2026, 11, 3, 7, 40),
+  });
+const answering = (report: LabsReport): LabsRepository => ({
+  getReport: async () => ({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z' }),
+});
+
+async function show(node: React.ReactNode = <AreaScreen id="liver" />, repository: LabsRepository = fakeRepository()) {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  clients.push(client);
+  const wrap = (child: React.ReactNode) => (
+    <QueryClientProvider client={client}>
+      <LabsRepositoryProvider repository={repository}>{child}</LabsRepositoryProvider>
+    </QueryClientProvider>
+  );
+  const view = await render(wrap(node));
+  return { rerender: (child: React.ReactNode) => view.rerender(wrap(child)) };
+}
+const loaded = () => screen.findByText("WHAT'S DRIVING IT · POINTS");
+const expectTexts = (...texts: string[]) => {
+  for (const text of texts) expect(screen.getByText(text)).toBeOnTheScreen();
+};
+const tree = () => JSON.stringify(screen.toJSON());
+const back = () => screen.getByRole('button', { name: 'Back to scores' });
+const chips = () => screen.getAllByRole('tab');
+const selectedChips = () => chips().filter((chip) => chip.props.accessibilityState.selected).map((chip) => chip.props.accessibilityLabel);
+
+test('AC 4 Liver shows the score, curve, drivers, history, actions and disclaimer', async () => {
+  await show();
+  await loaded();
+
+  expectTexts('SCORES /', 'POOR · LIVER', '181', 'POTENTIAL', '256', '▼ 11 SINCE AUG', '19%');
+  expect(screen.getByText(/^Higher than .* of men aged 35–39$/)).toBeOnTheScreen();
+  expect(
+    screen.getByRole('image', {
+      name: 'Score distribution for men 35 to 39. Your Liver score of 181 is higher than 19 percent of them.',
+    }),
+  ).toBeOnTheScreen();
+  expectTexts('← LOWERS', 'RAISES →', 'ALT', '52 U/L', '−11', 'Triglycerides', '168 mg/dL', '−7', 'GGT', '−3', 'Albumin', '4.6 g/dL', '+2');
+  expectTexts('Points above or below the peer average. Add them to 200 to get your score.');
+  expectTexts('LAST 4 TESTS', 'WHAT MOVES IT', '01', '02', ...FIXTURE.areas[7].actions, DISCLAIMER);
+  expect(screen.getByRole('image', { name: 'Liver score over four tests: 204, 198, 192, 181' })).toBeOnTheScreen();
+  for (const text of ['204', '198', '192', 'FEB', 'MAY', 'AUG', 'NOV', 'AVG 200', 'YOU', '150', '250']) {
+    expect(tree()).toContain(`"${text}"`);
+  }
+  expect(tree()).not.toContain('NaN');
+});
+
+test.each([
+  ['kidney', '▲ 4 SINCE AUG', 'MARGINAL · KIDNEY'],
+  ['metabolic', 'NO CHANGE SINCE AUG', 'AVERAGE · METABOLIC'],
+])('AC 4 %s reads its change', async (id, delta, status) => {
+  await show(<AreaScreen id={id} />);
+  await loaded();
+
+  expectTexts(delta, status);
+});
+
+test('AC 5 the chips follow the shared order, set the route param and scroll to the selection', async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo(to: object): void }, 'scrollTo');
+  const view = await show();
+  await loaded();
+  expect(chips().map((chip) => chip.props.accessibilityLabel)).toEqual(ORDER);
+  expect(selectedChips()).toEqual(['Liver']);
+
+  await fireEvent.press(screen.getByRole('tab', { name: 'Kidney' }));
+  expect(router.setParams).toHaveBeenCalledWith({ id: 'kidney' });
+  expect(selectedChips()).toEqual(['Liver']);
+
+  await fireEvent(screen.getByRole('tab', { name: 'Kidney' }), 'layout', { nativeEvent: { layout: { x: 66 } } });
+  expect(scrollTo).not.toHaveBeenCalled();
+  await view.rerender(<AreaScreen id="kidney" />);
+  expect(selectedChips()).toEqual(['Kidney']);
+  expect(screen.getByText('MARGINAL · KIDNEY')).toBeOnTheScreen();
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 46, animated: false });
+
+  await fireEvent(screen.getByRole('tab', { name: 'Kidney' }), 'layout', { nativeEvent: { layout: { x: 90 } } });
+  expect(scrollTo).toHaveBeenLastCalledWith({ x: 70, animated: false });
+  scrollTo.mockRestore();
+});
+
+test('AC 6 back goes back, or replaces with Scores without history', async () => {
+  await show();
+  await loaded();
+
+  await fireEvent.press(back());
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(router.replace).not.toHaveBeenCalled();
+
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await fireEvent.press(back());
+  expect(router.replace).toHaveBeenCalledWith('/scores');
+  expect(router.back).toHaveBeenCalledTimes(1);
+});
+
+test('AC 6 a driver goes to Labs and an action to Activity', async () => {
+  await show();
+  await loaded();
+
+  await fireEvent.press(screen.getByRole('link', { name: 'ALT, 52 U/L, lowers by 11 points' }));
+  expect(router.dismissTo).toHaveBeenLastCalledWith('/labs');
+  expect(screen.getByRole('link', { name: 'Albumin, 4.6 g/dL, raises by 2 points' })).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByText(FIXTURE.areas[7].actions[1]));
+  expect(router.dismissTo).toHaveBeenLastCalledWith('/activity');
+});
+
+test('AC 6 an unknown id redirects to Scores once ready', async () => {
+  await show(<AreaScreen id="spleen" />);
+
+  expect(await screen.findByText('redirect /scores')).toBeOnTheScreen();
+});
+
+test('AC 6 the route passes a string id on and redirects otherwise', async () => {
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: 'kidney' });
+  await show(<AreaRoute />);
+  await loaded();
+  expect(selectedChips()).toEqual(['Kidney']);
+
+  jest.mocked(useLocalSearchParams).mockReturnValue({ id: ['kidney', 'liver'] });
+  await show(<AreaRoute />);
+  expect(screen.getByText('redirect /scores')).toBeOnTheScreen();
+});
+
+test('AC 7 AC 13 loading keeps Back over skeleton blocks and does not redirect', async () => {
+  await show(<AreaScreen id="spleen" />, { getReport: () => new Promise<LabsSnapshot>(() => {}) });
+
+  expect(back()).toBeOnTheScreen();
+  expect(screen.getByTestId('scores-loading')).toBeOnTheScreen();
+  expect(screen.queryByText('redirect /scores')).toBeNull();
+});
+
+test('AC 7 an error keeps Back, hides the raw message and retries', async () => {
+  const good = fakeRepository();
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockRejectedValueOnce(new LabsError('offline'))
+    .mockImplementation(() => good.getReport());
+  await show(undefined, { getReport });
+  await screen.findByText('Could not load your results');
+  expect(back()).toBeOnTheScreen();
+  expect(tree()).not.toContain('Labs request');
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  await loaded();
+});
+
+test('AC 7 empty keeps Back and refreshes', async () => {
+  const getReport = jest.fn(answering({ ...FIXTURE, areas: [] }).getReport);
+  await show(undefined, { getReport });
+  await screen.findByText('No results yet');
+  expect(back()).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Refresh' }));
+  await waitFor(() => expect(getReport).toHaveBeenCalledTimes(2));
+});
+
+test('AC 7 with a single test there is no delta', async () => {
+  const report: LabsReport = {
+    ...FIXTURE,
+    tests: FIXTURE.tests.slice(-1),
+    areas: FIXTURE.areas.map((area) => ({ ...area, scores: area.scores.slice(-1) })),
+  };
+  await show(undefined, answering(report));
+  await loaded();
+
+  expect(screen.queryByText(/SINCE/)).toBeNull();
+  expectTexts('LAST TEST');
+  expect(screen.getByRole('image', { name: 'Liver score over one test: 181' })).toBeOnTheScreen();
+  expect(tree()).not.toContain('NaN');
+});
+
+test('AC 9 test months render without shifting a day', async () => {
+  const days = ['2026-02-01', '2026-05-01', '2026-08-01', '2026-11-01'];
+  const report: LabsReport = { ...FIXTURE, tests: FIXTURE.tests.map((t, i) => ({ ...t, drawnOn: days[i] })) };
+  await show(undefined, answering(report));
+  await loaded();
+
+  expectTexts('▼ 11 SINCE AUG');
+  for (const month of ['FEB', 'MAY', 'AUG', 'NOV']) expect(tree()).toContain(`"${month}"`);
+});
+
+test.each(['offline', 'server'] as const)('AC 12 a cached snapshot (%s) is ready', async (reason) => {
+  await show(undefined, { getReport: async () => ({ source: 'cache', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z', reason }) });
+
+  await loaded();
+  expect(screen.getByText('POOR · LIVER')).toBeOnTheScreen();
+});
+
+const numbers = (value: unknown) => (JSON.stringify(value).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
+
+test('AC 8 the curve clamps scores outside the domain', () => {
+  for (const [score, potential] of [[90, 100], [320, 400], [181, 256]]) {
+    const geometry = curveGeometry(score, potential);
+    expect(JSON.stringify(geometry)).not.toMatch(/NaN|null/);
+    expect(geometry.youX).toBeGreaterThanOrEqual(0);
+    expect(geometry.youX).toBeLessThanOrEqual(350);
+    expect(geometry.youY).toBeGreaterThanOrEqual(0);
+    expect(geometry.youY).toBeLessThanOrEqual(124);
+    expect(geometry.potX).toBeGreaterThanOrEqual(0);
+    expect(geometry.potX).toBeLessThanOrEqual(340);
+    for (const n of [...numbers(geometry.curve), ...numbers(geometry.area)]) {
+      expect(n).toBeGreaterThanOrEqual(0);
+      expect(n).toBeLessThanOrEqual(350);
+    }
+  }
+  expect(curveGeometry(90, 400)).toMatchObject({ youX: 0, potX: 340 });
+  expect(curveGeometry(181, 256).youX).toBeCloseTo(127.5);
+});
+
+test('AC 8 the POTENTIAL label stays whole and clear of the YOU marker', () => {
+  const half = 30; // half the width of the 11 px mono label
+  expect(potentialLabelX(127.5, 315)).toBe(315);
+  expect(potentialLabelX(185, 340)).toBe(320);
+  for (const [score, potential] of [[245, 250], [130, 132], [270, 274]]) {
+    const { youX, potX } = curveGeometry(score, potential);
+    const x = potentialLabelX(youX, potX);
+    expect(Math.abs(x - youX)).toBeGreaterThan(half);
+    expect(x - half).toBeGreaterThanOrEqual(0);
+    expect(x + half).toBeLessThanOrEqual(350);
+  }
+});
+
+test.each([
+  ['a score below the domain', [200, 90]],
+  ['a score above the domain', [320, 200]],
+  ['one point', [181]],
+  ['a flat history', [200, 200, 200, 200]],
+])('AC 8 history geometry stays in the viewBox for %s', (_name, scores) => {
+  const { avgY, points } = historyGeometry(scores);
+
+  expect(points).toHaveLength(scores.length);
+  for (const y of [avgY, ...points.map((p) => p.y)]) {
+    expect(y).toBeGreaterThanOrEqual(0);
+    expect(y).toBeLessThanOrEqual(96);
+  }
+  for (const { x } of points) {
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThanOrEqual(350);
+  }
+  if (scores.length === 1) expect(points[0].x).toBe(175);
+});
