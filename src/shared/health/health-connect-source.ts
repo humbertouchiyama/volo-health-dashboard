@@ -129,7 +129,8 @@ export class HealthConnectSource implements HealthRepository {
     try {
       await this.ensureReady();
       const result = await revokeAllPermissions();
-      if (result && !result.revoked) throw new Error(DISCONNECT_FAILED);
+      // 4.1.3 resolves `true` natively despite its typed response.
+      if (result && result.revoked === false) throw new Error(DISCONNECT_FAILED);
     } catch {
       throw new Error(DISCONNECT_FAILED);
     }

@@ -181,7 +181,11 @@ function blank(week: HealthWeek, granted: Set<HealthDataType>): HealthWeek {
     return { ...day, steps, heart: { ...day.heart, restingBpm } };
   });
   const workouts = granted.has('workouts')
-    ? week.workouts.map((w) => (granted.has('distance') ? w : { ...w, distanceMeters: null }))
+    ? week.workouts.map((w) => ({
+        ...w,
+        distanceMeters: granted.has('distance') ? w.distanceMeters : null,
+        ...(granted.has('heartRate') ? null : { avgBpm: null, zone2Minutes: null }),
+      }))
     : [];
   const sleep = granted.has('sleep');
   return {

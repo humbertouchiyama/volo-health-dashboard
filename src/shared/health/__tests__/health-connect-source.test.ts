@@ -775,8 +775,11 @@ describe('HealthConnectSource', () => {
       expect(mocked.readRecords).not.toHaveBeenCalled();
     });
 
-    test('AC 5 a void revoke result (older Health Connect) resolves', async () => {
-      mocked.revokeAllPermissions.mockResolvedValue(undefined);
+    test.each([
+      ['void (older Health Connect)', undefined],
+      ['boolean true (native 4.1.3)', true],
+    ])('AC 5 a %s revoke result resolves', async (_name, result) => {
+      mocked.revokeAllPermissions.mockResolvedValue(result as never);
       await expect(source().disconnect()).resolves.toBeUndefined();
     });
 

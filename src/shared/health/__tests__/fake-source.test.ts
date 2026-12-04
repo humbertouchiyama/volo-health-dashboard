@@ -298,6 +298,18 @@ describe('u7 seam', () => {
     expect(data.days[6].heart?.lowBpm).toBe(53);
     expect(data.days.every((d) => d.steps === null)).toBe(true);
     expect(data.workouts.map((w) => w.distanceMeters)).toEqual([null, null, null]);
+    expect(data.workouts.map((w) => w.avgBpm)).toEqual([132, null, 138]);
+  });
+
+  test('AC 13 heart rate off clears workout heart values', async () => {
+    const s = source();
+    await s.requestAccess(['workouts']);
+    const data = weekOf(await s.getWeek({ age: 37 }));
+    expect(data.workouts.map((w) => [w.avgBpm, w.zone2Minutes])).toEqual([
+      [null, null],
+      [null, null],
+      [null, null],
+    ]);
   });
 
   test('AC 13 a granted type with no data in the week is empty', async () => {
