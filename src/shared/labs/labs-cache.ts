@@ -34,9 +34,10 @@ const CREATE =
 const validSavedAt = (s: string) => ISO_INSTANT.test(s) && Number.isFinite(Date.parse(s));
 
 // Memory-only cache, used when the encrypted one cannot be used (spec 06 AC 7).
-export function createMemoryLabsCache(): LabsCache {
+export function createMemoryLabsCache(): LabsCache & { held(): CacheEntry | null } {
   let entry: CacheEntry | null = null;
   return {
+    held: () => entry,
     async read(baseUrl) {
       return entry && entry.baseUrl === baseUrl && validSavedAt(entry.savedAt) ? entry : null;
     },
@@ -59,35 +60,55 @@ async function getOrCreateKey(deps: LabsCacheDeps): Promise<string> {
   return key;
 }
 
+async function prepare(db: CacheDb, key: string): Promise<'ready' | 'plain' | 'unreadable'> {
+  await db.execAsync(`PRAGMA key = "x'${key}'"`);
+  if ((await db.getFirstAsync('PRAGMA cipher_version')) === null) return 'plain';
+  try {
+    await db.execAsync('SELECT count(*) FROM sqlite_master');
+  } catch {
+    return 'unreadable';
+  }
+  await db.execAsync(CREATE);
+  return 'ready';
+}
+
 // Null means memory for good: no SQLCipher, or unreadable after a reset. Never plaintext (spec 06 AC 7).
 async function openEncrypted(deps: LabsCacheDeps): Promise<CacheDb | null> {
   const key = await getOrCreateKey(deps);
   for (let attempt = 0; ; attempt += 1) {
     const db = await deps.openDb();
-    await db.execAsync(`PRAGMA key = "x'${key}'"`);
-    if ((await db.getFirstAsync('PRAGMA cipher_version')) === null) {
+    const found = await prepare(db, key).catch(async (e: unknown) => {
       await db.closeAsync().catch(() => {});
-      return null;
-    }
-    try {
-      await db.execAsync('SELECT count(*) FROM sqlite_master');
-    } catch {
-      await db.closeAsync().catch(() => {});
-      if (attempt > 0) return null;
-      await deps.deleteDb();
-      continue;
-    }
-    await db.execAsync(CREATE);
-    return db;
+      throw e;
+    });
+    if (found === 'ready') return db;
+    await db.closeAsync().catch(() => {});
+    if (found === 'plain' || attempt > 0) return null;
+    await deps.deleteDb();
   }
+}
+
+async function insert(db: CacheDb, e: CacheEntry): Promise<void> {
+  await db.runAsync(
+    'INSERT OR REPLACE INTO labs_cache (id, base_url, body, saved_at) VALUES (1, ?, ?, ?)',
+    e.baseUrl,
+    JSON.stringify(e.report),
+    e.savedAt,
+  );
 }
 
 export function createLabsCache(deps: LabsCacheDeps): LabsCache {
   let opened: Promise<{ db: CacheDb } | { memory: LabsCache }> | null = null;
   const standIn = createMemoryLabsCache();
+  // A report saved while an open failed moves to the file once it opens.
+  const adopt = async (db: CacheDb) => {
+    const held = standIn.held();
+    if (held) await insert(db, held).catch(() => {});
+    return { db };
+  };
   const backend = () =>
-    (opened ??= openEncrypted(deps).then(
-      (db) => (db ? { db } : { memory: standIn }),
+    (opened ??= openEncrypted(deps).then<{ db: CacheDb } | { memory: LabsCache }, { memory: LabsCache }>(
+      (db) => (db ? adopt(db) : { memory: standIn }),
       () => {
         opened = null; // a passing failure: the next call tries the file again
         return { memory: standIn };
@@ -112,12 +133,7 @@ export function createLabsCache(deps: LabsCacheDeps): LabsCache {
     async write(e) {
       const b = await backend();
       if ('memory' in b) return b.memory.write(e);
-      await b.db.runAsync(
-        'INSERT OR REPLACE INTO labs_cache (id, base_url, body, saved_at) VALUES (1, ?, ?, ?)',
-        e.baseUrl,
-        JSON.stringify(e.report),
-        e.savedAt,
-      );
+      await insert(b.db, e);
     },
     async clear() {
       const b = await backend();

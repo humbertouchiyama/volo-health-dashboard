@@ -118,6 +118,22 @@ test('AC 7 a passing open failure is tried again and reaches the file', async ()
   expect(env.state.row?.base_url).toBe(A);
 });
 
+test('AC 7 a report saved while the open failed reaches the file', async () => {
+  const env = fakeEnv();
+  jest.mocked(env.deps.openDb).mockRejectedValueOnce(new Error('busy'));
+  const cache = createLabsCache(env.deps);
+  await cache.write(entry);
+  expect(await cache.read(A)).toEqual(entry);
+  expect(env.state.row?.saved_at).toBe(SAVED);
+});
+
+test('AC 7 an open that fails after the file is opened closes it', async () => {
+  const env = fakeEnv();
+  jest.mocked(env.db.execAsync).mockRejectedValueOnce(new Error('busy'));
+  await createLabsCache(env.deps).read(A);
+  expect(env.db.closeAsync).toHaveBeenCalledTimes(1);
+});
+
 test('AC 7 a file unreadable after its reset is not opened or reset again', async () => {
   const env = fakeEnv({ probeFailures: 2 });
   const cache = createLabsCache(env.deps);
