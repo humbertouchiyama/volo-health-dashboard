@@ -7,18 +7,21 @@ import {
   openHealthConnectSettings,
   readRecords,
   requestPermission,
+  revokeAllPermissions,
   type AggregationGroupResult,
   type ExerciseSessionRecord,
   type HeartRateRecord,
+  type RestingHeartRateRecord,
   type SleepSessionRecord,
   type Vo2MaxRecord,
 } from 'react-native-health-connect';
 
+import { memoryConnectionStore, type ConnectionStore } from '../connection-store';
 import { FakeSource } from '../fake-source';
 import { toStepDays } from '../health-connect-mapper';
 import { HealthConnectSource } from '../health-connect-source';
 import { HealthSourceError } from '../health-repository';
-import { READ_FAILED, type HealthWeek, type HealthWeekResult } from '../types';
+import { DISCONNECT_FAILED, HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult } from '../types';
 import { zone2Band } from '../zone2';
 
 jest.mock('react-native-health-connect', () => ({
@@ -31,6 +34,7 @@ jest.mock('react-native-health-connect', () => ({
   aggregateRecord: jest.fn(),
   readRecords: jest.fn(),
   openHealthConnectSettings: jest.fn(),
+  revokeAllPermissions: jest.fn(),
 }));
 
 const length = (inMeters: number) => ({ inMeters, inKilometers: 0, inMiles: 0, inInches: 0, inFeet: 0 });
@@ -46,6 +50,7 @@ const mocked = {
     [unknown]
   >,
   openHealthConnectSettings: jest.mocked(openHealthConnectSettings),
+  revokeAllPermissions: jest.mocked(revokeAllPermissions),
   // The native side sends pageToken: null on the last page, which the library type omits.
   readRecords: jest.mocked(readRecords) as unknown as jest.Mock<
     Promise<{ records: unknown[]; pageToken?: string | null }>,
@@ -56,11 +61,12 @@ const mocked = {
 const read = <T extends string>(recordType: T) => ({ accessType: 'read', recordType }) as const;
 const STEPS_READ = read('Steps');
 const HEART_RATE_READ = read('HeartRate');
+const RESTING_READ = read('RestingHeartRate');
 const SLEEP_READ = read('SleepSession');
 const EXERCISE_READ = read('ExerciseSession');
 const DISTANCE_READ = read('Distance');
 const VO2_READ = read('Vo2Max');
-const ALL_READS = [STEPS_READ, HEART_RATE_READ, SLEEP_READ, EXERCISE_READ, DISTANCE_READ, VO2_READ];
+const ALL_READS = [STEPS_READ, HEART_RATE_READ, RESTING_READ, SLEEP_READ, EXERCISE_READ, DISTANCE_READ, VO2_READ];
 
 const at = (month: number, day: number, hour: number, minute = 0) =>
   new Date(2026, month - 1, day, hour, minute).toISOString();
@@ -98,8 +104,15 @@ const vo2 = (time: string, value: number): Vo2MaxRecord => ({
   measurementMethod: 0,
 });
 
+const resting = (time: string, beatsPerMinute: number): RestingHeartRateRecord => ({
+  recordType: 'RestingHeartRate',
+  time,
+  beatsPerMinute,
+});
+
 type Records = {
   HeartRate?: HeartRateRecord[];
+  RestingHeartRate?: RestingHeartRateRecord[];
   SleepSession?: SleepSessionRecord[];
   ExerciseSession?: ExerciseSessionRecord[];
   Vo2Max?: Vo2MaxRecord[];
@@ -169,7 +182,7 @@ describe('toStepDays', () => {
 
 describe('HealthConnectSource', () => {
   const now = () => new Date(2026, 11, 3, 18, 30);
-  const source = () => new HealthConnectSource({ now });
+  const source = (store: ConnectionStore = memoryConnectionStore()) => new HealthConnectSource({ now, store });
 
   beforeEach(() => {
     jest.resetAllMocks();
@@ -179,6 +192,7 @@ describe('HealthConnectSource', () => {
     mocked.requestPermission.mockResolvedValue(ALL_READS);
     mocked.aggregateGroupByPeriod.mockResolvedValue([]);
     mocked.aggregateRecord.mockResolvedValue({ DISTANCE: length(0), dataOrigins: [] });
+    mocked.revokeAllPermissions.mockResolvedValue({ revoked: true } as never);
     givenRecords({});
   });
 
@@ -205,7 +219,7 @@ describe('HealthConnectSource', () => {
       expectNoReads();
     });
 
-    test('none of the six reads granted is denied', async () => {
+    test('none of the seven reads granted is denied', async () => {
       const writes = [{ accessType: 'write', recordType: 'Steps' } as const];
       mocked.getGrantedPermissions.mockResolvedValue(writes);
       mocked.requestPermission.mockResolvedValue(writes);
@@ -214,22 +228,24 @@ describe('HealthConnectSource', () => {
     });
 
     test('granted lists exactly the granted types in contract order', async () => {
-      const some = [SLEEP_READ, read('RestingHeartRate'), STEPS_READ];
+      const some = [SLEEP_READ, RESTING_READ, read('BloodPressure'), STEPS_READ];
       mocked.getGrantedPermissions.mockResolvedValue(some);
       mocked.requestPermission.mockResolvedValue(some);
-      await expect(source().getAccess()).resolves.toEqual({ status: 'granted', types: ['steps', 'sleep'] });
-      await expect(source().requestAccess()).resolves.toEqual({ status: 'granted', types: ['steps', 'sleep'] });
+      const granted = { status: 'granted', types: ['steps', 'restingHeartRate', 'sleep'], pastData: 'offered' };
+      await expect(source().getAccess()).resolves.toEqual(granted);
+      await expect(source().requestAccess()).resolves.toEqual(granted);
     });
 
-    test('all six granted in contract order', async () => {
+    test('AC 2 all seven granted in contract order, restingHeartRate included, pastData offered', async () => {
       await expect(source().getAccess()).resolves.toEqual({
         status: 'granted',
-        types: ['steps', 'heartRate', 'sleep', 'workouts', 'distance', 'vo2Max'],
+        types: ['steps', 'heartRate', 'restingHeartRate', 'sleep', 'workouts', 'distance', 'vo2Max'],
+        pastData: 'offered',
       });
     });
   });
 
-  test('AC 2 requestAccess asks for exactly the six reads', async () => {
+  test('AC 1 requestAccess with no argument asks for exactly the seven reads', async () => {
     await source().requestAccess();
     expect(mocked.requestPermission).toHaveBeenCalledTimes(1);
     expect(mocked.requestPermission).toHaveBeenCalledWith(ALL_READS);
@@ -292,7 +308,10 @@ describe('HealthConnectSource', () => {
     test('DST week keeps seven consecutive calendar days', async () => {
       mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-03', 100)]);
 
-      const result = await new HealthConnectSource({ now: () => new Date(2026, 10, 3, 0, 30) }).getWeek({ age: 37 });
+      const result = await new HealthConnectSource({
+        now: () => new Date(2026, 10, 3, 0, 30),
+        store: memoryConnectionStore(),
+      }).getWeek({ age: 37 });
 
       expect(mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter).toEqual(
         between(new Date(2026, 9, 28), new Date(2026, 10, 4)),
@@ -312,7 +331,9 @@ describe('HealthConnectSource', () => {
 
     // Discriminates only where a midnight is skipped, e.g. TZ=America/Santiago.
     test('a step window never starts on a skipped midnight', async () => {
-      await new HealthConnectSource({ now: () => new Date(2026, 8, 12, 12) }).getWeek({ age: 37 });
+      await new HealthConnectSource({ now: () => new Date(2026, 8, 12, 12), store: memoryConnectionStore() }).getWeek({
+        age: 37,
+      });
 
       const { startTime } = mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter as { startTime: string };
       expect(new Date(startTime).getHours()).toBe(0);
@@ -335,7 +356,7 @@ describe('HealthConnectSource', () => {
         zone2Minutes: 10,
         heart: { lowBpm: 120, highBpm: 120, restingBpm: null },
       });
-      expect(week.days[6]).toMatchObject({ zone2Minutes: 0, heart: { lowBpm: 60, highBpm: 60, restingBpm: 60 } });
+      expect(week.days[6]).toMatchObject({ zone2Minutes: 0, heart: { lowBpm: 60, highBpm: 60, restingBpm: null } });
       expect(week.days[5]).toEqual({ date: '2026-12-02', steps: null, zone2Minutes: null, heart: null });
     });
 
@@ -428,14 +449,15 @@ describe('HealthConnectSource', () => {
     ]);
   });
 
-  test('sleep is the night ending today, read from two days before', async () => {
+  test('AC 9 sleep is the night ending today, read from the evening before day 1', async () => {
     givenRecords({ SleepSession: [night(at(12, 2, 22, 48), at(12, 3, 6))] });
 
     const week = weekOf(await source().getWeek({ age: 37 }));
 
     expect(week.sleep).toEqual({ start: at(12, 2, 22, 48), end: at(12, 3, 6), minutes: 432, stages: [] });
+    expect(week.sleepNights).toBe(1);
     expect(callsOf('SleepSession')).toStrictEqual([
-      ['SleepSession', { timeRangeFilter: between(new Date(2026, 11, 1), new Date(2026, 11, 4)) }],
+      ['SleepSession', { timeRangeFilter: between(new Date(2026, 10, 26), new Date(2026, 11, 4)) }],
     ]);
   });
 
@@ -476,6 +498,7 @@ describe('HealthConnectSource', () => {
           readAt: now().toISOString(),
           days: dates.map((date) => ({ date, steps: null, zone2Minutes: null, heart: null })),
           sleep: null,
+          sleepNights: 0,
           workouts: [],
           vo2Max: null,
           zone2Band: zone2Band(40),
@@ -623,6 +646,333 @@ describe('HealthConnectSource', () => {
     });
   });
 
+  describe('u7 type choice', () => {
+    test('AC 1 requestAccess asks only for the given reads, deduped, contract order', async () => {
+      await source().requestAccess(['workouts', 'distance', 'restingHeartRate', 'workouts']);
+      expect(mocked.requestPermission).toHaveBeenCalledWith([RESTING_READ, EXERCISE_READ, DISTANCE_READ]);
+    });
+
+    test('AC 1 no argument asks for all seven; [] asks nothing and resolves getAccess', async () => {
+      await source().requestAccess();
+      expect(mocked.requestPermission).toHaveBeenLastCalledWith(ALL_READS);
+      mocked.requestPermission.mockClear();
+      await expect(source().requestAccess([])).resolves.toEqual({
+        status: 'granted',
+        types: HEALTH_DATA_TYPES,
+        pastData: 'offered',
+      });
+      expect(mocked.requestPermission).not.toHaveBeenCalled();
+    });
+
+    test('AC 7 returned access comes from getGrantedPermissions', async () => {
+      mocked.requestPermission.mockResolvedValue([STEPS_READ]);
+      mocked.getGrantedPermissions.mockResolvedValue([STEPS_READ, SLEEP_READ]);
+      await expect(source().requestAccess(['steps'])).resolves.toEqual({
+        status: 'granted',
+        types: ['steps', 'sleep'],
+        pastData: 'offered',
+      });
+    });
+
+    test('AC 7 refused reconnect before restart stays stopped', async () => {
+      const store = memoryConnectionStore({ stopped: true });
+      mocked.requestPermission.mockResolvedValue([]);
+      mocked.getGrantedPermissions.mockResolvedValue([STEPS_READ]);
+      expect(await source(store).requestAccess()).toEqual({ status: 'denied', stopped: true });
+      expect((await store.read()).stopped).toBe(true);
+    });
+
+    test('AC 7 a sheet granting only reads that were not asked keeps stopped', async () => {
+      const store = memoryConnectionStore({ stopped: true });
+      mocked.requestPermission.mockResolvedValue([SLEEP_READ]);
+      expect(await source(store).requestAccess(['steps'])).toEqual({ status: 'denied', stopped: true });
+      expect((await store.read()).stopped).toBe(true);
+    });
+
+    test('AC 7 a granting sheet clears stopped', async () => {
+      const store = memoryConnectionStore({ stopped: true });
+      mocked.requestPermission.mockResolvedValue([STEPS_READ]);
+      mocked.getGrantedPermissions.mockResolvedValue([STEPS_READ, VO2_READ]);
+      expect(await source(store).requestAccess(['steps'])).toEqual({
+        status: 'granted',
+        types: ['steps', 'vo2Max'],
+        pastData: 'offered',
+      });
+      expect(await store.read()).toEqual({ stopped: false, pastDataAsked: false });
+    });
+  });
+
+  describe('u7 past data', () => {
+    test('AC 4 requestPastData initializes, asks ReadHealthDataHistory once and saves', async () => {
+      const store = memoryConnectionStore();
+      const s = source(store);
+      expect(await s.requestPastData()).toEqual({ status: 'granted', types: HEALTH_DATA_TYPES, pastData: 'requested' });
+      expect(mocked.initialize.mock.invocationCallOrder[0]).toBeLessThan(mocked.requestPermission.mock.invocationCallOrder[0]);
+      expect(mocked.requestPermission).toHaveBeenCalledTimes(1);
+      expect(mocked.requestPermission).toHaveBeenCalledWith([{ accessType: 'read', recordType: 'ReadHealthDataHistory' }]);
+      expect(await store.read()).toEqual({ stopped: false, pastDataAsked: true });
+      expect(await s.getAccess()).toMatchObject({ pastData: 'requested' });
+    });
+
+    test.each([
+      [1, 'notInstalled'],
+      [2, 'updateRequired'],
+    ] as const)('AC 4 status %i requestPastData rejects HealthSourceError %s', async (status, reason) => {
+      mocked.getSdkStatus.mockResolvedValue(status);
+      const store = memoryConnectionStore();
+      const error = await source(store)
+        .requestPastData()
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(HealthSourceError);
+      expect(error).toMatchObject({ reason });
+      expect(mocked.requestPermission).not.toHaveBeenCalled();
+      expect((await store.read()).pastDataAsked).toBe(false);
+    });
+
+    test.each(['requestPermission', 'initialize'] as const)(
+      'AC 4 a failed %s rejects READ_FAILED and saves nothing',
+      async (call) => {
+        mocked[call].mockRejectedValue(new Error('android.os.RemoteException'));
+        const store = memoryConnectionStore();
+        await expect(source(store).requestPastData()).rejects.toThrow(new Error(READ_FAILED));
+        expect((await store.read()).pastDataAsked).toBe(false);
+      },
+    );
+  });
+
+  describe('u7 disconnect', () => {
+    test('AC 5 disconnect on a fresh source: save, initialize, then revoke', async () => {
+      const store = memoryConnectionStore({ pastDataAsked: true });
+      const write = jest.spyOn(store, 'write');
+      await source(store).disconnect();
+      expect(await store.read()).toEqual({ stopped: true, pastDataAsked: false });
+      expect(write.mock.invocationCallOrder[0]).toBeLessThan(mocked.initialize.mock.invocationCallOrder[0]);
+      expect(mocked.initialize.mock.invocationCallOrder[0]).toBeLessThan(
+        mocked.revokeAllPermissions.mock.invocationCallOrder[0],
+      );
+      expect(mocked.revokeAllPermissions).toHaveBeenCalledTimes(1);
+    });
+
+    test('AC 5 a failed flag save rejects DISCONNECT_FAILED without revoke', async () => {
+      const store: ConnectionStore = { read: jest.fn(), write: jest.fn().mockRejectedValue(new Error('keystore')) };
+      await expect(source(store).disconnect()).rejects.toThrow(new Error(DISCONNECT_FAILED));
+      expect(mocked.revokeAllPermissions).not.toHaveBeenCalled();
+      expect(mocked.initialize).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ['rejects', () => mocked.revokeAllPermissions.mockRejectedValue(new Error('remote'))],
+      ['reports not revoked', () => mocked.revokeAllPermissions.mockResolvedValue({ revoked: false } as never)],
+      ['initialize fails', () => mocked.initialize.mockResolvedValue(false)],
+    ])('AC 5 revoke that %s rejects DISCONNECT_FAILED and stays stopped', async (_name, arrange) => {
+      arrange();
+      const store = memoryConnectionStore();
+      const s = source(store);
+      await expect(s.disconnect()).rejects.toThrow(new Error(DISCONNECT_FAILED));
+      expect((await store.read()).stopped).toBe(true);
+      mocked.initialize.mockResolvedValue(true);
+      await expect(s.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+      expect(mocked.readRecords).not.toHaveBeenCalled();
+    });
+
+    test('AC 5 a void revoke result (older Health Connect) resolves', async () => {
+      mocked.revokeAllPermissions.mockResolvedValue(undefined);
+      await expect(source().disconnect()).resolves.toBeUndefined();
+    });
+
+    test('AC 5 not installed: flag saved, no initialize, no revoke', async () => {
+      mocked.getSdkStatus.mockResolvedValue(1);
+      const store = memoryConnectionStore();
+      await expect(source(store).disconnect()).resolves.toBeUndefined();
+      expect(await store.read()).toEqual({ stopped: true, pastDataAsked: false });
+      expect(mocked.initialize).not.toHaveBeenCalled();
+      expect(mocked.revokeAllPermissions).not.toHaveBeenCalled();
+    });
+
+    test('AC 6 stopped: denied+stopped, no reads; notInstalled still wins', async () => {
+      const store = memoryConnectionStore({ stopped: true });
+      const s = source(store);
+      await expect(s.getAccess()).resolves.toEqual({ status: 'denied', stopped: true });
+      await expect(s.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+      await expect(s.getHistoryCount('steps')).resolves.toEqual({ status: 'permissionDenied' });
+      await expect(s.getHistoryCount('steps', { since: '2026-02-10' })).resolves.toEqual({ status: 'permissionDenied' });
+      expect(mocked.getGrantedPermissions).not.toHaveBeenCalled();
+      expect(mocked.readRecords).not.toHaveBeenCalled();
+      expect(mocked.aggregateGroupByPeriod).not.toHaveBeenCalled();
+      expect(mocked.aggregateRecord).not.toHaveBeenCalled();
+
+      mocked.getSdkStatus.mockResolvedValue(1);
+      await expect(s.getAccess()).resolves.toEqual({ status: 'notInstalled' });
+      await expect(s.getWeek({ age: 37 })).rejects.toBeInstanceOf(HealthSourceError);
+    });
+
+    test('AC 6 a failing flag read rejects READ_FAILED in getWeek; a failing write in requestAccess too', async () => {
+      const broken: ConnectionStore = {
+        read: () => Promise.reject(new Error('keystore')),
+        write: () => Promise.reject(new Error('keystore')),
+      };
+      await expect(source(broken).getWeek({ age: 37 })).rejects.toThrow(new Error(READ_FAILED));
+      await expect(source(broken).getHistoryCount('steps')).rejects.toThrow(new Error(READ_FAILED));
+      await expect(source(broken).getAccess()).rejects.toThrow(new Error(READ_FAILED));
+      await expect(source(broken).requestPastData()).rejects.toThrow(new Error(READ_FAILED));
+
+      const failingWrite: ConnectionStore = {
+        read: async () => ({ stopped: true, pastDataAsked: false }),
+        write: () => Promise.reject(new Error('keystore')),
+      };
+      await expect(source(failingWrite).requestAccess()).rejects.toThrow(new Error(READ_FAILED));
+      await expect(source(failingWrite).requestPastData()).rejects.toThrow(new Error(READ_FAILED));
+      expect(mocked.readRecords).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('u7 resting and sleep nights', () => {
+    test('AC 8 resting from RestingHeartRate records, latest per day', async () => {
+      givenRecords({
+        HeartRate: [run(12, 3, 7, 0, 5, 70), run(12, 2, 7, 0, 5, 70)],
+        RestingHeartRate: [resting(at(12, 3, 6), 58), resting(at(12, 3, 9), 55.6), resting(at(12, 2, 23, 30), 61)],
+      });
+      const week = weekOf(await source().getWeek({ age: 37 }));
+      expect(week.days.map((d) => d.heart?.restingBpm ?? null)).toEqual([null, null, null, null, null, 61, 56]);
+      expect(callsOf('RestingHeartRate')).toStrictEqual([
+        ['RestingHeartRate', { timeRangeFilter: between(new Date(2026, 10, 27), new Date(2026, 11, 4)) }],
+      ]);
+    });
+
+    test('AC 8 restingHeartRate not granted: no RestingHeartRate read', async () => {
+      mocked.getGrantedPermissions.mockResolvedValue(ALL_READS.filter((p) => p !== RESTING_READ));
+      givenRecords({ HeartRate: [run(12, 3, 7, 0, 5, 70)], RestingHeartRate: [resting(at(12, 3, 6), 58)] });
+      const week = weekOf(await source().getWeek({ age: 37 }));
+      expect(week.days[6].heart?.restingBpm).toBeNull();
+      expect(callsOf('RestingHeartRate')).toHaveLength(0);
+    });
+
+    test('AC 9 sleepNights counts wake dates over 7 days', async () => {
+      givenRecords({
+        SleepSession: [
+          night(at(11, 25, 23), at(11, 26, 6)), // before day 1
+          night(at(11, 26, 23), at(11, 27, 6)),
+          night(at(11, 29, 23), at(11, 30, 6)),
+          night(at(11, 30, 13), at(11, 30, 14)),
+          night(at(12, 2, 23), at(12, 3, 6)),
+        ],
+      });
+      const week = weekOf(await source().getWeek({ age: 37 }));
+      expect(week.sleepNights).toBe(3);
+      expect(week.sleep?.end).toBe(at(12, 3, 6));
+    });
+
+    test('AC 9 AC 10 only an old night: sleep null, sleepNights 1, ok, lastData kept', async () => {
+      givenRecords({ SleepSession: [night(at(11, 29, 23), at(11, 30, 6))] });
+      const s = source();
+      const result = await s.getWeek({ age: 37 });
+      expect(result.status).toBe('ok');
+      expect(weekOf(result).sleep).toBeNull();
+      expect(weekOf(result).sleepNights).toBe(1);
+      expect(s.getLastDataDate()).toBe('2026-11-30');
+    });
+
+    test('AC 10 lastData is the later of the week data and the latest wake date', async () => {
+      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-28', 100)]);
+      givenRecords({ SleepSession: [night(at(11, 29, 23), at(11, 30, 6))] });
+      const s = source();
+      await s.getWeek({ age: 37 });
+      expect(s.getLastDataDate()).toBe('2026-11-30');
+      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-12-02', 100)]);
+      await s.getWeek({ age: 37 });
+      expect(s.getLastDataDate()).toBe('2026-12-02');
+    });
+  });
+
+  describe('u7 counts from a date', () => {
+    test('AC 11 since 2026-02-10 counts steps over that window', async () => {
+      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-02-09', 1), b('2026-02-10', 5), b('2026-07-01', 5)]);
+      await expect(source().getHistoryCount('steps', { since: '2026-02-10' })).resolves.toEqual({ status: 'ok', data: 2 });
+      expect(mocked.aggregateGroupByPeriod).toHaveBeenCalledWith({
+        recordType: 'Steps',
+        timeRangeFilter: between(new Date(2026, 1, 10), new Date(2026, 11, 4)),
+        timeRangeSlicer: { period: 'DAYS', length: 1 },
+      });
+    });
+
+    test.each([
+      ['workouts', 'ExerciseSession', new Date(2026, 1, 10)],
+      ['vo2Max', 'Vo2Max', new Date(2026, 1, 10)],
+      ['restingHeartRate', 'RestingHeartRate', new Date(2026, 1, 10)],
+      ['sleep', 'SleepSession', new Date(2026, 1, 9)],
+    ] as const)('AC 11 since reads %s from its local midnight', async (type, recordType, start) => {
+      await source().getHistoryCount(type, { since: '2026-02-10' });
+      expect(callsOf(recordType)).toStrictEqual([[recordType, { timeRangeFilter: between(start, new Date(2026, 11, 4)) }]]);
+    });
+
+    test('AC 11 since on a skipped midnight, clock 23:30', async () => {
+      // 2018-11-04 00:00 does not exist in Sao Paulo.
+      expect(new Date(2018, 10, 4).getHours()).toBe(1);
+      const days = ['2018-11-03', '2018-11-04', '2018-11-05', '2018-11-06', '2018-11-07', '2018-11-08', '2018-11-09', '2018-11-10'];
+      mocked.aggregateGroupByPeriod.mockResolvedValue(days.map((day) => b(day, 10)));
+      const s = new HealthConnectSource({ now: () => new Date(2018, 10, 10, 23, 30), store: memoryConnectionStore() });
+      await expect(s.getHistoryCount('steps', { since: '2018-11-04' })).resolves.toEqual({ status: 'ok', data: 7 });
+      expect(mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter).toEqual(
+        between(new Date(2018, 10, 3), new Date(2018, 10, 11)),
+      );
+    });
+
+    test('AC 11 since today counts one day; since after today: empty, no library read', async () => {
+      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-12-02', 10), b('2026-12-03', 10)]);
+      await expect(source().getHistoryCount('steps', { since: '2026-12-03' })).resolves.toEqual({ status: 'ok', data: 1 });
+      jest.clearAllMocks();
+      await expect(source().getHistoryCount('steps', { since: '2026-12-04' })).resolves.toEqual({ status: 'empty' });
+      expect(mocked.getGrantedPermissions).not.toHaveBeenCalled();
+      expect(mocked.aggregateGroupByPeriod).not.toHaveBeenCalled();
+      expect(mocked.readRecords).not.toHaveBeenCalled();
+    });
+
+    test('AC 11 a malformed since rejects READ_FAILED', async () => {
+      await expect(source().getHistoryCount('steps', { since: '2026-2-10' })).rejects.toThrow(new Error(READ_FAILED));
+    });
+
+    test('AC 11 restingHeartRate count = distinct local dates', async () => {
+      givenRecords({
+        RestingHeartRate: [
+          resting(at(11, 20, 6), 58),
+          resting(at(11, 20, 23, 30), 57),
+          resting(at(12, 1, 6), 56),
+          resting(at(11, 3, 23), 60), // before the window
+        ],
+      });
+      await expect(source().getHistoryCount('restingHeartRate')).resolves.toEqual({ status: 'ok', data: 2 });
+      expect(callsOf('RestingHeartRate')).toStrictEqual([
+        ['RestingHeartRate', { timeRangeFilter: between(new Date(2026, 10, 4), new Date(2026, 11, 4)) }],
+      ]);
+    });
+
+    test('AC 11 restingHeartRate not granted is permissionDenied', async () => {
+      mocked.getGrantedPermissions.mockResolvedValue([STEPS_READ]);
+      await expect(source().getHistoryCount('restingHeartRate')).resolves.toEqual({ status: 'permissionDenied' });
+    });
+
+    test('AC 12 old since whose read rejects retries over 30 days', async () => {
+      mocked.aggregateGroupByPeriod.mockRejectedValueOnce(new Error('history')).mockResolvedValueOnce([b('2026-12-03', 5)]);
+      await expect(source().getHistoryCount('steps', { since: '2026-02-10' })).resolves.toEqual({ status: 'ok', data: 1 });
+      expect(mocked.aggregateGroupByPeriod).toHaveBeenCalledTimes(2);
+      expect(mocked.aggregateGroupByPeriod.mock.calls[1][0].timeRangeFilter).toEqual(
+        between(new Date(2026, 10, 4), new Date(2026, 11, 4)),
+      );
+    });
+
+    test('AC 12 both reads rejecting rejects READ_FAILED', async () => {
+      mocked.aggregateGroupByPeriod.mockRejectedValue(new Error('history'));
+      await expect(source().getHistoryCount('steps', { since: '2026-02-10' })).rejects.toThrow(new Error(READ_FAILED));
+      expect(mocked.aggregateGroupByPeriod).toHaveBeenCalledTimes(2);
+    });
+
+    test('AC 12 since 29 days back does not retry', async () => {
+      mocked.aggregateGroupByPeriod.mockRejectedValue(new Error('x'));
+      await expect(source().getHistoryCount('steps', { since: '2026-11-04' })).rejects.toThrow(new Error(READ_FAILED));
+      expect(mocked.aggregateGroupByPeriod).toHaveBeenCalledTimes(1);
+    });
+  });
+
   test('AC 6 f1 u2 openSettings opens Health Connect settings when available', async () => {
     await expect(source().openSettings()).resolves.toBeUndefined();
     expect(mocked.openHealthConnectSettings).toHaveBeenCalledTimes(1);
@@ -650,7 +1000,8 @@ describe('HealthConnectSource', () => {
 });
 
 describe('AC 15 getLastDataDate', () => {
-  const source = () => new HealthConnectSource({ now: () => new Date(2026, 11, 3, 18, 30) });
+  const source = () =>
+    new HealthConnectSource({ now: () => new Date(2026, 11, 3, 18, 30), store: memoryConnectionStore() });
 
   beforeEach(() => {
     jest.resetAllMocks();
