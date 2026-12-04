@@ -36,7 +36,7 @@ const NIGHT_GAP_MS = 60 * 60_000; // AC 9
 
 // Buckets map by local start date, never by toISOString (AC 5).
 export function toDayTotals(
-  buckets: StatisticsBucket[],
+  buckets: readonly StatisticsBucket[],
   dates: string[],
   pick: 'sum' | 'average',
 ): Map<string, number | null> {
@@ -48,7 +48,7 @@ export function toDayTotals(
   return new Map(dates.map((date) => [date, byDate.get(date) ?? null]));
 }
 
-export function toHeartSamples(samples: QuantityReading[]): HeartRateSample[] {
+export function toHeartSamples(samples: readonly QuantityReading[]): HeartRateSample[] {
   return sortByTime(samples.map((s) => ({ time: s.startDate.toISOString(), bpm: Math.round(s.quantity) })));
 }
 
@@ -84,7 +84,7 @@ const WORKOUT_KINDS: Partial<Record<number, WorkoutKind>> = {
 };
 
 // Deduped like u4, newest first (AC 7).
-export function toWorkouts(workouts: WorkoutRecord[], samples: HeartRateSample[], band: Zone2Band): Workout[] {
+export function toWorkouts(workouts: readonly WorkoutRecord[], samples: HeartRateSample[], band: Zone2Band): Workout[] {
   const sessions = workouts.map((record) => ({
     record,
     startTime: record.startDate.toISOString(),
@@ -119,7 +119,7 @@ const ASLEEP = new Set([1, 3, 4, 5]);
 const STAGE_KINDS: Partial<Record<number, SleepStage['kind']>> = { 1: 'unknown', 2: 'awake', 3: 'light', 4: 'deep', 5: 'rem' };
 
 // Nights cluster all sources (gap ≤ 60 min), then keep one source per night (AC 9).
-export function toSleepNights(samples: SleepRecord[]): SleepSession[] {
+export function toSleepNights(samples: readonly SleepRecord[]): SleepSession[] {
   const sorted = samples
     .filter((s) => s.value !== IN_BED)
     .sort((a, b) => a.startDate.getTime() - b.startDate.getTime());
@@ -165,7 +165,7 @@ export function pickNight(nights: SleepSession[], today: string): SleepSession |
 export const wakeDate = (night: SleepSession): string => toLocalDate(new Date(night.end));
 
 // Latest reading, 0.1 rounding (AC 8).
-export function toVo2Max(samples: QuantityReading[]): Vo2MaxReading | null {
+export function toVo2Max(samples: readonly QuantityReading[]): Vo2MaxReading | null {
   const latest = [...samples].sort((a, b) => b.startDate.getTime() - a.startDate.getTime())[0];
   if (!latest) return null;
   return { value: Math.round(latest.quantity * 10) / 10, date: toLocalDate(latest.startDate) };
