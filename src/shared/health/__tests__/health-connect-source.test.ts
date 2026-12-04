@@ -642,7 +642,8 @@ describe('HealthConnectSource', () => {
 
 describe('createHealthRepository', () => {
   // Explicit .ts: jest-expo would resolve the .ios file (spec Design 3).
-  const { createHealthRepository } = require('../create-health-repository.ts') as typeof import('../create-health-repository');
+  const { createHealthRepository } =
+    jest.requireActual<typeof import('../create-health-repository')>('../create-health-repository.ts');
 
   test.each([
     ['android', undefined, HealthConnectSource],
