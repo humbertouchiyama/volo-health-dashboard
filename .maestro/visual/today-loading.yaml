@@ -3,7 +3,8 @@ appId: dev.practice.healthdashboard
 - stopApp
 # render.sh clears app data and sets the Metro host before this flow.
 - openLink: healthdashboard://visual/today-loading
+# Android appends the busy state to the label.
 - extendedWaitUntil:
-    visible: "Loading your scores"
+    visible: "Loading your scores.*"
     timeout: 180000
 - waitForAnimationToEnd

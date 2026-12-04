@@ -59,6 +59,6 @@ const styles = StyleSheet.create({
   ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   initials: { fontSize: 12, lineHeight: 15 },
   date: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, textTransform: 'uppercase' },
-  headline: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 31.2, letterSpacing: -0.26 },
+  headline: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 31, letterSpacing: -0.26 },
   greeting: { marginTop: 6 },
 });

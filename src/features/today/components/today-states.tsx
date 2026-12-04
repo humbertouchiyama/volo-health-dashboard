@@ -97,7 +97,7 @@ export function TodayOffline({ state }: { state: Extract<TodayState, { status: '
         </Pressable>
       </View>
       <TodayHeader initials={report.profile.initials} />
-      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.body, styles.offlineBody]} showsVerticalScrollIndicator={false}>
         <TodayIntro date={date} report={report} />
         <Text style={[styles.note, { color: colors.textBody, borderColor: colors.line }]}>
           {"Scores come from your last test, so they're current. Today's activity may be behind."}
@@ -144,8 +144,9 @@ export function TodayMessage({ text, retry }: { text: string; retry(): void }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 20 },
+  offlineBody: { paddingTop: 7.5 },
   bar: { borderRadius: 3 },
-  rings: { marginTop: 6 },
+  rings: { marginTop: 5.5 },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -163,8 +164,9 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 13,
     lineHeight: 19.5,
-    marginTop: 18,
-    paddingVertical: 12,
+    marginTop: 19,
+    paddingTop: 11,
+    paddingBottom: 13,
     borderTopWidth: 1,
     borderBottomWidth: 1,
   },
@@ -183,7 +185,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   item: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 26.6 },
-  firstItem: { marginTop: 8 },
+  firstItem: { marginTop: 6.5 },
   message: { paddingHorizontal: 20, paddingTop: 34, gap: 24 },
   messageText: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23.25 },
   primary: { height: 52, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },

@@ -208,6 +208,6 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
 }
 
 const styles = StyleSheet.create({
-  map: { alignSelf: 'center', marginTop: 4 },
+  map: { alignSelf: 'center', marginTop: 5.5 },
   target: { position: 'absolute' },
 });

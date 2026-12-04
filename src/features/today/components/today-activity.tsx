@@ -93,7 +93,7 @@ function Stat({ id, name, value, unit, bar, barColor, note }: StatProps) {
 // Sizes from Today.dc.html.
 const styles = StyleSheet.create({
   block: { paddingHorizontal: 20, paddingTop: 28 },
-  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingBottom: 8, borderBottomWidth: 1 },
+  heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: 1 },
   section: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, textTransform: 'uppercase' },
   link: { paddingVertical: 4 },
   linkLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },

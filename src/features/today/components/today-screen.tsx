@@ -141,7 +141,7 @@ function LegendItem({ label, color, dashed = false }: { label: string; color: st
   return (
     <View style={styles.legendItem}>
       <Svg width={16} height={2}>
-        <Path d="M0 1H16" stroke={color} strokeWidth={dashed ? 1 : 1.5} strokeDasharray={dashed ? [3, 1.5] : undefined} />
+        <Path d="M0 1H16" stroke={color} strokeWidth={1} strokeDasharray={dashed ? [3, 1.5] : undefined} />
       </Svg>
       <Text style={[styles.legendLabel, { color: colors.muted }]}>{label}</Text>
     </View>
@@ -185,12 +185,12 @@ function Mover({ area, why }: { area: Area; why: string }) {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   grow: { flex: 1 },
-  intro: { paddingHorizontal: 20, paddingTop: 8 },
+  intro: { paddingHorizontal: 20, paddingTop: 7.5 },
   panel: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 2,
+    marginTop: 1,
     marginHorizontal: 20,
     paddingVertical: 12,
     paddingLeft: 14,
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   panelDelta: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
   open: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   openLabel: { fontFamily: Fonts.regular, fontSize: 14 },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18 },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingHorizontal: 20, paddingTop: 11.5, paddingBottom: 18 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
   movers: { paddingHorizontal: 20 },
