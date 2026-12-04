@@ -8,10 +8,11 @@ import { SavedBanner } from '@/shared/ui/saved-banner';
 
 import type { TodayState } from '../hooks/use-today';
 import { clockTime, hoursMinutes, orDash, savedTime, thousands } from './format';
+import { radius } from './score-map';
 import { TodayHeader, TodayIntro } from './today-header';
 
 // Sizes and state colors from StateScores.dc.html.
-const SKELETON_RINGS = [140, 160, 180, 200, 220, 240, 260].map((score) => 18 + ((score - 120) / 160) * 122);
+const SKELETON_RINGS = [140, 160, 180, 200, 220, 240, 260].map(radius);
 const RING = '#1A1B1F';
 
 function Screen({ children, top = true }: { children: React.ReactNode; top?: boolean }) {
@@ -56,7 +57,7 @@ export function TodayOffline({ state }: { state: Extract<TodayState, { status: '
   ];
   return (
     <Screen top={false}>
-      <SavedBanner text={`Offline · showing what was saved at ${savedTime(savedAt, date)}`} onRetry={retry} />
+      <SavedBanner text={`You're offline. Showing data from ${savedTime(savedAt, date)}.`} onRetry={retry} />
       <TodayHeader initials={report.profile.initials} />
       <ScrollView contentContainerStyle={[styles.body, styles.offlineBody]} showsVerticalScrollIndicator={false}>
         <TodayIntro date={date} report={report} />
@@ -75,7 +76,7 @@ export function TodayOffline({ state }: { state: Extract<TodayState, { status: '
           ))}
         </View>
         <Text style={[styles.section, { color: colors.muted, borderBottomColor: colors.line }]}>AVAILABLE OFFLINE</Text>
-        <Text style={[styles.item, styles.firstItem, { color: colors.textSoft }]}>All scores, VOLO™ Age and lab results</Text>
+        <Text style={[styles.item, styles.firstItem, { color: colors.textSoft }]}>All scores, VOLO Age and lab results</Text>
         <Text style={[styles.item, { color: colors.textSoft }]}>Your weekly plan</Text>
         <Text style={[styles.item, { color: colors.muted }]}>Booking and sharing need a connection</Text>
       </ScrollView>
