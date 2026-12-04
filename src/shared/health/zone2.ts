@@ -1,9 +1,9 @@
-import type { HeartDay, HeartRateSample, Zone2Band } from './types';
+import { toLocalDate } from './local-date';
+import type { ActivityDay, HeartDay, HeartRateSample, Zone2Band } from './types';
 
 // Library-free so every health source shares the same derivations (spec 04 Design).
 const DEFAULT_AGE = 40; // labs age missing
 const MAX_GAP_MS = 2 * 60_000; // AC 5
-const RESTING_MIN_SAMPLES = 20; // AC 6
 
 // HRmax = 220 − age; Zone 2 = 60–70 % of HRmax (AC 4).
 export function zone2Band(age: number | null): Zone2Band {
@@ -23,12 +23,26 @@ export function zone2Minutes(samples: HeartRateSample[], band: Zone2Band): numbe
   return Math.round(ms / 60_000);
 }
 
-// Resting = 10th percentile, nearest rank; null under 20 samples (AC 6).
+// Resting comes only from resting readings, never from samples (u7 Q1).
 export function heartDay(samples: HeartRateSample[]): HeartDay | null {
   if (samples.length === 0) return null;
-  const bpms = samples.map((sample) => sample.bpm).sort((a, b) => a - b);
-  const restingBpm = bpms.length < RESTING_MIN_SAMPLES ? null : bpms[Math.ceil(0.1 * bpms.length) - 1];
-  return { lowBpm: bpms[0], highBpm: bpms[bpms.length - 1], restingBpm };
+  let [lowBpm, highBpm] = [Infinity, -Infinity];
+  for (const { bpm } of samples) [lowBpm, highBpm] = [Math.min(lowBpm, bpm), Math.max(highBpm, bpm)];
+  return { lowBpm, highBpm, restingBpm: null };
+}
+
+// Latest resting reading per local date onto days with heart data (u7 AC 8).
+export function withResting(days: ActivityDay[], readings: HeartRateSample[]): ActivityDay[] {
+  const latest = new Map<string, HeartRateSample>();
+  for (const reading of readings) {
+    const date = toLocalDate(new Date(reading.time));
+    const seen = latest.get(date);
+    if (!seen || Date.parse(reading.time) > Date.parse(seen.time)) latest.set(date, reading);
+  }
+  return days.map((day) => {
+    const reading = latest.get(day.date);
+    return day.heart && reading ? { ...day, heart: { ...day.heart, restingBpm: Math.round(reading.bpm) } } : day;
+  });
 }
 
 export function sortByTime(samples: HeartRateSample[]): HeartRateSample[] {
