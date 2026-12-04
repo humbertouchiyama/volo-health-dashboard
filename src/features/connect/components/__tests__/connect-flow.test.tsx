@@ -118,7 +118,7 @@ describe('AC 2 AC 3 connecting', () => {
     expect(requestAccess).toHaveBeenCalledTimes(1);
     expect(navigations()).toBe(0);
 
-    await act(async () => answer.resolve({ status: 'granted', types: ['steps'] }));
+    await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
     expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expect(router.replace).toHaveBeenCalledWith('/importing');
@@ -149,7 +149,7 @@ describe('AC 2 AC 3 connecting', () => {
     expect(navigations()).toBe(0);
     expect(button('Connect Health Connect')).toBeEnabled();
 
-    requestAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
+    requestAccess.mockResolvedValue({ status: 'granted', types: ['steps'], pastData: 'offered' });
     await press('Connect Health Connect');
 
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/importing'));
@@ -175,7 +175,7 @@ describe('AC 4 AC 8 leaving the intro', () => {
     await press('Connect Health Connect');
 
     await press('Not now');
-    await act(async () => answer.resolve({ status: 'granted', types: ['steps'] }));
+    await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
     expect(navigations()).toBe(1);
     expect(router.replace).not.toHaveBeenCalled();
@@ -389,7 +389,7 @@ describe('AC 13 first launch', () => {
   });
 
   test.each<[string, () => Promise<HealthAccess>]>([
-    ['granted', async () => ({ status: 'granted', types: ['steps'] })],
+    ['granted', async () => ({ status: 'granted', types: ['steps'], pastData: 'offered' })],
     ['unsupported', async () => ({ status: 'unsupported' })],
     ['a failed check', () => Promise.reject(new Error('MARKER'))],
   ])('%s never redirects', async (_name, getAccess) => {

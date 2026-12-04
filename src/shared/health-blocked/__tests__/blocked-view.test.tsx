@@ -289,14 +289,14 @@ describe('AC 10 AC 16 a failed access check', () => {
     expect(screen.queryByText(CONTENT)).toBeNull();
     expect(getAccess).toHaveBeenCalledTimes(1);
 
-    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
+    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'], pastData: 'offered' });
     await press('Try again');
 
     expect(await screen.findByText(CONTENT)).toBeOnTheScreen();
   });
 
   test('a failed re-read keeps a granted screen', async () => {
-    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'granted', types: ['steps'] }));
+    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'granted', types: ['steps'], pastData: 'offered' }));
     const { client } = await gate(repo({ getAccess }));
     await screen.findByText(CONTENT);
 
@@ -317,7 +317,7 @@ describe('AC 12 returning to the app', () => {
     await gate(access({ status: 'denied' }, { getAccess }));
     await screen.findByText('HEALTH CONNECT · ACCESS OFF');
 
-    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
+    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'], pastData: 'offered' });
     await emit('background');
     expect(getAccess).toHaveBeenCalledTimes(1);
     await emit('active');
