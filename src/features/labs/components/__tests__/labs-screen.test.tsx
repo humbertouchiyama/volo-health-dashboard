@@ -130,7 +130,7 @@ test('AC 4 each draw recounts, and the history stops at it', async () => {
   await pick('AUG 2026');
   expect(draw('AUG 2026')).toBeSelected();
   counts(35, 7);
-  inRow('ALT', '44', '▲ 8 VS MAY');
+  inRow('ALT', '44', '+8 VS MAY');
   expect(screen.getByLabelText('ALT across tests: 31, 36, 44. Optimal 7 to 35')).toBeOnTheScreen();
   expect(screen.getAllByTestId('labs-dot')).toHaveLength(3);
 
@@ -169,10 +169,10 @@ test('AC 5 a draw with nothing out of range lists no row', async () => {
 
 test('AC 6 rows show value, unit, optimal range, flag and change', async () => {
   await ready();
-  inRow('ALT', '52', 'U/L', /OPTIMAL 7–35/, /HIGH/, '▲ 8 VS AUG');
+  inRow('ALT', '52', 'U/L', /OPTIMAL 7–35/, /HIGH/, '+8 VS AUG');
   inRow('eGFR', /LOW/);
   inRow('Triglycerides', /OPTIMAL <100/);
-  inRow('Creatinine', '▼ 0.02 VS AUG');
+  inRow('Creatinine', '−0.02 VS AUG');
 
   await fireEvent.press(screen.getByRole('tab', { name: 'All results' }));
 
@@ -224,7 +224,7 @@ test('AC 9 the drawn buttons do nothing', async () => {
 
 test('AC 10 AC 16 the next draw card computes the weekday from the date', async () => {
   await ready();
-  expectTexts('NEXT DRAW · TUE 12 JAN · 08:00', FIXTURE.nextDraw.note, 'FEB', 'MAY', 'AUG', 'NOV');
+  expectTexts('NEXT DRAW · TUE, JAN 12 · 8:00 AM', FIXTURE.nextDraw.note, 'FEB', 'MAY', 'AUG', 'NOV');
 });
 
 test('AC 11 loading shows the skeleton', async () => {
@@ -263,14 +263,14 @@ test('AC 11 a failed read shows fixed copy, and Try again reaches fresh rows', a
 });
 
 test.each([
-  ['offline', 'Offline · showing what was saved at 07:40', new Date(2026, 11, 3, 7, 40)],
-  ['server', "Couldn't update · showing what was saved at 07:40", new Date(2026, 11, 3, 7, 40)],
-  ['offline', 'Offline · showing what was saved on 2 Dec', new Date(2026, 11, 2, 7, 40)],
-  ['server', "Couldn't update · showing what was saved on 2 Dec", new Date(2026, 11, 2, 23, 59)],
+  ['offline', 'Offline · showing what was saved at 7:40 AM', new Date(2026, 11, 3, 7, 40)],
+  ['server', "Couldn't update · showing what was saved at 7:40 AM", new Date(2026, 11, 3, 7, 40)],
+  ['offline', 'Offline · showing what was saved on Dec 2', new Date(2026, 11, 2, 7, 40)],
+  ['server', "Couldn't update · showing what was saved on Dec 2", new Date(2026, 11, 2, 23, 59)],
 ] as const)('AC 11 AC 16 a saved copy (%s) says %s, and Retry clears it', async (reason, label, savedAt) => {
   const repository = answering(cached(reason, savedAt), network());
   await ready(repository);
-  expectTexts(label, 'NEXT DRAW · TUE 12 JAN · 08:00');
+  expectTexts(label, 'NEXT DRAW · TUE, JAN 12 · 8:00 AM');
   expect(header()).toBeOnTheScreen();
   expect(rowNames()).toEqual(OUT);
 

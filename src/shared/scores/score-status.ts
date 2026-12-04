@@ -1,5 +1,6 @@
 import { Colors, StatusColors } from '@/constants/theme';
 import type { ScoreStatus } from '@/shared/labs/types';
+import { signedChange } from '@/shared/ui/format';
 
 export type { AreaId, ScoreStatus } from '@/shared/labs/types';
 
@@ -25,7 +26,8 @@ export function ordinal(n: number): string {
 
 export function scoreChange(now: number, previous: number): { change: number; label: string; color: string } {
   const change = now - previous;
-  if (change > 0) return { change, label: `▲ ${change}`, color: StatusColors.excellent };
-  if (change < 0) return { change, label: `▼ ${-change}`, color: StatusColors.poor };
-  return { change: 0, label: '— 0', color: Colors.dark.muted };
+  const label = signedChange(change);
+  if (change > 0) return { change, label, color: StatusColors.excellent };
+  if (change < 0) return { change, label, color: StatusColors.poor };
+  return { change: 0, label, color: Colors.dark.muted };
 }

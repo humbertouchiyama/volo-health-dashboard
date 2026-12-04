@@ -70,7 +70,7 @@ test('AC 4 Liver shows the score, curve, drivers, history, actions and disclaime
   await show();
   await loaded();
 
-  expectTexts('SCORES /', 'POOR · LIVER', '181', 'POTENTIAL', '256', '▼ 11 SINCE AUG', '19%');
+  expectTexts('SCORES /', 'POOR · LIVER', '181', 'POTENTIAL', '256', '−11 SINCE AUG', '19%');
   expect(screen.getByText(/^Higher than .* of men aged 35–39$/)).toBeOnTheScreen();
   expect(
     screen.getByRole('image', {
@@ -88,7 +88,7 @@ test('AC 4 Liver shows the score, curve, drivers, history, actions and disclaime
 });
 
 test.each([
-  ['kidney', '▲ 4 SINCE AUG', 'MARGINAL · KIDNEY'],
+  ['kidney', '+4 SINCE AUG', 'MARGINAL · KIDNEY'],
   ['metabolic', 'NO CHANGE SINCE AUG', 'AVERAGE · METABOLIC'],
 ])('AC 4 %s reads its change', async (id, delta, status) => {
   await show(<AreaScreen id={id} />);
@@ -225,7 +225,7 @@ test('AC 9 test months render without shifting a day', async () => {
   await show(undefined, answering(report));
   await loaded();
 
-  expectTexts('▼ 11 SINCE AUG');
+  expectTexts('−11 SINCE AUG');
   for (const month of ['FEB', 'MAY', 'AUG', 'NOV']) expect(tree()).toContain(`"${month}"`);
 });
 

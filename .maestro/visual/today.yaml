@@ -8,6 +8,6 @@ appId: dev.practice.healthdashboard
     timeout: 180000
 # The date line shows the fake week's day only after the health read lands.
 - extendedWaitUntil:
-    visible: "Thu 3 Dec.*|THU 3 DEC.*"
+    visible: "Thu, Dec 3.*|THU, DEC 3.*"
     timeout: 30000
 - waitForAnimationToEnd

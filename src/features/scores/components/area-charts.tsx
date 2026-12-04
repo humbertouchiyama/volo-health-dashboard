@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { formatDayMonth } from '@/shared/health/local-date';
+import { monthShort } from '@/shared/health/local-date';
 
 import type { AreaView } from '../hooks/use-scores';
 
@@ -153,7 +153,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
             fill={colors.muted}
             fontFamily={Fonts.mono}
             fontSize={11}>
-            {formatDayMonth(history[i].date).split(' ')[1].toUpperCase()}
+            {monthShort(history[i].date).toUpperCase()}
           </SvgText>,
         ])}
       </Svg>

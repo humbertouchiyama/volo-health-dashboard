@@ -138,7 +138,7 @@ describe('buildActivityView with the design week', () => {
       link: 'LINKED TO BRAIN',
       linked: true,
       sub: 'Deep 1:35 · REM 1:35 · Light 3:27 · Awake 0:35',
-      axis: ['22:48', '02:24', '06:00'],
+      axis: ['10:48 PM', '2:24 AM', '6:00 AM'],
     });
     expect(sleep.segments).toHaveLength(15);
     expect(sleep.segments[0]).toEqual({ row: 'awake', from: 0, to: 8 / 432 });
@@ -274,12 +274,12 @@ describe('AC 14 dates and instants', () => {
     const { sleep } = view({ ...data, sleep: night(local(2026, 11, 2, 22, 48), local(2026, 11, 3, 6)) });
 
     expect(sleep.big).toBe('7:12');
-    expect(sleep.axis).toEqual(['22:48', '02:24', '06:00']);
+    expect(sleep.axis).toEqual(['10:48 PM', '2:24 AM', '6:00 AM']);
   });
 
   const DST: Record<string, [string, string]> = {
-    'Pacific/Auckland': ['6:12', '01:54'],
-    'America/Sao_Paulo': ['7:12', '02:24'],
+    'Pacific/Auckland': ['6:12', '1:54 AM'],
+    'America/Sao_Paulo': ['7:12', '2:24 AM'],
   };
   const expected = DST[process.env.TZ ?? ''];
   (expected ? test : test.skip)('AC 14 the night of 26 to 27 Sep 2026 counts real time', async () => {
@@ -287,7 +287,7 @@ describe('AC 14 dates and instants', () => {
     const { sleep } = view({ ...data, sleep: night(local(2026, 8, 26, 22, 48), local(2026, 8, 27, 6)) });
 
     expect(sleep.big).toBe(expected?.[0]);
-    expect(sleep.axis).toEqual(['22:48', expected?.[1], '06:00']);
+    expect(sleep.axis).toEqual(['10:48 PM', expected?.[1], '6:00 AM']);
   });
 });
 
@@ -389,7 +389,7 @@ describe('the screen', () => {
 
     expectTexts('SLEEP LAST NIGHT', '7:12', 'h', 'LINKED TO BRAIN', 'Deep 1:35 · REM 1:35 · Light 3:27 · Awake 0:35');
     expect(drawn('sleep-segment')).toBe(15);
-    for (const text of ['AWAKE', 'REM', 'LIGHT', 'DEEP', '22:48', '02:24', '06:00']) expect(tree()).toContain(`"${text}"`);
+    for (const text of ['AWAKE', 'REM', 'LIGHT', 'DEEP', '10:48 PM', '2:24 AM', '6:00 AM']) expect(tree()).toContain(`"${text}"`);
     expect(tree()).not.toContain('NaN');
   });
 

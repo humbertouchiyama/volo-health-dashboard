@@ -14,6 +14,7 @@ import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
 import { toActivity, useToday, type TodayModel, type TodayState } from '../../hooks/use-today';
+import { savedTime } from '../format';
 import { TodayView } from '../today-screen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
@@ -53,15 +54,15 @@ describe('AC 4 ready view', () => {
   test('AC 4 shows the header, intro, panel, legend, stats, coaching and disclaimer', async () => {
     await render(<TodayView state={ready()} />);
 
-    expectTexts('VOLO', 'LM', 'Thu 3 Dec · Test of 18 Nov', 'Welcome back, Luke.', FIXTURE.summary.headline);
+    expectTexts('VOLO', 'LM', 'Thu, Dec 3 · Test of Nov 18', 'Welcome back, Luke.', FIXTURE.summary.headline);
     expect(screen.getByRole('button', { name: 'Profile and settings' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'VOLO Age 34.6, 2.4 years younger than your age. Open VOLO Age' })).toBeOnTheScreen();
     expect(tree()).toContain('"34.6"');
     expect(tree()).toContain('"−2.4 Y"');
     for (const text of ['Liver', '181', 'POOR']) expect(panel().getByText(text)).toBeOnTheScreen();
-    expect(panel().getByText('▼ 11 SINCE AUG · 19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
+    expect(panel().getByText('−11 SINCE AUG · 19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
     expect(screen.getByRole('link', { name: 'Open' })).toBeOnTheScreen();
-    expectTexts('18 NOV', '12 AUG', 'PEER AVG', 'Moved since last test', 'Today', 'Activity');
+    expectTexts('NOV 18', 'AUG 12', 'PEER AVG', 'Moved since last test', 'Today', 'Activity');
     expectTexts('STEPS', '6,482', 'of 8,000', 'ZONE 2', '22 min', '95 / 150 wk', 'SLEEP', '7:12', 'RHR 56 bpm');
     expectTexts('LIVER', `55 min of Zone 2 left this week. ${REASON}`, DISCLAIMER);
     expect(screen.queryByText('Sharpen your scores')).toBeNull();
@@ -72,8 +73,8 @@ describe('AC 4 ready view', () => {
 
     const rows = screen.getAllByTestId(/^mover-/);
     expect(rows.map((row) => row.props.testID)).toEqual(['mover-liver', 'mover-kidney']);
-    for (const text of ['Liver', 'ALT and triglycerides up', '181', '▼ 11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
-    for (const text of ['Kidney', 'eGFR improving, 3rd test in a row', '190', '▲ 4'])
+    for (const text of ['Liver', 'ALT and triglycerides up', '181', '−11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
+    for (const text of ['Kidney', 'eGFR improving, 3rd test in a row', '190', '+4'])
       expect(within(rows[1]).getByText(text)).toBeOnTheScreen();
   });
 
@@ -104,7 +105,7 @@ describe('AC 4 ready view', () => {
     await render(<TodayView state={ready({ report })} />);
 
     expect(panel().getByText('19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
-    expect(screen.queryByText('12 AUG')).toBeNull();
+    expect(screen.queryByText('AUG 12')).toBeNull();
     expect(screen.queryByText(/SINCE/)).toBeNull();
     expect(screen.queryByText('Moved since last test')).toBeNull();
     expect(screen.getByRole('button', { name: 'Liver, 181, Poor' })).toBeOnTheScreen();
@@ -232,14 +233,20 @@ const offline = (over: Partial<Extract<TodayState, { status: 'offline' }>> = {})
     ...over,
   }) as Extract<TodayState, { status: 'offline' }>;
 
+const inSaoPaulo = process.env.TZ === 'America/Sao_Paulo' ? test : test.skip;
+
+inSaoPaulo('AC 9 the earlier-day split uses device-local time', () => {
+  expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+});
+
 describe('AC 12 offline view', () => {
   test('AC 12 shows the saved time, the stale stats and the offline list', async () => {
     const state = offline();
     await render(<TodayView state={state} />);
 
     expectTexts(
-      'Offline · showing what was saved at 07:40',
-      'Thu 3 Dec · Test of 18 Nov',
+      'Offline · showing what was saved at 7:40 AM',
+      'Thu, Dec 3 · Test of Nov 18',
       'Welcome back, Luke.',
       FIXTURE.summary.headline,
       "Scores come from your last test, so they're current. Today's activity may be behind.",
@@ -251,7 +258,7 @@ describe('AC 12 offline view', () => {
       'Your weekly plan',
       'Booking and sharing need a connection',
     );
-    expect(screen.getAllByText('AS OF 07:40')).toHaveLength(3);
+    expect(screen.getAllByText('AS OF 7:40 AM')).toHaveLength(3);
     expect(screen.queryByText(DISCLAIMER)).toBeNull();
     expect(screen.queryByRole('button', { name: /Open VOLO Age/ })).toBeNull();
 
@@ -266,10 +273,10 @@ describe('AC 12 offline view', () => {
       const state = offline({ savedAt: new Date(2026, 11, 2, 7, 40).toISOString() });
       const view = await render(<TodayView state={state} />);
 
-      expect(screen.getByText('Offline · showing what was saved at 2 Dec 07:40')).toBeOnTheScreen();
+      expect(screen.getByText('Offline · showing what was saved at Dec 2, 7:40 AM')).toBeOnTheScreen();
       jest.setSystemTime(new Date(2040, 0, 1));
       await view.rerender(<TodayView state={{ ...state }} />);
-      expect(screen.getByText('Offline · showing what was saved at 2 Dec 07:40')).toBeOnTheScreen();
+      expect(screen.getByText('Offline · showing what was saved at Dec 2, 7:40 AM')).toBeOnTheScreen();
     },
   );
 

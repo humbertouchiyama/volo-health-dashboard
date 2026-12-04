@@ -2,7 +2,7 @@ import { ordinal, percentileForAge, scoreChange, STATUS_COLOR } from '../score-s
 
 test('AC 1 status colors and change labels', () => {
   expect(Object.values(STATUS_COLOR)).toEqual(['#3DBE7A', '#C8EB8A', '#E4E4E7', '#F5B661', '#FF8A73']);
-  expect([scoreChange(190, 186), scoreChange(181, 192), scoreChange(204, 204)].map((c) => c.label)).toEqual(['▲ 4', '▼ 11', '— 0']);
+  expect([scoreChange(190, 186), scoreChange(181, 192), scoreChange(204, 204)].map((c) => c.label)).toEqual(['+4', '−11', '±0']);
 });
 
 test('AC 1 change values and colors', () => {
