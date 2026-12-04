@@ -16,6 +16,7 @@ export type HealthAccessState =
 export const HEALTH_ACCESS_KEY = ['health', 'access'] as const;
 
 export function useHealthAccess({ enabled = true }: { enabled?: boolean } = {}): HealthAccessState {
+  'use no memo'; // getLastDataDate is mutable source state; the compiler would cache it on `repository`
   const repository = useHealthRepository();
   const queryClient = useQueryClient();
   const [settingsFailure, setSettingsFailure] = useState<{ message: string | null } | null>(null);
