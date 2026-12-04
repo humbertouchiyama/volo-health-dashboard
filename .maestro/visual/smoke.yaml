@@ -1,0 +1,10 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+- clearState
+- openLink: healthdashboard://visual/smoke
+- extendedWaitUntil:
+    visible:
+      id: visual-ready
+    timeout: 180000
+- waitForAnimationToEnd
