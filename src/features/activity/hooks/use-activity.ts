@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { HealthSourceError } from '@/shared/health/health-repository';
@@ -133,7 +133,7 @@ function sleepNight(sleep: SleepSession): Pick<ActivityView['sleep'], 'big' | 's
   const total = (row: SleepRow) => hoursMinutes(Math.round(sum(staged.filter((s) => s.row === row).map((s) => s.ms)) / MINUTE_MS));
   return {
     big: hoursMinutes(Math.round(length / MINUTE_MS)),
-    sub: staged.length
+    sub: staged.some((s) => s.row !== 'awake')
       ? `Deep ${total('deep')} · REM ${total('rem')} · Light ${total('light')} · Awake ${total('awake')}`
       : 'No stage detail from your device',
     segments: staged.map(({ row, from, to }) => ({ row, from, to })),
@@ -223,7 +223,10 @@ export function useActivity(): ActivityState {
   });
   useRefreshOnReturn();
 
-  const result = week.data;
+  // The last week read stands in when the read for another age fails.
+  const [lastWeek, setLastWeek] = useState(week.data);
+  if (week.data && week.data !== lastWeek) setLastWeek(week.data);
+  const result = week.data ?? (week.isError && lastWeek?.status !== 'permissionDenied' ? lastWeek : undefined);
   if (result?.status === 'permissionDenied') {
     return { status: 'error', message: READ_FAILED_COPY, retry: () => void client.resetQueries({ queryKey: ['health'] }) };
   }

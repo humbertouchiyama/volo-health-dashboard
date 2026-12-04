@@ -150,6 +150,14 @@ describe('buildActivityView with the design week', () => {
     });
   });
 
+  test('AC 4 a night with only awake stages has no breakdown of zeros', async () => {
+    const data = await week();
+    const sleep = data.sleep as SleepSession;
+    const stages = sleep.stages.map((stage) => ({ ...stage, kind: stage.kind === 'awake' ? stage.kind : ('unknown' as const) }));
+
+    expect(view({ ...data, sleep: { ...sleep, stages } }).sleep.sub).toBe('No stage detail from your device');
+  });
+
   test('AC 5 sessions list day, name, meta and tag, newest first', async () => {
     const data = await week();
     const { sessions } = view({ ...data, workouts: [...data.workouts].reverse() });
@@ -493,6 +501,23 @@ describe('reads', () => {
     expect(screen.queryByTestId('activity-loading')).toBeNull();
     // The stand-in week dates the source line from its own read.
     expect(screen.getByText(/SYNCED (JUST NOW|\d+ (MIN|H) AGO) ›/)).toBeOnTheScreen();
+  });
+
+  test('labs recovering keeps the values on screen when the week for the new age fails', async () => {
+    const getWeek = jest.fn((o: { age: number | null }) =>
+      o.age === null ? new FakeSource().getWeek(o) : Promise.reject<HealthWeekResult>(new Error('MARKER')),
+    );
+    const getReport = jest.fn(async (): Promise<LabsSnapshot> => SNAPSHOT).mockImplementationOnce(failedLabs);
+    await mount(repo({ getWeek }), { getReport });
+    await ready();
+
+    await act(async () => focus());
+    await screen.findByText('FOR LIVER · METABOLIC');
+    await waitFor(() => expect(getWeek).toHaveBeenLastCalledWith({ age: 37 }));
+    await act(async () => {});
+
+    expectTexts('6,482');
+    expect(screen.queryByText(FAILED)).toBeNull();
   });
 
   test('AC 12 an unresolved read shows the loading view', async () => {
