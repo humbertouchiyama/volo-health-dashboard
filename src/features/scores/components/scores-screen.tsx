@@ -1,15 +1,16 @@
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { formatDayMonth, monthName } from '@/shared/health/local-date';
+import { AGE_COLOR, ageDelta } from '@/shared/scores/age-delta';
 import { scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
-import { MessageBlock, usePulse } from '@/shared/ui/load-states';
+import { ScoreStateView } from '@/shared/ui/score-state-view';
 
-import { ageDiffLabel, useScores, type AreaView, type ScoresState, type ScoresView } from '../hooks/use-scores';
+import { ageDiffLabel, useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
 
 type Mode = 'score' | 'age';
 
@@ -18,7 +19,6 @@ const TRACK = '#24252A';
 const AVERAGE = '#5C5F68';
 const POTENTIAL = '#6E7078';
 const HEADROOM = '#3A3B40';
-const YOUNGER = '#7FB8FF';
 const FINE_PRINT = '#7A7C84';
 const SHARE = 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5';
 
@@ -157,10 +157,10 @@ function scoreRow(area: AreaView) {
   };
 }
 
-function ageRow(area: AreaView, age: number, olderColor: string) {
-  const years = Math.round((area.bioAge - age) * 10) / 10;
+function ageRow(area: AreaView, age: number) {
+  const years = ageDelta(area.bioAge, age);
   const older = years > 0;
-  const color = older ? olderColor : YOUNGER;
+  const color = older ? AGE_COLOR.older : AGE_COLOR.younger;
   const value = area.bioAge.toFixed(1);
   const compared = years === 0 ? 'the same as your age' : `${Math.abs(years).toFixed(1)} years ${older ? 'older' : 'younger'}`;
   return {
@@ -180,9 +180,9 @@ function ageRow(area: AreaView, age: number, olderColor: string) {
 
 function AreaRow({ area, mode, age }: { area: AreaView; mode: Mode; age: number }) {
   const colors = useColors();
-  const row = mode === 'score' ? scoreRow(area) : ageRow(area, age, colors.warn);
+  const row = mode === 'score' ? scoreRow(area) : ageRow(area, age);
   const open = () =>
-    mode === 'score' ? router.push({ pathname: '/area/[id]', params: { id: area.id } }) : router.push('/age' as Href); // u10 adds /age
+    mode === 'score' ? router.push({ pathname: '/area/[id]', params: { id: area.id } }) : router.push('/age');
   return (
     <Pressable
       testID={`row-${area.id}`}
@@ -227,7 +227,7 @@ function Legend({ mode }: { mode: Mode }) {
         ]
       : [
           { label: 'YOUNGER', mark: styles.youngerMark },
-          { label: 'OLDER', mark: [styles.olderMark, { backgroundColor: colors.warn }] },
+          { label: 'OLDER', mark: styles.olderMark },
         ];
   return (
     <View style={[styles.legend, { borderTopColor: colors.line }]}>
@@ -238,33 +238,6 @@ function Legend({ mode }: { mode: Mode }) {
         </View>
       ))}
     </View>
-  );
-}
-
-// Loading, error and empty bodies, shared by Scores and Area; no error text from below is shown.
-export function ScoreStateView({ state }: { state: Exclude<ScoresState, { status: 'ready' }> }) {
-  switch (state.status) {
-    case 'loading':
-      return <Skeleton />;
-    case 'error':
-      return <MessageBlock text="Could not load your results" action="Try again" onPress={state.retry} />;
-    case 'empty':
-      return <MessageBlock text="No results yet" action="Refresh" onPress={state.retry} />;
-  }
-}
-
-function Skeleton() {
-  const colors = useColors();
-  const opacity = usePulse();
-  const bar = [styles.bar, { backgroundColor: colors.surface2 }];
-  return (
-    <Animated.View testID="scores-loading" accessible accessibilityLabel="Loading your results" aria-busy style={[styles.skeleton, { opacity }]}>
-      <View style={[bar, { width: 190, height: 11 }]} />
-      <View style={[bar, { width: 240, height: 26, marginTop: 14, marginBottom: 12 }]} />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <View key={i} style={[bar, styles.barRow]} />
-      ))}
-    </Animated.View>
   );
 }
 
@@ -313,12 +286,9 @@ const styles = StyleSheet.create({
   scoreMark: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#E4E4E7' },
   potentialMark: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: POTENTIAL },
   headroomMark: { width: 14, height: 3, backgroundColor: HEADROOM },
-  youngerMark: { width: 14, height: 3, backgroundColor: YOUNGER },
-  olderMark: { width: 14, height: 3 },
+  youngerMark: { width: 14, height: 3, backgroundColor: AGE_COLOR.younger },
+  olderMark: { width: 14, height: 3, backgroundColor: AGE_COLOR.older },
   note: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21.7, marginTop: 23 },
   model: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, color: FINE_PRINT, marginTop: 18 },
-  skeleton: { paddingHorizontal: 20, paddingTop: 20 },
-  bar: { borderRadius: 3 },
-  barRow: { height: 52, marginTop: 8 },
   pressed: { opacity: 0.7 },
 });

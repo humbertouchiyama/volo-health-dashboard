@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import type { LabsReport } from '@/shared/labs/types';
+import { signedTenth } from '@/shared/scores/age-delta';
 import type { AreaId, ScoreStatus } from '@/shared/scores/score-status';
 
 export type AreaView = {
@@ -36,11 +37,7 @@ const change = (area: AreaView) => (area.previousScore === null ? 0 : area.score
 // Lowest score first; on a tie, the smaller change since the previous test.
 export const sortAreas = (areas: AreaView[]): AreaView[] => [...areas].sort((a, b) => a.score - b.score || change(a) - change(b));
 
-export function ageDiffLabel(diff: number): string {
-  const years = Math.round(diff * 10) / 10;
-  const sign = years > 0 ? '+' : years < 0 ? '−' : '';
-  return `${sign}${Math.abs(years).toFixed(1)} Y`;
-}
+export const ageDiffLabel = (diff: number): string => `${signedTenth(diff)} Y`;
 
 function toView(report: LabsReport): ScoresView {
   const { peerGroup, model, tests, summary } = report;

@@ -20,6 +20,7 @@ export const scenarios: Record<string, Scenario> = {
   today: { route: '/', flags: { network: 'online' } },
   scores: { route: '/scores', flags: { network: 'online' } },
   area: { route: '/area/liver', flags: { network: 'online' } },
+  'bio-age': { route: '/age', flags: { network: 'online' } },
   'today-loading': { route: '/', flags: { network: 'online', labs: 'pending' } },
   'today-offline': { route: '/', flags: { network: 'offline', labs: 'seeded', health: 'earlyMorning' } },
   'connect-android': { route: '/connect', flags: { network: 'online' } },
