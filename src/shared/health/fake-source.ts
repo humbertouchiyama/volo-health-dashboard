@@ -55,6 +55,7 @@ const WORKOUTS: FakeWorkout[] = [
   { id: 'fake-3', kind: 'run', title: 'Easy run', day: 2, from: [8, 0], to: [8, 31], minutes: 31, distanceMeters: 5200, avgBpm: 138, zone2Minutes: 25, exerciseCount: null },
 ];
 const MINUTE_MS = 60_000;
+const LAST_DATA = '2026-11-26'; // StateHealth: last data 26 NOV
 
 export class FakeSource implements HealthRepository {
   private readonly initial: FakeHealthScenario | undefined;
@@ -92,6 +93,8 @@ export class FakeSource implements HealthRepository {
     const scenario = this.scenario();
     this.assertReadable(scenario);
     if (!this.granted(scenario)) return { status: 'permissionDenied' };
+    // Holds the import screen mid-read for the visual state.
+    if (scenario === 'importing' && (type === 'heartRate' || type === 'sleep')) return new Promise(() => {});
     if (scenario === 'empty') return { status: 'empty' };
     if (scenario === 'error') throw new Error(READ_FAILED);
     const count = HISTORY[type];
@@ -100,6 +103,10 @@ export class FakeSource implements HealthRepository {
 
   async openSettings(): Promise<void> {
     this.assertReadable(this.scenario());
+  }
+
+  getLastDataDate(): string | null {
+    return this.granted(this.scenario()) ? null : LAST_DATA;
   }
 
   // Read per call so a deep-linked visual state wins over the constructor (AC 14).

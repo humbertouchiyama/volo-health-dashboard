@@ -640,6 +640,35 @@ describe('HealthConnectSource', () => {
   });
 });
 
+describe('AC 15 getLastDataDate', () => {
+  const source = () => new HealthConnectSource({ now: () => new Date(2026, 11, 3, 18, 30) });
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mocked.getSdkStatus.mockResolvedValue(3);
+    mocked.initialize.mockResolvedValue(true);
+    mocked.getGrantedPermissions.mockResolvedValue(ALL_READS);
+    mocked.aggregateGroupByPeriod.mockResolvedValue([]);
+    givenRecords({});
+  });
+
+  test('is null before a read, the date after an ok week, and survives empty and denied reads', async () => {
+    const s = source();
+    expect(s.getLastDataDate()).toBeNull();
+    mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-12-01', 4120)]);
+    await expect(s.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'ok' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+
+    mocked.aggregateGroupByPeriod.mockResolvedValue([]);
+    await expect(s.getWeek({ age: 37 })).resolves.toMatchObject({ status: 'empty' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+
+    mocked.getGrantedPermissions.mockResolvedValue([]);
+    await expect(s.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+    expect(s.getLastDataDate()).toBe('2026-12-01');
+  });
+});
+
 describe('createHealthRepository', () => {
   // Explicit .ts: jest-expo would resolve the .ios file (spec Design 3).
   const { createHealthRepository } =

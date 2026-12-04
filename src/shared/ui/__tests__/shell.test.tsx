@@ -12,6 +12,20 @@ import TabsLayout from '@/app/(tabs)/_layout';
 import RootLayout from '@/app/_layout';
 import { Fonts, useColors } from '@/constants/theme';
 
+// Access is granted, so the shell draws its tabs and never opens Connect.
+jest.mock('@/shared/health/create-health-repository', () => ({
+  createHealthRepository: () => new (jest.requireActual('@/shared/health/fake-source').FakeSource)(),
+}));
+// No gc timers in the root client, so jest exits.
+jest.mock('@tanstack/react-query', () => {
+  const actual = jest.requireActual('@tanstack/react-query');
+  class QueryClient extends actual.QueryClient {
+    constructor() {
+      super({ defaultOptions: { queries: { gcTime: Infinity } } });
+    }
+  }
+  return { ...actual, QueryClient };
+});
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: jest.fn(() => [true, null]) }));
 jest.mock('expo-splash-screen', () => ({
   ...jest.requireActual('expo-splash-screen'),

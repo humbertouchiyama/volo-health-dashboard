@@ -3,6 +3,7 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { useColors } from '@/constants/theme';
+import { LaunchGate } from '@/features/connect/hooks/use-connect';
 import { createHealthRepository } from '@/shared/health/create-health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import { createLabsRepository } from '@/shared/labs/create-labs-repository';
@@ -31,8 +32,11 @@ export default function RootLayout() {
           <ThemeProvider value={theme}>
             <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="connect" />
+              <Stack.Screen name="importing" />
               <Stack.Screen name="visual/[state]" />
             </Stack>
+            <LaunchGate />
             <StatusBar style="light" hidden={scenario !== null} />
           </ThemeProvider>
         </HealthRepositoryProvider>

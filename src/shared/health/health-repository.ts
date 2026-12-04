@@ -6,6 +6,7 @@ export interface HealthRepository {
   getWeek(options: { age: number | null }): Promise<HealthWeekResult>;
   getHistoryCount(type: HistoryType): Promise<RepositoryResult<number>>; // last 30 local days
   openSettings(): Promise<void>; // rejects HealthSourceError and opens nothing when unavailable (f1 u2)
+  getLastDataDate(): string | null; // local YYYY-MM-DD, in memory only (u7 spec)
 }
 
 export type HealthSourceErrorReason = 'notInstalled' | 'updateRequired' | 'unsupported';

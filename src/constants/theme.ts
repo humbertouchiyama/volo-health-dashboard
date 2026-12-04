@@ -4,6 +4,7 @@ const palette = {
   line: '#1F2024', lineStrong: '#2A2B30', textSoft: '#C9CACF',
   accent: '#A99EFF', accentInk: '#0A0A0C', accentSoft: '#1A182D', accentLight: '#7B6CF6',
   warn: '#F5B661', crit: '#FF8A73', critSoft: '#3A2A27',
+  textBody: '#A3A5AC', onAccent: '#FFFFFF',
 } as const;
 
 export const Colors = { light: palette, dark: palette } as const;
