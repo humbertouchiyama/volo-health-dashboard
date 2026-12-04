@@ -1,4 +1,4 @@
-import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from '../types';
+import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from './types';
 
 export interface HealthRepository {
   getTodaySummary(): Promise<RepositoryResult<TodaySummary>>;

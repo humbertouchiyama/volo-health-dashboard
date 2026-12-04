@@ -10,7 +10,7 @@ import {
   type RecordResult,
 } from 'react-native-health-connect';
 
-import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from '../types';
+import type { HeartRateSample, RepositoryResult, SleepSession, StepsDay, TodaySummary } from './types';
 import { toHeartRateSamples, toSleepSession, toStepDays, type StepDay } from './health-connect-mapper';
 import { HealthSourceError, type HealthRepository } from './health-repository';
 import { assertDayCount, parseLocalDate, toLocalDate } from './local-date';

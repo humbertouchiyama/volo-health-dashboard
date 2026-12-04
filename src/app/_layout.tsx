@@ -3,8 +3,8 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { useColors } from '@/constants/theme';
-import { createHealthRepository } from '@/features/health/data/create-health-repository';
-import { HealthRepositoryProvider } from '@/features/health/data/repository-context';
+import { createHealthRepository } from '@/shared/health/create-health-repository';
+import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import { useAppFonts } from '@/shared/ui/use-app-fonts';
 import { useActiveScenario } from '@/shared/visual/scenario';
 
@@ -27,7 +27,6 @@ export default function RootLayout() {
         <ThemeProvider value={theme}>
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="detail/[metric]" />
             <Stack.Screen name="visual/[state]" />
           </Stack>
           <StatusBar style="light" hidden={scenario !== null} />

@@ -1,4 +1,4 @@
-import type { RepositoryResult, SleepStage, TodaySummary } from '../../types';
+import type { RepositoryResult, SleepStage, TodaySummary } from '../types';
 import { FakeSource } from '../fake-source';
 import { toLocalDate } from '../local-date';
 

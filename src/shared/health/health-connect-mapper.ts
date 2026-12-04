@@ -1,6 +1,6 @@
 import type { AggregationGroupResult, HeartRateRecord, SleepSessionRecord } from 'react-native-health-connect';
 
-import type { HeartRateSample, SleepSession, SleepStage, StepsDay } from '../types';
+import type { HeartRateSample, SleepSession, SleepStage, StepsDay } from './types';
 import { addDays, toLocalDate } from './local-date';
 
 export type StepDay = StepsDay & { hasData: boolean };
