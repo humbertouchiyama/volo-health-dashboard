@@ -16,7 +16,7 @@ export const FIXTURE = {
   ],
   nextDraw: {
     at: '2027-01-12T08:00',
-    note: 'Fast 10 hours before. Avoid hard training for 48 hours so hs-CRP and ALT reflect your baseline.',
+    note: 'Fast for 10 hours before. Skip hard workouts for 48 hours so hs-CRP and ALT show your usual levels.',
   },
   panel: { name: 'Comprehensive panel', markerCount: 42 },
   pace: { sinceTestId: '2026-02', calendarYears: 0.8, biologicalYears: -1.3 },
@@ -26,7 +26,7 @@ export const FIXTURE = {
       potential: 241, bioAge: 36.1,
       drivers: [d('RDW', 13.1, '%', 4), d('HbA1c', 5.3, '%', 3), d('Albumin', 4.6, 'g/dL', 1), d('ALT', 52, 'U/L', -3)],
       actions: [
-        'Two strength sessions a week. Muscle mass is among the strongest predictors of longevity.',
+        'Two strength sessions a week. Muscle mass is closely linked to longevity.',
         'Bringing ALT into range would also lift this score by about 3 points.',
       ],
     },
@@ -36,7 +36,7 @@ export const FIXTURE = {
       drivers: [d('HDL-C', 54, 'mg/dL', 9), d('hs-CRP', 0.8, 'mg/L', 6), d('ApoB', 98, 'mg/dL', -6), d('LDL-C', 121, 'mg/dL', -4)],
       actions: [
         'One interval session a week raises VO₂ max, the activity measure most tied to heart score.',
-        'ApoB is your largest drag. Worth discussing with your doctor at your next visit.',
+        'ApoB pulls this score down the most. Worth raising with your doctor at your next visit.',
       ],
     },
     {
@@ -56,8 +56,8 @@ export const FIXTURE = {
         d('Omega-3 index', 7.8, '%', 6),
       ],
       actions: [
-        'Keep a steady sleep schedule; consistency is the habit most linked to this score.',
-        'Omega-3 index is just under 8 %, the last point of headroom.',
+        'Keep a steady sleep schedule. Consistency is the habit most linked to this score.',
+        'Your omega-3 index is just under the 8% target, the last gap to close.',
       ],
     },
     {
@@ -69,7 +69,7 @@ export const FIXTURE = {
       ],
       actions: [
         'Near your potential. Keep a recovery day after hard sessions.',
-        'Avoid testing within 48 hours of a hard workout; it can raise hs-CRP.',
+        'Avoid hard workouts in the 48 hours before a draw. They can raise hs-CRP.',
       ],
     },
     {
@@ -93,7 +93,7 @@ export const FIXTURE = {
       ],
       actions: [
         'Keep your daily walks. Steady low-intensity movement tracks with your eGFR gains over three tests.',
-        'Hydrate before your draw: dehydration can lower eGFR on the day.',
+        'Drink water before your draw. Being dehydrated can lower eGFR on the day.',
       ],
     },
     {
@@ -105,38 +105,40 @@ export const FIXTURE = {
       ],
       actions: [
         'Zone 2 cardio, 150 min a week. The habit most linked to lowering ALT in people with your profile. You are at 95 this week.',
-        'Fewer than 4 drinks a week. Alcohol is the second-largest lever on GGT and triglycerides.',
+        'Cutting back on alcohol is the next biggest step. It lowers GGT and triglycerides too.',
       ],
     },
   ],
   markers: [
-    { id: 'alt', name: 'ALT', unit: 'U/L', optimalLow: 7, optimalHigh: 35, scaleLow: 0, scaleHigh: 80, values: [31, 36, 44, 52], areas: [{ area: 'liver', strength: 9 }, { area: 'metabolic', strength: 5 }] },
-    { id: 'ggt', name: 'GGT', unit: 'U/L', optimalLow: 8, optimalHigh: 40, scaleLow: 0, scaleHigh: 80, values: [30, 33, 37, 41], areas: [{ area: 'liver', strength: 8 }, { area: 'longevity', strength: 4 }] },
-    { id: 'tg', name: 'Triglycerides', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 0, scaleHigh: 250, values: [118, 131, 149, 168], areas: [{ area: 'liver', strength: 7 }, { area: 'metabolic', strength: 8 }] },
-    { id: 'apob', name: 'ApoB', unit: 'mg/dL', optimalLow: null, optimalHigh: 80, scaleLow: 40, scaleHigh: 160, values: [91, 93, 95, 98], areas: [{ area: 'heart', strength: 9 }] },
-    { id: 'ldl', name: 'LDL-C', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 40, scaleHigh: 200, values: [114, 116, 119, 121], areas: [{ area: 'heart', strength: 8 }] },
-    { id: 'egfr', name: 'eGFR', unit: 'mL/min', optimalLow: 90, optimalHigh: 130, scaleLow: 40, scaleHigh: 140, values: [84, 85, 86, 88], areas: [{ area: 'kidney', strength: 10 }] },
-    { id: 'creatinine', name: 'Creatinine', unit: 'mg/dL', optimalLow: 0.7, optimalHigh: 1.1, scaleLow: 0.4, scaleHigh: 1.6, values: [1.18, 1.16, 1.14, 1.12], areas: [{ area: 'kidney', strength: 9 }] },
-    { id: 'omega3', name: 'Omega-3 index', unit: '%', optimalLow: 8, optimalHigh: 12, scaleLow: 2, scaleHigh: 12, values: [6.9, 7.2, 7.5, 7.8], areas: [{ area: 'brain', strength: 6 }, { area: 'heart', strength: 4 }] },
-    { id: 'hscrp', name: 'hs-CRP', unit: 'mg/L', optimalLow: null, optimalHigh: 1, scaleLow: 0, scaleHigh: 5, values: [1.6, 1.2, 1.0, 0.8], areas: [{ area: 'inflammation', strength: 10 }, { area: 'heart', strength: 6 }] },
-    { id: 'hba1c', name: 'HbA1c', unit: '%', optimalLow: 4, optimalHigh: 5.6, scaleLow: 4, scaleHigh: 7, values: [5.4, 5.3, 5.3, 5.3], areas: [{ area: 'metabolic', strength: 9 }, { area: 'longevity', strength: 8 }] },
-    { id: 'glucose', name: 'Fasting glucose', unit: 'mg/dL', optimalLow: 70, optimalHigh: 99, scaleLow: 60, scaleHigh: 130, values: [96, 93, 95, 94], areas: [{ area: 'metabolic', strength: 9 }] },
-    { id: 'homocysteine', name: 'Homocysteine', unit: 'µmol/L', optimalLow: null, optimalHigh: 10, scaleLow: 4, scaleHigh: 20, values: [9.1, 8.8, 8.4, 8.2], areas: [{ area: 'brain', strength: 8 }] },
+    { id: 'alt', name: 'ALT', description: 'An enzyme released when liver cells are stressed.', unit: 'U/L', optimalLow: 7, optimalHigh: 35, scaleLow: 0, scaleHigh: 80, values: [31, 36, 44, 52], areas: [{ area: 'liver', strength: 9 }, { area: 'metabolic', strength: 5 }] },
+    { id: 'ggt', name: 'GGT', description: 'A liver enzyme that rises with alcohol and fatty liver.', unit: 'U/L', optimalLow: 8, optimalHigh: 40, scaleLow: 0, scaleHigh: 80, values: [30, 33, 37, 41], areas: [{ area: 'liver', strength: 8 }, { area: 'longevity', strength: 4 }] },
+    { id: 'tg', name: 'Triglycerides', description: 'Fat in your blood, raised by sugar, alcohol and inactivity.', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 0, scaleHigh: 250, values: [118, 131, 149, 168], areas: [{ area: 'liver', strength: 7 }, { area: 'metabolic', strength: 8 }] },
+    { id: 'apob', name: 'ApoB', description: 'Counts the particles that carry cholesterol into artery walls.', unit: 'mg/dL', optimalLow: null, optimalHigh: 80, scaleLow: 40, scaleHigh: 160, values: [91, 93, 95, 98], areas: [{ area: 'heart', strength: 9 }] },
+    { id: 'ldl', name: 'LDL-C', description: 'Cholesterol carried by LDL, often called bad cholesterol.', unit: 'mg/dL', optimalLow: null, optimalHigh: 100, scaleLow: 40, scaleHigh: 200, values: [114, 116, 119, 121], areas: [{ area: 'heart', strength: 8 }] },
+    { id: 'egfr', name: 'eGFR', description: 'How well your kidneys filter blood.', unit: 'mL/min', optimalLow: 90, optimalHigh: 130, scaleLow: 40, scaleHigh: 140, values: [84, 85, 86, 88], areas: [{ area: 'kidney', strength: 10 }] },
+    { id: 'creatinine', name: 'Creatinine', description: 'A muscle waste product your kidneys clear.', unit: 'mg/dL', optimalLow: 0.7, optimalHigh: 1.1, scaleLow: 0.4, scaleHigh: 1.6, values: [1.18, 1.16, 1.14, 1.12], areas: [{ area: 'kidney', strength: 9 }] },
+    { id: 'omega3', name: 'Omega-3 index', description: 'Share of omega-3 fats in your red blood cells.', unit: '%', optimalLow: 8, optimalHigh: 12, scaleLow: 2, scaleHigh: 12, values: [6.9, 7.2, 7.5, 7.8], areas: [{ area: 'brain', strength: 6 }, { area: 'heart', strength: 4 }] },
+    { id: 'hscrp', name: 'hs-CRP', description: 'A sensitive marker of inflammation in the body.', unit: 'mg/L', optimalLow: null, optimalHigh: 1, scaleLow: 0, scaleHigh: 5, values: [1.6, 1.2, 1.0, 0.8], areas: [{ area: 'inflammation', strength: 10 }, { area: 'heart', strength: 6 }] },
+    { id: 'hba1c', name: 'HbA1c', description: 'Your average blood sugar over about three months.', unit: '%', optimalLow: 4, optimalHigh: 5.6, scaleLow: 4, scaleHigh: 7, values: [5.4, 5.3, 5.3, 5.3], areas: [{ area: 'metabolic', strength: 9 }, { area: 'longevity', strength: 8 }] },
+    { id: 'glucose', name: 'Fasting glucose', description: 'Blood sugar after not eating for 8 hours or more.', unit: 'mg/dL', optimalLow: 70, optimalHigh: 99, scaleLow: 60, scaleHigh: 130, values: [96, 93, 95, 94], areas: [{ area: 'metabolic', strength: 9 }] },
+    { id: 'homocysteine', name: 'Homocysteine', description: 'An amino acid linked to B-vitamin status and blood vessels.', unit: 'µmol/L', optimalLow: null, optimalHigh: 10, scaleLow: 4, scaleHigh: 20, values: [9.1, 8.8, 8.4, 8.2], areas: [{ area: 'brain', strength: 8 }] },
   ],
   summary: {
     focusArea: 'liver',
     headline: 'Liver slipped to 181. Zone 2 is your lever this month.',
     moved: [
-      { area: 'liver', why: 'ALT and triglycerides up' },
-      { area: 'kidney', why: 'eGFR improving, 3rd test in a row' },
+      { area: 'liver', why: 'ALT and triglycerides rose' },
+      { area: 'kidney', why: 'eGFR up for the third test in a row' },
     ],
-    coaching: { area: 'liver', planItem: 'zone2', reason: "It's the habit most tied to lowering ALT before your 12 Jan draw." },
+    coaching: { area: 'liver', planItem: 'zone2', reason: "It's the habit most linked to lower ALT, and your next draw is Jan 12." },
     scoresNote:
-      'Each line runs from your score to your potential, the score that area would reach if every out-of-range biomarker were optimal. A long line means a lot is left to gain; Liver has the most.',
+      'Each line runs from your score to your potential, the score that area would reach if every out-of-range biomarker were optimal. A longer line means more room to gain. Liver has the most.',
     ageNote:
-      'VOLO™ Age is how old each system looks from your blood, measured against people of known age. Liver reads 4.8 years older than you, which is where the most is to gain.',
+      'VOLO Age is how old each system looks from your blood, measured against people of known age. Liver reads 4.8 years older than you, so that is where you have the most to gain.',
     biggestLever:
-      'Liver reads 41.8, the only area over 3 years older than you. Bringing ALT into range is the change most likely to lower your VOLO™ Age on 12 Jan.',
+      'Liver reads 41.8, the only area over 3 years older than you. Bringing ALT into range is the change most likely to lower your VOLO Age on Jan 12.',
+    firstInsight:
+      'First insight: your Zone 2 minutes rose 40% since August, over the same months your Lung score climbed 12 points.',
   },
   plan: {
     stepGoal: 8000,
