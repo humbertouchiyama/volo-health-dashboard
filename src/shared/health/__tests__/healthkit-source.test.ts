@@ -2,9 +2,10 @@
 import * as HealthKit from '@kingstinct/react-native-healthkit';
 import { Linking } from 'react-native';
 
+import { memoryConnectionStore, type ConnectionStore } from '../connection-store';
 import { HealthSourceError } from '../health-repository';
 import { HealthKitSource } from '../healthkit-source';
-import { HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult } from '../types';
+import { DISCONNECT_FAILED, HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult } from '../types';
 import { zone2Band } from '../zone2';
 
 declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
@@ -31,6 +32,7 @@ const queries = [
 const READS = [
   'HKQuantityTypeIdentifierStepCount',
   'HKQuantityTypeIdentifierHeartRate',
+  'HKQuantityTypeIdentifierRestingHeartRate',
   'HKCategoryTypeIdentifierSleepAnalysis',
   'HKQuantityTypeIdentifierDistanceWalkingRunning',
   'HKQuantityTypeIdentifierVO2Max',
@@ -38,7 +40,8 @@ const READS = [
 ];
 const NOW = new Date(2026, 11, 3, 18, 30);
 const at = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min);
-const source = (now = NOW) => new HealthKitSource({ now: () => now });
+const source = (now = NOW, store: ConnectionStore = memoryConnectionStore()) => new HealthKitSource({ now: () => now, store });
+const GRANTED = { status: 'granted', types: HEALTH_DATA_TYPES, pastData: 'notOffered' };
 
 type QuantityOptions = { unit: string; limit: number; ascending: boolean; filter: { date: { startDate: Date; endDate: Date } } };
 const heartCall = () => lib.queryQuantitySamples.mock.calls.find(([id]) => id === 'HKQuantityTypeIdentifierHeartRate');
@@ -66,8 +69,8 @@ beforeEach(() => {
 });
 
 describe('access', () => {
-  it('AC 1: asks once for the six reads and nothing to share', async () => {
-    await expect(source().requestAccess()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+  it('AC 1: asks once for the seven reads and nothing to share', async () => {
+    await expect(source().requestAccess()).resolves.toEqual(GRANTED);
     expect(lib.requestAuthorization).toHaveBeenCalledTimes(1);
     const [arg] = lib.requestAuthorization.mock.calls[0];
     expect(Object.keys(arg)).toEqual(['toRead']);
@@ -87,7 +90,7 @@ describe('access', () => {
     });
 
     it('status 2 grants every type in contract order', async () => {
-      await expect(source()[member]()).resolves.toEqual({ status: 'granted', types: HEALTH_DATA_TYPES });
+      await expect(source()[member]()).resolves.toEqual(GRANTED);
     });
   });
 });
@@ -118,6 +121,7 @@ describe('getWeek', () => {
           heart: null,
         })),
         sleep: null,
+        sleepNights: 0,
         workouts: [],
         vo2Max: null,
         zone2Band: zone2Band(37),
@@ -245,7 +249,7 @@ describe('getWeek', () => {
     expect(await week()).toMatchObject({ vo2Max: { value: 43, date: '2026-12-01' } });
   });
 
-  it('AC 9: sleep over two nights back; picks the night ending today', async () => {
+  it('AC 9: sleep over seven nights back; picks the night ending today', async () => {
     lib.queryCategorySamples.mockResolvedValue([
       { value: 3, startDate: at(2, 23), endDate: at(3, 6), sourceRevision: { source: { bundleIdentifier: 'watch' } } },
       { value: 1, startDate: at(1, 23), endDate: at(2, 7), sourceRevision: { source: { bundleIdentifier: 'watch' } } },
@@ -253,7 +257,7 @@ describe('getWeek', () => {
     const data = await week();
     expect(lib.queryCategorySamples).toHaveBeenCalledWith('HKCategoryTypeIdentifierSleepAnalysis', {
       limit: 0,
-      filter: { date: { startDate: new Date(2026, 11, 1), endDate: new Date(2026, 11, 4) } },
+      filter: { date: { startDate: new Date(2026, 10, 26), endDate: new Date(2026, 11, 4) } },
     });
     expect(data.sleep).toMatchObject({ end: at(3, 6).toISOString(), minutes: 420 });
   });
@@ -384,6 +388,219 @@ describe('openSettings', () => {
     });
     await expect(source().openSettings()).rejects.toBeInstanceOf(HealthSourceError);
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+const sleepSample = (from: Date, to: Date) => ({
+  value: 1,
+  startDate: from,
+  endDate: to,
+  sourceRevision: { source: { bundleIdentifier: 'phone' } },
+});
+const restingCall = () => lib.queryQuantitySamples.mock.calls.find(([id]) => id === 'HKQuantityTypeIdentifierRestingHeartRate');
+const anyQuery = () =>
+  [lib.queryStatisticsCollectionForQuantity, lib.queryQuantitySamples, lib.queryCategorySamples, lib.queryWorkoutSamples].some(
+    (mock) => mock.mock.calls.length > 0,
+  );
+
+describe('u7 access and connection', () => {
+  it('AC 1 READS include RestingHeartRate; requestAccess(["steps"]) asks all seven; [] asks nothing', async () => {
+    await expect(source().requestAccess(['steps'])).resolves.toEqual(GRANTED);
+    expect(lib.requestAuthorization).toHaveBeenCalledWith({ toRead: expect.arrayContaining(READS) });
+    expect(lib.requestAuthorization.mock.calls[0][0].toRead).toHaveLength(7);
+    lib.requestAuthorization.mockClear();
+    await expect(source().requestAccess([])).resolves.toEqual(GRANTED);
+    expect(lib.requestAuthorization).not.toHaveBeenCalled();
+  });
+
+  it('AC 7 status evaluated before the stopped filter', async () => {
+    const store = memoryConnectionStore({ stopped: true });
+    lib.getRequestStatusForAuthorization.mockResolvedValue(HealthKit.AuthorizationRequestStatus.shouldRequest);
+    await expect(source(NOW, store).requestAccess()).resolves.toEqual({ status: 'denied', stopped: true });
+    expect(lib.requestAuthorization).toHaveBeenCalledTimes(1);
+    expect((await store.read()).stopped).toBe(true);
+
+    lib.getRequestStatusForAuthorization.mockResolvedValue(HealthKit.AuthorizationRequestStatus.unnecessary);
+    await expect(source(NOW, store).getAccess()).resolves.toEqual({ status: 'denied', stopped: true });
+    await expect(source(NOW, store).requestAccess()).resolves.toEqual(GRANTED);
+    expect(await store.read()).toEqual({ stopped: false, pastDataAsked: false });
+  });
+
+  it('AC 7 not stopped and not granted stays plain denied', async () => {
+    lib.getRequestStatusForAuthorization.mockResolvedValue(HealthKit.AuthorizationRequestStatus.shouldRequest);
+    await expect(source().requestAccess()).resolves.toEqual({ status: 'denied' });
+  });
+
+  it('AC 3 pastData notOffered; AC 4 requestPastData asks nothing', async () => {
+    const store = memoryConnectionStore();
+    await expect(source(NOW, store).getAccess()).resolves.toMatchObject({ pastData: 'notOffered' });
+    await expect(source(NOW, store).requestPastData()).resolves.toEqual(GRANTED);
+    expect(lib.requestAuthorization).not.toHaveBeenCalled();
+    expect(await store.read()).toEqual({ stopped: false, pastDataAsked: false });
+  });
+
+  it('AC 4 unsupported requestPastData rejects HealthSourceError', async () => {
+    lib.isHealthDataAvailable.mockReturnValue(false);
+    await expect(source().requestPastData()).rejects.toBeInstanceOf(HealthSourceError);
+  });
+
+  it('AC 5 AC 6 disconnect saves the flag only; stopped reads nothing', async () => {
+    const store = memoryConnectionStore({ pastDataAsked: true });
+    const s = source(NOW, store);
+    await expect(s.disconnect()).resolves.toBeUndefined();
+    expect(await store.read()).toEqual({ stopped: true, pastDataAsked: false });
+    expect(lib.requestAuthorization).not.toHaveBeenCalled();
+    await expect(s.getAccess()).resolves.toEqual({ status: 'denied', stopped: true });
+    await expect(s.getWeek({ age: 37 })).resolves.toEqual({ status: 'permissionDenied' });
+    await expect(s.getHistoryCount('steps')).resolves.toEqual({ status: 'permissionDenied' });
+    await expect(s.getHistoryCount('sleep', { since: '2026-02-10' })).resolves.toEqual({ status: 'permissionDenied' });
+    expect(anyQuery()).toBe(false);
+  });
+
+  it('AC 6 unsupported wins over stopped', async () => {
+    const store = memoryConnectionStore({ stopped: true });
+    lib.isHealthDataAvailable.mockReturnValue(false);
+    await expect(source(NOW, store).getAccess()).resolves.toEqual({ status: 'unsupported' });
+    await expect(source(NOW, store).getWeek({ age: 37 })).rejects.toBeInstanceOf(HealthSourceError);
+  });
+
+  it('AC 5 a failed save rejects DISCONNECT_FAILED', async () => {
+    const store: ConnectionStore = { read: jest.fn(), write: () => Promise.reject(new Error('keychain')) };
+    await expect(source(NOW, store).disconnect()).rejects.toThrow(new Error(DISCONNECT_FAILED));
+  });
+
+  it('AC 6 a failing flag read rejects READ_FAILED', async () => {
+    const broken: ConnectionStore = {
+      read: () => Promise.reject(new Error('keychain')),
+      write: () => Promise.reject(new Error('keychain')),
+    };
+    for (const run of [
+      () => source(NOW, broken).getAccess(),
+      () => source(NOW, broken).requestAccess(),
+      () => source(NOW, broken).getWeek({ age: 37 }),
+      () => source(NOW, broken).getHistoryCount('steps'),
+    ]) {
+      await expect(run()).rejects.toThrow(new Error(READ_FAILED));
+    }
+    expect(anyQuery()).toBe(false);
+    const failingWrite: ConnectionStore = {
+      read: async () => ({ stopped: true, pastDataAsked: false }),
+      write: () => Promise.reject(new Error('keychain')),
+    };
+    await expect(source(NOW, failingWrite).requestAccess()).rejects.toThrow(new Error(READ_FAILED));
+  });
+});
+
+describe('u7 week', () => {
+  it('AC 8 resting from RestingHeartRate samples', async () => {
+    samplesBy({
+      HKQuantityTypeIdentifierHeartRate: [
+        { startDate: at(2, 9), quantity: 80 },
+        { startDate: at(3, 9), quantity: 80 },
+      ],
+      HKQuantityTypeIdentifierRestingHeartRate: [
+        { startDate: at(3, 6), quantity: 58 },
+        { startDate: at(3, 7), quantity: 55.6 },
+        { startDate: at(2, 23, 30), quantity: 61 },
+      ],
+    });
+    const data = await week();
+    expect(data.days.map((d) => d.heart?.restingBpm ?? null)).toEqual([null, null, null, null, null, 61, 56]);
+    const [, options] = restingCall() as [string, QuantityOptions];
+    expect(options).toEqual({
+      limit: 0,
+      ascending: true,
+      unit: 'count/min',
+      filter: { date: { startDate: new Date(2026, 10, 27), endDate: new Date(2026, 11, 4) } },
+    });
+  });
+
+  it('Q1 heart rate samples alone never set resting', async () => {
+    samplesBy({
+      HKQuantityTypeIdentifierHeartRate: Array.from({ length: 40 }, (_, i) => ({ startDate: at(3, 9, i), quantity: 50 + i })),
+    });
+    expect((await week()).days[6].heart?.restingBpm).toBeNull();
+  });
+
+  it('AC 9 sleep query covers 7 nights', async () => {
+    lib.queryCategorySamples.mockResolvedValue([
+      sleepSample(at(26 - 30, 23), new Date(2026, 10, 27, 6)),
+      sleepSample(new Date(2026, 10, 25, 23), new Date(2026, 10, 26, 6)), // wakes before day 1
+      sleepSample(new Date(2026, 10, 30, 23), at(1, 6)),
+      sleepSample(at(2, 23), at(3, 6)),
+    ]);
+    const data = await week();
+    const [, options] = lib.queryCategorySamples.mock.calls[0];
+    expect(options.filter.date.startDate).toEqual(new Date(2026, 10, 26));
+    expect(data.sleepNights).toBe(3);
+    expect(data.sleep?.end).toBe(at(3, 6).toISOString());
+  });
+
+  it('AC 9 AC 10 only an old night: ok, sleep null, lastData kept', async () => {
+    lib.queryCategorySamples.mockResolvedValue([sleepSample(new Date(2026, 10, 29, 23), new Date(2026, 10, 30, 6))]);
+    const s = source();
+    const result = await s.getWeek({ age: 37 });
+    expect(result.status).toBe('ok');
+    if (result.status !== 'ok') return;
+    expect(result.data.sleep).toBeNull();
+    expect(result.data.sleepNights).toBe(1);
+    expect(s.getLastDataDate()).toBe('2026-11-30');
+  });
+});
+
+describe('u7 counts from a date', () => {
+  it('AC 11 since window for steps and sleep', async () => {
+    await source().getHistoryCount('steps', { since: '2026-02-10' });
+    expect(lib.queryStatisticsCollectionForQuantity).toHaveBeenLastCalledWith(
+      'HKQuantityTypeIdentifierStepCount',
+      ['cumulativeSum'],
+      new Date(2026, 1, 10),
+      { day: 1 },
+      { filter: { date: { startDate: new Date(2026, 1, 10), endDate: new Date(2026, 11, 4) } }, unit: 'count' },
+    );
+    lib.queryCategorySamples.mockResolvedValue([
+      sleepSample(new Date(2026, 1, 8, 23), new Date(2026, 1, 9, 6)), // before since
+      sleepSample(new Date(2026, 1, 9, 23), new Date(2026, 1, 10, 6)),
+      sleepSample(new Date(2026, 5, 9, 23), new Date(2026, 5, 10, 6)),
+    ]);
+    await expect(source().getHistoryCount('sleep', { since: '2026-02-10' })).resolves.toEqual({ status: 'ok', data: 2 });
+    expect(lib.queryCategorySamples).toHaveBeenCalledWith('HKCategoryTypeIdentifierSleepAnalysis', {
+      limit: 0,
+      filter: { date: { startDate: new Date(2026, 1, 9), endDate: new Date(2026, 11, 4) } },
+    });
+  });
+
+  it('AC 11 since on a skipped midnight, clock 23:30', async () => {
+    expect(new Date(2018, 10, 4).getHours()).toBe(1);
+    const now = new Date(2018, 10, 10, 23, 30);
+    lib.queryStatisticsCollectionForQuantity.mockResolvedValue(
+      [3, 4, 5, 6, 7, 8, 9, 10].map((d) => ({ startDate: new Date(2018, 10, d), sumQuantity: { unit: 'count', quantity: 10 } })),
+    );
+    await expect(source(now).getHistoryCount('steps', { since: '2018-11-04' })).resolves.toEqual({ status: 'ok', data: 7 });
+    const anchor: Date = lib.queryStatisticsCollectionForQuantity.mock.calls[0][2];
+    expect(anchor).toEqual(new Date(2018, 10, 3));
+  });
+
+  it('AC 11 since after today is empty with no query', async () => {
+    await expect(source().getHistoryCount('steps', { since: '2026-12-04' })).resolves.toEqual({ status: 'empty' });
+    expect(anyQuery()).toBe(false);
+  });
+
+  it('AC 11 restingHeartRate counts distinct local dates', async () => {
+    samplesBy({
+      HKQuantityTypeIdentifierRestingHeartRate: [
+        { startDate: new Date(2026, 10, 20, 6), quantity: 58 },
+        { startDate: new Date(2026, 10, 20, 23, 30), quantity: 57 },
+        { startDate: at(1, 6), quantity: 56 },
+      ],
+    });
+    await expect(source().getHistoryCount('restingHeartRate')).resolves.toEqual({ status: 'ok', data: 2 });
+    const [, options] = restingCall() as [string, QuantityOptions];
+    expect(options.filter.date).toEqual({ startDate: new Date(2026, 10, 4), endDate: new Date(2026, 11, 4) });
+  });
+
+  it('AC 11 a malformed since rejects READ_FAILED', async () => {
+    await expect(source().getHistoryCount('steps', { since: 'Feb 10' })).rejects.toThrow(new Error(READ_FAILED));
   });
 });
 
