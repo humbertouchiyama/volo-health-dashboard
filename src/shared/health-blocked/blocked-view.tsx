@@ -50,7 +50,7 @@ function copyFor(kind: BlockedKind, os: string): Copy {
   return {
     source: 'HEALTH CONNECT · ACCESS OFF',
     title: TITLE_DENIED,
-    body: 'Access was turned off in Health Connect. Nothing was deleted. Turn it back on and Volo picks up where it stopped.',
+    body: 'Volo has no access in Health Connect. Allow it to see your activity.',
     primary: 'Open Health Connect',
     secondary: 'Why Volo asks for this',
   };

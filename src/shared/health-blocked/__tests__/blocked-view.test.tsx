@@ -102,12 +102,14 @@ describe('AC 10 the gate', () => {
     expectTexts(
       'HEALTH CONNECT · ACCESS OFF',
       "Volo can't read your activity",
-      'Access was turned off in Health Connect. Nothing was deleted. Turn it back on and Volo picks up where it stopped.',
+      'Volo has no access in Health Connect. Allow it to see your activity.',
       'WHAT STILL WORKS',
       'VOLO™ Scores, VOLO™ Age and lab results',
       'Weekly plan paused · last data 26 NOV',
     );
     expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
+    // 'denied' also follows a first refusal, when nothing was ever on.
+    expect(screen.queryByText(/turned off/)).toBeNull();
     expect(screen.queryByText(CONTENT)).toBeNull();
   });
 
