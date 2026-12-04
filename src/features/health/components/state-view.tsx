@@ -16,7 +16,15 @@ type StateViewProps = {
 };
 
 // The explicit return type makes tsc fail on an unhandled status.
-export function NotReadyView({ state, refresh }: { state: NotReadyState; refresh: () => void }): ReactElement {
+export function NotReadyView({
+  state,
+  refresh,
+  emptyBody = 'Health Connect has no steps, heart rate or sleep to show. Add data there, then refresh.',
+}: {
+  state: NotReadyState;
+  refresh: () => void;
+  emptyBody?: string;
+}): ReactElement {
   switch (state.status) {
     case 'loading':
       return <LoadingSkeleton />;
@@ -25,7 +33,7 @@ export function NotReadyView({ state, refresh }: { state: NotReadyState; refresh
         <StateView
           icon="0"
           title="No health records yet"
-          body="Health Connect has no steps, heart rate or sleep to show. Add data there, then refresh."
+          body={emptyBody}
           buttonLabel="Refresh"
           onPress={refresh}
         />

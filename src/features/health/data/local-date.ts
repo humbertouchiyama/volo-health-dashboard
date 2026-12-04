@@ -1,3 +1,6 @@
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');
 
 export function toLocalDate(date: Date): string {
@@ -12,6 +15,15 @@ export function parseLocalDate(date: string): [year: number, monthIndex: number,
     if (toLocalDate(new Date(...parts, 12)) === date) return parts;
   }
   throw new Error('Expected a local date as YYYY-MM-DD.');
+}
+
+export function weekday(date: string): string {
+  return WEEKDAYS[new Date(...parseLocalDate(date)).getDay()];
+}
+
+export function formatDayMonth(date: string): string {
+  const [, monthIndex, day] = parseLocalDate(date);
+  return `${day} ${MONTHS[monthIndex]}`;
 }
 
 export function addDays(date: string, days: number): string {
