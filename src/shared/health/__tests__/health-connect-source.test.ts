@@ -557,7 +557,7 @@ describe('HealthConnectSource', () => {
     });
 
     test('workouts skip a session that started before the window', async () => {
-      givenRecords({ ExerciseSession: [session(at(10, 3, 23), at(10, 4, 1)), session(at(11, 20, 8), at(11, 20, 9))] });
+      givenRecords({ ExerciseSession: [session(at(11, 3, 23), at(11, 4, 1)), session(at(11, 20, 8), at(11, 20, 9))] });
       await expect(source().getHistoryCount('workouts')).resolves.toEqual({ status: 'ok', data: 1 });
     });
 
