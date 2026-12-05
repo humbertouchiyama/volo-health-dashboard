@@ -78,7 +78,7 @@ async function mount(ui: ReactElement, repository: HealthRepository = repo()) {
 
 const params = (value: Record<string, string>) => jest.mocked(useLocalSearchParams).mockReturnValue(value);
 const sheet = () => within(screen.getByTestId('disconnect-sheet'));
-// React Native releases before it calls onPress, and RNTL drops events once a control is disabled.
+// Release-first, as a hold of 130 ms or more: RNTL drops a pressOut fired once the control is disabled.
 const press = async (node: Parameters<typeof fireEvent>[0]) => {
   await fireEvent(node, 'pressIn');
   await fireEvent(node, 'pressOut');
