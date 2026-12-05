@@ -142,4 +142,8 @@ describe('AC 1 CLI', () => {
     const r = run(['screens'], '## Screens\n- SCREEN-1 · Scores · android-small, iphone-smoke\n');
     expect(r.stdout).toBe('SCREEN-1 android-small,iphone-smoke Scores\n');
   });
+
+  it.each(['- SCREEN-1 Scores android-small', '- SCREEN-1 · Scores · pixel'])('screens exits 1 on %s', (row) => {
+    expect(run(['screens'], `## Screens\n${row}\n`).status).toBe(1);
+  });
 });

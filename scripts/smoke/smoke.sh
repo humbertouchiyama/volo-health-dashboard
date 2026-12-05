@@ -48,18 +48,20 @@ safe_path() {
   echo "$p"
 }
 
+# Sets WENV, an array: a value may hold a space.
 walker_env() {
-  echo HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" PATH="$(safe_path)"
+  WENV=(HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" PATH="$(safe_path)")
 }
 
-# Builds also need npx, CocoaPods and its Ruby.
+# Sets BENV. Builds also need npx, CocoaPods and its Ruby.
 build_env() {
   local extra=() c
   for c in pod ruby; do
     c="$(command -v "$c" 2>/dev/null)" && extra+=("$c")
   done
-  echo HOME="$HOME" USER="${USER:-}" LOGNAME="${LOGNAME:-}" TMPDIR="${TMPDIR:-/tmp}" LANG="${LANG:-en_US.UTF-8}" PATH="$(safe_path "$NPX" "${extra[@]}")" \
-    ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}" JAVA_HOME="${JAVA_HOME:-}" DEVELOPER_DIR="${DEVELOPER_DIR:-}" CI=1
+  walker_env
+  BENV=("${WENV[@]}" PATH="$(safe_path "$NPX" ${extra[@]+"${extra[@]}"})" \
+    ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}" JAVA_HOME="${JAVA_HOME:-}" DEVELOPER_DIR="${DEVELOPER_DIR:-}" CI=1)
 }
 
 kill_tree() {
@@ -71,7 +73,7 @@ kill_tree() {
 }
 
 lstart_of() {
-  ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
+  LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'
 }
 
 record_pid() {
@@ -85,7 +87,7 @@ with_timer() {
   shift
   "$@" &
   p=$!
-  ( sleep "$t"; kill_tree "$p" ) 2>/dev/null &
+  ( sleep "$t" && kill_tree "$p" ) 2>/dev/null &
   w=$!
   wait "$p"
   rc=$?
@@ -141,14 +143,21 @@ maestro_run() {
 # ---- lock ----
 
 lock_read() {
+  local d="${1:-$H/lock}"
   LH="-" LE="-" LP="-"
-  [ -f "$H/lock/holder" ] && read -r LH LE LP <"$H/lock/holder"
+  [ -f "$d/holder" ] && read -r LH LE LP <"$d/holder"
+  [ -n "$LE" ] || LH="-" LE="-" LP="-"
   return 0
+}
+
+# Renamed into place: a reader never sees a half-written holder.
+lock_write() {
+  printf '%s %s %s\n' "$1" "$2" "$3" >"$H/lock/holder.$$" && mv -f "$H/lock/holder.$$" "$H/lock/holder"
 }
 
 lock_stale() {
   local age
-  if [ ! -f "$H/lock/holder" ]; then
+  if [ "$LH" = "-" ]; then
     age=$(($(now) - $(stat -f %m "$H/lock" 2>/dev/null || now)))
     [ "$age" -ge 5 ]
     return
@@ -161,12 +170,12 @@ lock_stale() {
 }
 
 lock_take() {
-  local holder="$1" pid="${2:--}" e try stale
+  local holder="$1" pid="${2:--}" e try stale judged
   mkdir -p "$H"
   for try in 1 2 3; do
     e="$(now)"
     if mkdir "$H/lock" 2>/dev/null; then
-      printf '%s %s %s\n' "$holder" "$e" "$pid" >"$H/lock/holder"
+      lock_write "$holder" "$e" "$pid"
       echo "adw-lock: taken $e"
       return 0
     fi
@@ -176,7 +185,15 @@ lock_take() {
       return 3
     fi
     stale="$H/lock.stale.$e.$$"
+    judged="$LH $LE $LP"
     if mv "$H/lock" "$stale" 2>/dev/null; then
+      lock_read "$stale"
+      if [ "$LH $LE $LP" != "$judged" ]; then
+        # Another taker got there first and this is its live lock: put it back.
+        [ -e "$H/lock" ] || mv "$stale" "$H/lock"
+        echo "adw-lock: held by $LH since $LE"
+        return 3
+      fi
       echo "adw-lock: stale $LH since $LE — cleared"
       if [ "$LH" != "-" ] && [ -d "$H/runs/$LH" ]; then
         release_run "$H/runs/$LH" >/dev/null 2>&1
@@ -203,7 +220,7 @@ lock_release() {
 
 lock_setpid() {
   lock_read
-  [ "$LH" = "$1" ] && printf '%s %s %s\n' "$LH" "$LE" "$2" >"$H/lock/holder"
+  [ "$LH" = "$1" ] && lock_write "$LH" "$LE" "$2"
 }
 
 # ---- floor ----
@@ -311,7 +328,7 @@ usage() {
 }
 
 cmd_launch() {
-  local pr="" sha="" cases="" devices="" screens="" base="" full head cross t name run sup
+  local pr="" sha="" cases="" devices="" screens="" base="" full head cross t name run sup out tree
   while [ $# -gt 0 ]; do
     case "$1" in
       --pr) pr="${2:-}"; shift 2 ;;
@@ -331,6 +348,11 @@ cmd_launch() {
     echo "launch: cases"
     exit 2
   fi
+  if [ -n "$screens" ] && ! out="$("$NODE" "$SELF/cases.js" screens "$screens")"; then
+    printf '%s\n' "$out"
+    echo "launch: screens"
+    exit 2
+  fi
   for t in ${devices//,/ }; do
     case " $TOKENS " in *" $t "*) ;; *) echo "launch: unknown device $t"; exit 2 ;; esac
   done
@@ -339,27 +361,31 @@ cmd_launch() {
     read -r head cross base < <(gh pr view "$pr" --json headRefOid,isCrossRepository,baseRefOid --jq '[.headRefOid, (.isCrossRepository|tostring), .baseRefOid] | join(" ")') || { echo "launch: PR $pr not found"; exit 4; }
     [ "$cross" = false ] || { echo "launch: PR $pr is cross-repository"; exit 4; }
     [ "$head" = "$full" ] || { echo "launch: $sha is not the head of PR $pr"; exit 4; }
-  else
-    git -C "$MAIN" rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "launch: unknown base $base"; exit 4; }
   fi
+  git -C "$MAIN" rev-parse --verify -q "$base^{commit}" >/dev/null || { echo "launch: unknown base $base"; exit 4; }
   [ -z "${EXPO_PUBLIC_LABS_API_URL:-}" ] || { echo "launch: EXPO_PUBLIC_LABS_API_URL is set"; exit 4; }
-  if git -C "$MAIN" ls-tree -r --name-only "$full" | grep -qE '(^|/)\.env'; then
+  # Captured first: a pipe into grep -q fails open under pipefail.
+  tree="$(git -C "$MAIN" ls-tree -r --name-only "$full")" || { echo "launch: cannot list $sha"; exit 4; }
+  if grep -qE '(^|/)\.env' <<<"$tree"; then
     echo "launch: a .env file is in $sha"
     exit 4
   fi
+  name="pr$pr-${full:0:7}-$(now)"
+  # The lock comes first: taking a stale one releases the dead run's port and devices.
+  out="$(lock_take "$name" "$$")" || { echo "$out"; exit 3; }
   if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+    lock_release "$name" >/dev/null
     echo "launch: port $PORT busy"
     exit 4
   fi
   for t in ${devices//,/ }; do
     if (source "$(adapter_for "$t")" && plat_up); then
+      lock_release "$name" >/dev/null
       echo "launch: $t already up"
       exit 4
     fi
   done
-  name="pr$pr-${full:0:7}-$(now)"
-  lock_take "$name" "$$"
-  case $? in 0) ;; *) exit 3 ;; esac
+  echo "$out"
   run="$H/runs/$name"
   mkdir -p "$run/ctl" "$run/in" "$run/walk/flows" "$run/shots" "$run/screens" "$run/maestro"
   tr -d '\r' <"$cases" >"$run/in/cases.md"
@@ -379,23 +405,43 @@ cmd_launch() {
 
 arg() { awk -v k="$1" '$1==k{print $2}' "$RUN/ctl/args"; }
 
-set_state() {
-  # A release (abandon) has begun: leave its state and reason as they are.
+# A release (abandon) has begun: leave its state and reason as they are.
+yield_to_release() {
   [ -d "$RUN/ctl/released.lock" ] && exit 0
+  return 0
+}
+
+set_state() {
+  yield_to_release
   echo "$1" >"$RUN/ctl/state"
   log "state $1"
 }
 
 fail() {
+  yield_to_release
   echo "$*" >"$RUN/ctl/reason"
   log "fail: $*"
   exit 1
 }
 
 on_exit() {
-  trap - EXIT TERM INT
+  trap - EXIT
+  trap '' TERM INT
   [ -e "$RUN/released" ] && return
   release_run "$RUN"
+}
+
+# Bash defers a trap while a foreground child runs: after TERM, end those children too.
+watchdog() {
+  local me c
+  sleep "$1" && {
+    echo "watchdog after $MAX_MINUTES minutes" >"$RUN/ctl/reason"
+    me="$(awk '$NF=="watchdog"{print $1}' "$RUN/ctl/pids")"
+    kill -TERM $$
+    for c in $(pgrep -P $$); do
+      [ "$c" = "$me" ] || kill_tree "$c"
+    done
+  }
 }
 
 on_term() {
@@ -416,7 +462,7 @@ write_renders() {
   : >"$RUN/in/renders.txt"
   : >"$RUN/ctl/blocked-tokens"
   for t in $DEVICES; do
-    out="$( (cd "$MAIN" && "$NODE" "$SELF/renders.js" "$sha" "$t" "$base") <"$RUN/in/changed.txt")" || fail "renders failed for $t"
+    out="$( (cd "$MAIN" && "$NODE" "$SELF/renders.js" "$sha" "$t" "$base" "${DEVICES// /,}") <"$RUN/in/changed.txt")" || fail "renders failed for $t"
     printf '%s\n' "$out" | sed '/^$/d' | sed "s/^/$t /" >>"$RUN/in/renders.txt"
     if [ -s "$RUN/in/changed.txt" ] && [ "$(printf '%s\n' "$out" | sed '/^$/d' | sort -u)" = "$(sed '/^$/d' "$RUN/in/changed.txt" | sort -u)" ]; then
       echo "$t" >>"$RUN/ctl/blocked-tokens"
@@ -439,7 +485,7 @@ write_renders() {
 write_spec_ac() {
   local id="$1" sha="$2" out checks n f
   out="$RUN/in/spec-$id.md"
-  checks="$(awk -v id="$id" '$0 ~ "^### "id"( |$)"{f=1; next} f && /^(### |## |<!-- \/smoke -->)/{exit} f && /^- \*\*Checks\*\*:/{sub(/^- \*\*Checks\*\*:[ \t]*/, ""); print; exit}' "$RUN/in/cases.md")"
+  checks="$(awk -v id="$id" '$0 ~ "^### "id"([^A-Za-z0-9_]|$)"{f=1; next} f && /^(### |## |<!-- \/smoke -->)/{exit} f && /^- \*\*Checks\*\*:/{sub(/^- \*\*Checks\*\*:[ \t]*/, ""); print; exit}' "$RUN/in/cases.md")"
   printf 'Checks: %s\n' "$checks" >"$out"
   for n in $(printf '%s\n' "$checks" | grep -oE 'AC [0-9]+' | awk '{print $2}' | sort -un); do
     for f in $(grep -E '^docs/adw/specs/.*\.md$' "$RUN/in/changed.txt"); do
@@ -455,7 +501,7 @@ start_metro() {
   local b="$H/build" i
   lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1 && fail "port $PORT busy"
   echo "env -i HOME USER LOGNAME TMPDIR LANG PATH CI EXPO_PUBLIC_HEALTH_SOURCE npx expo start --port $PORT --clear" >"$RUN/ctl/metro.cmd"
-  (cd "$b" && exec env -i $(walker_env) PATH="$(safe_path "$NPX")" CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake "$NPX" expo start --port "$PORT" --clear) >"$RUN/metro.log" 2>&1 </dev/null &
+  (cd "$b" && walker_env && exec env -i "${WENV[@]}" PATH="$(safe_path "$NPX")" CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake "$NPX" expo start --port "$PORT" --clear) >"$RUN/metro.log" 2>&1 </dev/null &
   record_pid "$RUN" $! metro
   for ((i = 0; i < ${SMOKE_METRO_TRIES:-90}; i++)); do
     curl -s "localhost:$PORT/status" 2>/dev/null | grep -q 'packager-status:running' && return 0
@@ -472,7 +518,7 @@ prepare_worktree() {
   fi
   git -C "$b" checkout -q -f --detach "$sha" || fail "checkout $sha failed"
   git -C "$b" clean -q -fdx -e node_modules -e android -e ios || fail "git clean failed"
-  (cd "$b" && env -i $(build_env) "$NPM" ci) >>"$RUN/runner.log" 2>&1 || fail "npm ci failed"
+  (cd "$b" && build_env && env -i "${BENV[@]}" "$NPM" ci) >>"$RUN/runner.log" 2>&1 || fail "npm ci failed"
   hash="$(cat "$b/package-lock.json" "$b/app.json" | shasum -a 256 | cut -c1-64)"
   CLEAN=""
   [ "$(cat "$H/native.txt" 2>/dev/null)" = "$hash" ] || CLEAN="--clean"
@@ -504,18 +550,22 @@ walker_argv() {
     --allowedTools "Read(/$RUN/in/**)" "Read(/$RUN/shots/**)" "Read(/$RUN/screens/**)" "Read(/$RUN/walk/**)"
     "Read(/$R/.claude/skills/app-smoke/**)" "Edit(/$RUN/walk/**)" "Bash(bash $R/scripts/smoke/smoke.sh step $RUN *)"
     "Bash(bash $R/scripts/smoke/smoke.sh shot $RUN *)"
-    --disallowedTools "Read(/$RUN/ctl/**)" "Edit(/$RUN/ctl/**)" "Read(//**/.env*)" "Read(~/.ssh/**)" "Read(~/.claude/**)")
+    --disallowedTools "Read(/$RUN/ctl/**)" "Edit(/$RUN/ctl/**)" "Read(//**/.env*)" "Read(~/.ssh/**)" "Read(~/.claude/**)"
+    "Bash(git *)") # read-only git runs without an allow rule, even under dontAsk
 }
 
 run_walker() {
-  local p
+  local p rc
   walker_argv
+  walker_env
   mkdir -p "$RUN/walk/flows"
-  (cd "$RUN/walk" && walker_prompt | exec env -i $(walker_env) "${WARGV[@]}") >"$RUN/walker.log" 2>&1 &
+  (cd "$RUN/walk" && walker_prompt | exec env -i "${WENV[@]}" "${WARGV[@]}") >"$RUN/walker.log" 2>&1 &
   p=$!
   record_pid "$RUN" "$p" walker
   wait "$p"
-  log "walker exit $?"
+  rc=$?
+  log "walker exit $rc"
+  return "$rc"
 }
 
 cmd_supervise() {
@@ -524,7 +574,8 @@ cmd_supervise() {
   DEVICES="$(tr ',' ' ' <"$RUN/in/devices.txt")"
   trap on_exit EXIT
   trap on_term TERM INT
-  (sleep $((MAX_MINUTES * 60)); echo "watchdog after $MAX_MINUTES minutes" >"$RUN/ctl/reason"; kill -TERM $$) &
+  # SMOKE_WATCHDOG_S exists for tests only.
+  watchdog "${SMOKE_WATCHDOG_S:-$((MAX_MINUTES * 60))}" &
   record_pid "$RUN" $! watchdog
   set_state floor
   tries="${SMOKE_FLOOR_TRIES:-15}"
@@ -553,13 +604,14 @@ cmd_supervise() {
     plat "$t" plat_prepare >>"$RUN/runner.log" 2>&1 || fail "prepare on $t failed"
     set_state "$p-probe"
     if ! cmd_probe "$RUN" "$t" >>"$RUN/runner.log" 2>&1; then
+      yield_to_release
       echo "$t probe failed before the walk" >"$RUN/ctl/driver-lost"
       fail "probe failed on $t"
     fi
   done
   echo "$NATIVE_HASH" >"$H/native.txt"
   set_state walk
-  run_walker
+  run_walker || fail "walker exit $?"
   set_state finalize
   echo "walk ended" >"$RUN/ctl/reason"
   exit 0
@@ -589,8 +641,12 @@ cmd_probe() {
   return "$rc"
 }
 
+stepped() {
+  awk -v s="$2" '$4==s{f=1} END{exit !f}' "$1/ctl/step.log" 2>/dev/null
+}
+
 cmd_step() {
-  local run tok flow real stem ac rc result
+  local run tok flow real stem ac rc result shot
   run="$(run_resolve "${1:-}")" || { echo "flow: no run"; return 2; }
   tok="${2:-}"
   flow="${3:-}"
@@ -603,6 +659,7 @@ cmd_step() {
   [[ "$stem" == AC-*-"$tok"-* ]] || { echo "flow: $stem is not for $tok"; return 2; }
   ac="$(echo "$stem" | grep -oE '^AC-[0-9]+')"
   [ -e "$run/ctl/driver-lost" ] && { echo "flow: driver lost"; return 3; }
+  stepped "$run" "$stem" && { echo "flow: $stem already ran, use the next number"; return 2; }
   # Run the checked copy, not the walker's file.
   mkdir -p "$run/maestro/$stem"
   cp "$real" "$run/maestro/$stem.yaml"
@@ -612,12 +669,19 @@ cmd_step() {
   maestro_ensure >>"$run/runner.log" 2>&1 || { echo "$tok maestro not installed" >"$run/ctl/driver-lost"; echo "flow: driver lost"; return 3; }
   with_timer "${SMOKE_FLOW_S:-300}" maestro_run "$tok" --debug-output "$run/maestro/$stem" "$run/maestro/$stem.yaml" >"$run/maestro/$stem.log" 2>&1
   rc=$?
-  RUN="$run" plat "$tok" plat_shot "$run/shots/$stem.png" >/dev/null 2>&1
+  rm -f "$run/shots/$stem.png"
+  shot="shot: shots/$stem.png"
+  if ! RUN="$run" plat "$tok" plat_shot "$run/shots/$stem.png" >/dev/null 2>&1; then
+    # No image, no pass.
+    rm -f "$run/shots/$stem.png"
+    shot="shot: failed"
+    rc=1
+  fi
   result=pass
   [ "$rc" = 0 ] || result=fail
   echo "$(now) $ac $tok $stem $result shots/$stem.png" >>"$run/ctl/step.log"
   echo "flow: $result"
-  echo "shot: shots/$stem.png"
+  echo "$shot"
   [ "$rc" = 0 ] && return 0
   if ! cmd_probe "$run" "$tok" >>"$run/runner.log" 2>&1; then
     echo "$tok probe failed after $stem" >"$run/ctl/driver-lost"
@@ -634,9 +698,17 @@ cmd_shot() {
   device_ok "$run" "$tok" || { echo "shot: unknown device $tok"; return 2; }
   "$NODE" -e 'process.exit(require(process.argv[1]).checkShotName(process.argv[2]) ? 0 : 1)' "$SELF/flow.js" "$name" || { echo "shot: name $name refused"; return 2; }
   case "$name" in
-    SCREEN-*) rel="screens/$name-$tok.png" ;;
+    SCREEN-*)
+      # A failed step leaves the device on the probe's screen.
+      if [ "$(awk -v t="$tok" '$3==t{r=$5} END{print r}' "$run/ctl/step.log" 2>/dev/null)" = fail ]; then
+        echo "shot: the last flow on $tok failed, pass a flow to the screen first"
+        return 2
+      fi
+      rel="screens/$name-$tok.png"
+      ;;
     *)
       [[ "$name" == AC-*-"$tok"-* ]] || { echo "shot: $name is not for $tok"; return 2; }
+      stepped "$run" "$name" && { echo "shot: $name is the image of a step"; return 2; }
       rel="shots/$name.png"
       ;;
   esac

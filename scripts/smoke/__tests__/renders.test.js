@@ -71,6 +71,16 @@ describe('AC 2 place', () => {
     expect(place(['src/p.ts', 'src/q.ts'], [A], e)).toEqual(['src/p.ts', 'src/q.ts']);
   });
 
+  it('does not print a branching file for one token when both devices walk', () => {
+    const e = env({ files: { 'src/q.ts': 'Platform.OS' } });
+    expect(place(['src/q.ts'], [A], e, BOTH)).toEqual([]);
+    expect(place(['src/q.ts'], [I], e, BOTH)).toEqual([]);
+  });
+
+  it('prints a .web. file', () => {
+    expect(place(['src/a/b.web.tsx'], BOTH, env())).toEqual(['src/a/b.web.tsx']);
+  });
+
   it('prints an unreadable src file (renamed or deleted)', () => {
     expect(place(['src/gone.ts'], BOTH, env())).toEqual(['src/gone.ts']);
   });
@@ -153,6 +163,12 @@ describe('AC 2 CLI', () => {
 
   it('reads the sha, not the working tree', () => {
     const r = run([base, 'android-small', base], 'src/a.ts\n');
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe('');
+  });
+
+  it('takes the walked set apart from the token asked about', () => {
+    const r = run([head, 'android-small', base, 'android-small,iphone-smoke'], 'src/a.ts\n');
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('');
   });

@@ -16,9 +16,9 @@ plat_up() {
 
 plat_build() {
   local b="$1" p rc
-  (cd "$b" && env -i $(build_env) "$NPX" expo prebuild --platform android --no-install $CLEAN) || return 1
+  (cd "$b" && build_env && env -i "${BENV[@]}" "$NPX" expo prebuild --platform android --no-install $CLEAN) || return 1
   grep -qx "expo.sqlite.useSQLCipher=true" "$b/android/gradle.properties" || { echo "android: useSQLCipher missing"; return 1; }
-  (cd "$b/android" && exec env -i $(build_env) ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=arm64-v8a -Pkotlin.compiler.execution.strategy=in-process) &
+  (cd "$b/android" && build_env && exec env -i "${BENV[@]}" ./gradlew --no-daemon :app:assembleDebug -PreactNativeArchitectures=arm64-v8a -Pkotlin.compiler.execution.strategy=in-process) &
   p=$!
   record_pid "$RUN" "$p" gradle
   wait "$p"
@@ -26,17 +26,22 @@ plat_build() {
   return "$rc"
 }
 
+is_ours() {
+  [ "$("$ADB" -s "$SERIAL" emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$AVD" ]
+}
+
 plat_boot() {
-  local i
+  local i booted=0
   plat_up && { echo "android: $SERIAL already up"; return 1; }
   nohup "$EMULATOR" -avd "$AVD" -read-only -port 5570 -memory 2048 -no-snapshot -no-boot-anim >"$RUN/emulator-$TOKEN.log" 2>&1 </dev/null &
   record_pid "$RUN" $! "emulator-$TOKEN"
   echo "$TOKEN" >>"$RUN/ctl/took"
   for ((i = 0; i < ${SMOKE_BOOT_TRIES:-150}; i++)); do
-    [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+    [ "$("$ADB" -s "$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && { booted=1; break; }
     sleep 2
   done
-  [ "$("$ADB" -s "$SERIAL" emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$AVD" ] || { echo "android: $SERIAL is not $AVD"; return 1; }
+  is_ours || { echo "android: $SERIAL is not $AVD"; return 1; }
+  [ "$booted" = 1 ] || { echo "android: $SERIAL did not finish booting"; return 1; }
 }
 
 plat_install() {
@@ -63,12 +68,15 @@ plat_shot() {
 
 plat_release() {
   local i pid ls
-  "$ADB" -s "$SERIAL" reverse --remove "tcp:$PORT" >/dev/null 2>&1
-  "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1
-  for ((i = 0; i < 30; i++)); do
-    plat_up || break
-    sleep 2
-  done
+  # Only an emulator that names our AVD is told to stop; ours is also killed by pid below.
+  if is_ours; then
+    "$ADB" -s "$SERIAL" reverse --remove "tcp:$PORT" >/dev/null 2>&1
+    "$ADB" -s "$SERIAL" emu kill >/dev/null 2>&1
+    for ((i = 0; i < 30; i++)); do
+      plat_up || break
+      sleep 2
+    done
+  fi
   read -r pid ls < <(awk -v l="emulator-$TOKEN" '$NF==l{$NF=""; print}' "$RUN/ctl/pids" 2>/dev/null | tail -1)
   if [ -n "${pid:-}" ] && [ "$(lstart_of "$pid")" = "$(echo "$ls" | sed 's/ $//')" ]; then
     kill_tree "$pid"

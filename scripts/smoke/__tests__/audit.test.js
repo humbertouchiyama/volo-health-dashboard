@@ -143,6 +143,23 @@ describe('AC 4 check', () => {
     expect(audited({ rows: GOOD_ROWS.filter((r) => !r.includes('P2')) })).toContain(`audit: AC-1 no row on ${I}`);
   });
 
+  it('does not count an S or I row as a case result', () => {
+    const rows = [GOOD_ROWS[0], row('I1', 'AC-1', I, 'note', '-', '-'), row('S9', 'AC-1', I, 'image', '-', '-')];
+    expect(audited({ rows })).toContain(`audit: AC-1 no row on ${I}`);
+  });
+
+  it('turns an unreadable row into a gap and fails the audit', () => {
+    const run = makeRun({ rows: [...GOOD_ROWS, '| D1 | AC-1 | iphone-smoke | text with a | pipe | blocking | shots/a.png |'] });
+    expect(finalize(run)).toBe('verdict: defects 0 (0 blocking), gaps 1');
+    expect(check(run, SHA)).toEqual(['audit: D1 malformed row']);
+  });
+
+  it('does not end not run when every row is unreadable', () => {
+    const run = makeRun({ rows: ['| D1 | AC-1 | broken |'] });
+    expect(finalize(run)).toBe('verdict: defects 0 (0 blocking), gaps 1');
+    expect(check(run, SHA)).toContain('audit: D1 malformed row');
+  });
+
   it('fails a listed screen with neither image nor G row', () => {
     const rows = GOOD_ROWS.filter((r) => !r.includes('S2'));
     expect(audited({ rows, images: GOOD_IMAGES.slice(0, 3) })).toContain(`audit: SCREEN-1 no image or G row on ${I}`);

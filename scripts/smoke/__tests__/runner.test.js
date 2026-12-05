@@ -354,6 +354,7 @@ describe('AC 6 supervisor', () => {
       'Read(//**/.env*)',
       'Read(~/.ssh/**)',
       'Read(~/.claude/**)',
+      'Bash(git *)',
     ]);
     const wenv = read(path.join(t.stubs, 'calls', 'claude.env'));
     expect(wenv).not.toContain('canary-value-123');
@@ -409,7 +410,44 @@ describe('AC 6 supervisor', () => {
     expect(waitFor(() => !alive(pids.supervisor) && !alive(pids.metro) && !alive(pids[label]), 10000)).toBe(true);
     expect(fs.existsSync(path.join(r.run, 'released'))).toBe(true);
     expect(fs.existsSync(path.join(t.home, 'lock'))).toBe(false);
-    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toMatch(/^verdict: not run — /);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toMatch(/^verdict: not run — [a-z]+-build: abandoned$/);
+  });
+
+  it.each([
+    ['android-small', 'gradle', 'gradle', 'android'],
+    ['iphone-smoke', 'xcode', 'xcodebuild', 'ios'],
+  ])('the watchdog ends a hung %s build', (device, modeName, label, p) => {
+    setMode(modeName, 'hang');
+    const r = launch({ SMOKE_WATCHDOG_S: '5' }, { '--devices': device });
+    expect(waitFor(() => pidsOf(r.run)[label] !== undefined)).toBe(true);
+    const pids = pidsOf(r.run);
+    expect(waitFor(() => fs.existsSync(path.join(r.run, 'released')), 30000)).toBe(true);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toBe(`verdict: not run — ${p}-build: watchdog after 60 minutes`);
+    expect(waitFor(() => !alive(pids.supervisor) && !alive(pids.metro) && !alive(pids[label]), 10000)).toBe(true);
+    expect(fs.existsSync(path.join(t.home, 'lock'))).toBe(false);
+  });
+
+  it('the watchdog ends a hung npm ci', () => {
+    write(path.join(t.stubs, 'npm'), '#!/bin/bash\nexec sleep 600\n', 0o755);
+    const r = launch({ SMOKE_WATCHDOG_S: '3' }, { '--devices': 'android-small' });
+    expect(waitFor(() => fs.existsSync(path.join(r.run, 'released')), 30000)).toBe(true);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toBe('verdict: not run — worktree: watchdog after 60 minutes');
+    expect(waitFor(() => !alive(r.sup), 10000)).toBe(true);
+  });
+
+  it('a walker that exits non-zero ends the run with its status', () => {
+    write(path.join(t.stubs, 'claude'), '#!/bin/bash\ncat >/dev/null\nexit 7\n', 0o755);
+    const r = launch({}, { '--devices': 'android-small' });
+    expect(waitFor(() => fs.existsSync(path.join(r.run, 'released')))).toBe(true);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toBe('verdict: not run — walk: walker exit 7');
+  });
+
+  it('exits 2 on a screens row the audit would skip', () => {
+    write(path.join(t.root, 'screens.md'), '## Screens\n- SCREEN-1 · Scores · android\n');
+    const r = launch({}, { '--screens': path.join(t.root, 'screens.md') });
+    expect(r.status).toBe(2);
+    expect(r.stdout).toMatch(/^cases: SCREEN-1: unknown device android$/m);
+    expect(fs.existsSync(path.join(t.home, 'lock'))).toBe(false);
   });
 
   it('two concurrent abandons release once', async () => {
@@ -502,6 +540,27 @@ describe('AC 6 step, shot, probe', () => {
     const r = sh(['shot', run, 'android-small', 'SCREEN-1']);
     expect(r.status).toBe(0);
     expect(r.stdout).toBe('shot: screens/SCREEN-1-android-small.png\n');
+  });
+
+  it('step refuses a stem that already ran and shot refuses its image', () => {
+    const run = makeRun();
+    write(path.join(run, 'walk/flows/AC-1-android-small-1.yaml'), FLOW);
+    expect(sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml']).status).toBe(0);
+    expect(sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml']).status).toBe(2);
+    expect(sh(['shot', run, 'android-small', 'AC-1-android-small-1']).status).toBe(2);
+  });
+
+  it('a step with no screenshot is not a pass, and no screen shot follows a failed step', () => {
+    const run = makeRun();
+    write(path.join(t.stubs, 'adb'), '#!/bin/bash\ncase "$*" in *screencap*) exit 1 ;; esac\nexit 0\n', 0o755);
+    write(path.join(run, 'walk/flows/AC-1-android-small-1.yaml'), FLOW);
+    const r = sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml']);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toBe('flow: fail\nshot: failed\n');
+    expect(fs.existsSync(path.join(run, 'shots', 'AC-1-android-small-1.png'))).toBe(false);
+    const s = sh(['shot', run, 'android-small', 'SCREEN-1']);
+    expect(s.status).toBe(2);
+    expect(s.stdout).toMatch(/^shot: the last flow on android-small failed/);
   });
 
   it('probe --skip-tap passes SKIP_TAP=1 and a failing Maestro makes probe exit 1', () => {

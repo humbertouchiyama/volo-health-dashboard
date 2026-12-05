@@ -101,6 +101,18 @@ function parseScreens(text) {
   return out;
 }
 
+// A screen row the audit would skip or never require.
+function screenErrors(text) {
+  const errors = [];
+  for (const line of splitLines(text)) {
+    if (!/^- SCREEN-/.test(line)) continue;
+    const s = parseScreens(line)[0];
+    if (!s || s.tokens.length === 0) errors.push(`bad screen row ${line}`);
+    else for (const t of s.tokens.filter((x) => !BOTH.includes(x))) errors.push(`${s.id}: unknown device ${t}`);
+  }
+  return errors;
+}
+
 function main(argv) {
   const [cmd, file] = argv;
   if (!['check', 'devices', 'screens'].includes(cmd) || !file) {
@@ -115,6 +127,11 @@ function main(argv) {
     return 1;
   }
   if (cmd === 'screens') {
+    const errors = screenErrors(text);
+    if (errors.length) {
+      for (const e of errors) process.stdout.write(`cases: ${e}\n`);
+      return 1;
+    }
     for (const s of parseScreens(text)) process.stdout.write(`${s.id} ${s.tokens.join(',')} ${s.title}\n`);
     return 0;
   }

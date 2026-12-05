@@ -90,6 +90,34 @@ describe('AC 5 checkFlow', () => {
   it('refuses a flow with no command', () => {
     expect(checkFlow(HEAD)).toContain('no command');
   });
+
+  it.each([
+    ['a scalar launchApp', '- launchApp: com.android.settings'],
+    ['a scalar stopApp', '- stopApp: com.apple.mobilesafari'],
+    ['a flow-map appId', '- launchApp: {"appId": com.android.settings}'],
+    ['a quoted appId key', '- launchApp:\n    "appId": com.android.settings'],
+    ['a quoted clearState key', '- launchApp:\n    "clearState": true'],
+    ['an escaped expression', '- inputText: "$\\x7B1+1}"'],
+    ['an expression across an escaped break', '- tapOn: "$\\\n  {1+1}"'],
+    ['a NEL line break', '- tapOn: x\u0085- "runScript": a.js'],
+    ['a second key on the item', '- tapOn: x\n  "runFlow": a.yaml'],
+    ['a decoy link in a label', '- openLink: {link: https://evil.example, label: "link: healthdashboard://x"}'],
+    ['a duplicate link', '- openLink:\n    link: healthdashboard://x\n    link: https://evil.example'],
+    ['a quoted second link', '- openLink:\n    link: healthdashboard://x\n    "link": https://evil.example'],
+    ['a decoy in a block scalar', '- openLink:\n    label: |\n      link: healthdashboard://x\n    "link": https://evil.example'],
+    ['an openLink block with no link', '- openLink:\n    label: x\n- back'],
+    ['an openLink browser key', '- openLink: { link: "healthdashboard://x", browser: true }'],
+    ['an anchor', '- tapOn: &a x'],
+    ['a second document', '- back\n---\n- back'],
+    ['the Home key', '- pressKey: Home'],
+  ])('refuses %s', (_, body) => {
+    expect(checkFlow(`${HEAD}${body}\n`)).not.toEqual([]);
+  });
+
+  it('accepts nested maps, quoted regex text and a trailing comment', () => {
+    const body = '- tapOn: { text: "Open", below: { text: "Open in .*" }, optional: true }\n- scrollUntilVisible: { element: { text: "Scores" } }\n- assertVisible: \'\\(1\\)\' # note\n- openLink:\n    link: healthdashboard://visual/today\n';
+    expect(checkFlow(`${HEAD}${body}`)).toEqual([]);
+  });
 });
 
 describe('AC 5 checkPath', () => {

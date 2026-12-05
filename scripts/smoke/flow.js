@@ -25,15 +25,69 @@ const ALLOWED = new Set([
   'waitForAnimationToEnd',
 ]);
 const REFUSED = ['runScript', 'evalScript', 'runFlow', 'clearState', 'clearKeychain', 'env', 'onFlowStart', 'onFlowComplete', 'takeScreenshot'];
+// Commands whose keys are limited; any other key could change the target app or the URL handler.
+const KEYS = { launchApp: ['label', 'optional', 'stopApp'], stopApp: ['label', 'optional'], openLink: ['link', 'label', 'optional'] };
+const LEAVES_APP = /^(home|lock|power)$/i;
+// Maestro's YAML 1.1 parser breaks lines on some of these where this check does not.
+const CONTROL = /[\x00-\x08\x09\x0B\x0C\x0E-\x1F\x7F-\x9F\u2028\u2029\uFEFF]/;
 const NAME = /^AC-[0-9]+-(android-small|iphone-smoke)-[0-9]+\.yaml$/;
 const SHOT = /^(SCREEN-[0-9]+|AC-[0-9]+-(android-small|iphone-smoke)-[0-9]+)$/;
 
-function unquote(v) {
-  return v.trim().replace(/^["']|["']$/g, '');
+function skip(s, i) {
+  while (s[i] === ' ') i++;
+  return i;
 }
 
-function keyIn(line, word) {
-  return new RegExp(`(^|[\\s{,-])${word}\\s*:`).test(line) || new RegExp(`^\\s*-\\s*${word}\\s*$`).test(line);
+// A strict subset of YAML: no escapes, anchors, tags, sequences, block scalars or quoted keys.
+function scanValue(s, i, inMap) {
+  const rest = s.slice(i);
+  const quoted = rest.match(/^"([^"\\]*)"/) || rest.match(/^'((?:[^']|'')*)'/);
+  if (quoted) return { text: quoted[1].replace(/''/g, "'"), end: i + quoted[0].length };
+  if (s[i] === '{') return scanMap(s, i);
+  if (/^(["'[\]{},&*!|>%@`#]|[?:-]( |$))/.test(rest)) return null;
+  const plain = rest.match(inMap ? /^[^,{}[\]]*/ : /^.*?(?= #|$)/)[0];
+  const text = plain.trim();
+  if (text === '' || /: |:$| #/.test(text)) return null;
+  return { text, end: i + plain.length };
+}
+
+function scanMap(s, i) {
+  const pairs = [];
+  i = skip(s, i + 1);
+  while (s[i] !== '}') {
+    const key = s.slice(i).match(/^([A-Za-z]+) *: +/);
+    if (!key) return null;
+    const value = scanValue(s, i + key[0].length, true);
+    if (!value) return null;
+    pairs.push([key[1], value]);
+    i = skip(s, value.end);
+    if (s[i] === ',') i = skip(s, i + 1);
+    else if (s[i] !== '}') return null;
+  }
+  return { pairs, end: i + 1 };
+}
+
+// The whole of a line after a colon: one value and an optional comment.
+function lineValue(s) {
+  const value = scanValue(s, 0, false);
+  return value && /^( *| +#.*)$/.test(s.slice(value.end)) ? value : null;
+}
+
+function checkKey(cmd, key, value, add) {
+  if (REFUSED.includes(key)) return add(`${key} refused`);
+  if (key === 'appId') return add('appId refused');
+  if (KEYS[cmd] && !KEYS[cmd].includes(key)) add(`${cmd} ${key} refused`);
+  if (value) checkValue(cmd, key, value, add);
+}
+
+function checkValue(cmd, key, value, add) {
+  if (value.pairs) {
+    if (key === 'link') add('openLink link refused');
+    for (const [k, v] of value.pairs) checkKey(cmd, k, v, add);
+    return;
+  }
+  if (key === 'link' && !value.text.startsWith('healthdashboard://')) add(`openLink ${value.text} refused`);
+  if (cmd === 'pressKey' && LEAVES_APP.test(value.text)) add(`pressKey ${value.text} refused`);
 }
 
 function checkFlow(text) {
@@ -45,46 +99,77 @@ function checkFlow(text) {
   if (lines[0] !== `appId: ${APP}`) add(`appId must be ${APP}`);
   if (lines[1] !== '---') add('no --- after appId');
   let commands = 0;
-  let openLinkPending = false;
+  let block = null;
+  let needsLink = false;
+  const closeCommand = () => {
+    if (needsLink) add('openLink with no link refused');
+    needsLink = false;
+    block = null;
+  };
   for (let i = 2; i < lines.length; i++) {
     const line = lines[i];
-    if (line.trim() === '' || /^\s*#/.test(line)) continue;
-    if (line.includes('${')) add('expression ${} refused');
-    for (const w of REFUSED) if (keyIn(line, w)) add(`${w} refused`);
-    if (keyIn(line, 'appId')) add('appId refused');
-    if (openLinkPending && /^\s+link\s*:/.test(line)) {
-      const v = unquote(line.replace(/^\s+link\s*:/, ''));
-      if (!v.startsWith('healthdashboard://')) add(`openLink ${v} refused`);
-      openLinkPending = false;
+    const bad = () => add(`line ${i + 1} refused`);
+    if (CONTROL.test(line)) {
+      add(`line ${i + 1}: control character refused`);
       continue;
     }
-    if (/^\S/.test(line)) {
-      openLinkPending = false;
-      const m = line.match(/^- ([A-Za-z]+)\s*(:(.*))?$/);
-      if (!m) {
-        const top = line.match(/^([A-Za-z]+)\s*:/);
-        if (!top || !REFUSED.includes(top[1])) add(`line ${i + 1} refused`);
+    if (/^ *(#.*)?$/.test(line)) continue;
+    if (line.includes('${')) add('expression ${} refused');
+    const child = line.match(/^ {3,}([A-Za-z]+) *:(?: +(.*))?$/);
+    if (child) {
+      if (!block) {
+        if (REFUSED.includes(child[1])) add(`${child[1]} refused`);
+        else bad();
         continue;
       }
-      const cmd = m[1];
-      commands++;
-      if (!ALLOWED.has(cmd)) {
-        if (!REFUSED.includes(cmd)) add(`command ${cmd} refused`);
-        continue;
+      const rest = (child[2] || '').trim();
+      const value = rest === '' || rest.startsWith('#') ? null : lineValue(rest);
+      if (!value && rest !== '' && !rest.startsWith('#')) bad();
+      checkKey(block, child[1], value, add);
+      if (block === 'openLink' && child[1] === 'link') {
+        if (value) needsLink = false;
+        else bad();
       }
-      if (cmd === 'openLink') {
-        const rest = (m[3] || '').trim();
-        if (rest === '') {
-          openLinkPending = true;
-        } else {
-          const inline = rest.match(/^\{.*\blink\s*:\s*([^,}]+)/);
-          const v = unquote(inline ? inline[1] : rest);
-          if (!v.startsWith('healthdashboard://')) add(`openLink ${v} refused`);
-        }
-      }
+      continue;
+    }
+    closeCommand();
+    const top = line.match(/^- ([A-Za-z]+) *(?:(:)(?: +(.*))?|(#.*))?$/);
+    if (!top) {
+      const word = line.match(/^([A-Za-z]+) *:/);
+      if (word && REFUSED.includes(word[1])) add(`${word[1]} refused`);
+      else bad();
+      continue;
+    }
+    const cmd = top[1];
+    commands++;
+    if (!ALLOWED.has(cmd)) {
+      add(REFUSED.includes(cmd) ? `${cmd} refused` : `command ${cmd} refused`);
+      continue;
+    }
+    const rest = (top[3] || '').trim();
+    if (rest === '' || rest.startsWith('#')) {
+      if (top[2]) block = cmd;
+      needsLink = cmd === 'openLink';
+      continue;
+    }
+    const value = lineValue(rest);
+    if (!value) {
+      bad();
+      for (const w of REFUSED) if (new RegExp(`\\b${w}\\b`).test(rest)) add(`${w} refused`);
+      continue;
+    }
+    if (value.pairs) {
+      checkValue(cmd, null, value, add);
+      if (cmd === 'openLink' && !value.pairs.some(([k]) => k === 'link')) add('openLink with no link refused');
+    } else if (cmd === 'openLink') {
+      checkValue(cmd, 'link', value, add);
+    } else if (cmd === 'launchApp' || cmd === 'stopApp') {
+      add(`${cmd} ${value.text} refused`);
+    } else {
+      checkValue(cmd, null, value, add);
     }
   }
-  if (openLinkPending) add('openLink with no link refused');
+  closeCommand();
   if (commands === 0) add('no command');
   return reasons;
 }

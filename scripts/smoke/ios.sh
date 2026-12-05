@@ -22,10 +22,10 @@ plat_up() {
 
 plat_build() {
   local b="$1" w p rc
-  (cd "$b" && env -i $(build_env) "$NPX" expo prebuild --platform ios $CLEAN) || return 1
+  (cd "$b" && build_env && env -i "${BENV[@]}" "$NPX" expo prebuild --platform ios $CLEAN) || return 1
   w="$(cd "$b/ios" && ls -d *.xcworkspace 2>/dev/null | head -1)"
   [ -n "$w" ] || { echo "ios: no workspace"; return 1; }
-  (cd "$b/ios" && exec env -i $(build_env) "$XCODEBUILD" -workspace "$w" -scheme "${w%.xcworkspace}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$H/dd" build) &
+  (cd "$b/ios" && build_env && exec env -i "${BENV[@]}" "$XCODEBUILD" -workspace "$w" -scheme "${w%.xcworkspace}" -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$H/dd" build) &
   p=$!
   record_pid "$RUN" "$p" xcodebuild
   wait "$p"

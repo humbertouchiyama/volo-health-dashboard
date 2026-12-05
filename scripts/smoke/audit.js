@@ -34,11 +34,25 @@ function firstLine(file) {
   return t === null ? null : t.replace(/\r/g, '').split('\n')[0].trim();
 }
 
+// Line 1 is the walker's own verdict line: never trusted.
+function walkerBody(run) {
+  const t = readOr(path.join(run, 'walk', 'result.md'), '');
+  return t.replace(/\r\n?/g, '\n').split('\n').slice(1);
+}
+
+// Ids of lines that start like a row and do not parse as one.
+function malformedIds(lines) {
+  return lines.flatMap((l) => {
+    const m = l.match(/^\s*\|\s*([PDGSI][0-9]+)\s*\|/);
+    return m && readRows(l).length === 0 ? [m[1]] : [];
+  });
+}
+
+// A row that cannot be read may be a defect: it becomes a gap, never nothing.
 function walkerRows(run) {
-  const t = readOr(path.join(run, 'walk', 'result.md'), null);
-  if (t === null) return [];
-  // Line 1 is the walker's own verdict line: never trusted.
-  return readRows(t.replace(/\r\n?/g, '\n').split('\n').slice(1).join('\n'));
+  const body = walkerBody(run);
+  const gaps = malformedIds(body).map((id, i) => ({ id: `G${900 + i}`, kind: 'G', case: '-', device: '-', result: `malformed row ${id}`, severity: '-', evidence: '-' }));
+  return [...readRows(body.join('\n')), ...gaps];
 }
 
 function buildSha(run) {
@@ -117,12 +131,14 @@ function check(run, sha) {
   }
   const built = buildSha(run);
   if (built !== sha) fails.push(`audit: build sha ${built || 'none'} is not ${sha}`);
+  for (const id of malformedIds(walkerBody(run))) fails.push(`audit: ${id} malformed row`);
   if (/^verdict: not run/.test(verdict)) return fails;
   const walked = devices(run);
   const { cases } = parseCases(readOr(path.join(run, 'in', 'cases.md'), ''));
   for (const c of cases) {
     for (const t of (c.tokens || []).filter((x) => walked.includes(x))) {
-      if (!rows.some((r) => r.case === c.id && r.device === t)) fails.push(`audit: ${c.id} no row on ${t}`);
+      // A screen image (S) or a note (I) says nothing about the case's result.
+      if (!rows.some((r) => 'PDG'.includes(r.kind) && r.case === c.id && r.device === t)) fails.push(`audit: ${c.id} no row on ${t}`);
     }
   }
   for (const s of parseScreens(readOr(path.join(run, 'in', 'screens.md'), ''))) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Prints each changed file no walked device renders. Usage: renders.js <sha> <tokens> [<base>] < names. Spec: Renders placement.
+// Prints each changed file no walked device renders. Usage: renders.js <sha> <tokens> [<base> [<walked>]] < names. Spec: Renders placement.
 const { execFileSync } = require('child_process');
 
 const A = 'android-small';
@@ -27,9 +27,10 @@ function appJsonPrinted(token, diff) {
 }
 
 // True when the token does not run the file.
-function printedFor(file, token, io, tokens) {
+function printedFor(file, token, io, walked) {
   if (TEST.test(file)) return true;
   if (FAKE_SOURCE.test(file)) return true;
+  if (/\.web\.[jt]sx?$/.test(file)) return true;
   if (file === 'app.json') return appJsonPrinted(token, io.appJsonDiff());
   if (!file.startsWith('src/')) return !(file.startsWith('assets/') || ROOT_FILES.has(file));
   if (file.includes(`.${OTHER[token]}.`)) return true;
@@ -37,12 +38,13 @@ function printedFor(file, token, io, tokens) {
   if (m && !/\.(ios|android|native|web)$/.test(m[1]) && io.exists(`${m[1]}.${PLATFORM[token]}.${m[2]}`)) return true;
   const text = io.read(file);
   if (text === null) return true;
-  if (tokens.length === 1 && BRANCH.test(text)) return true;
+  if (walked.length === 1 && BRANCH.test(text)) return true;
   return false;
 }
 
-function place(files, tokens, io) {
-  return files.filter((f) => tokens.every((t) => printedFor(f, t, io, tokens)));
+// walked: every device of the run, when tokens asks about one of them.
+function place(files, tokens, io, walked = tokens) {
+  return files.filter((f) => tokens.every((t) => printedFor(f, t, io, walked)));
 }
 
 function flatten(v, prefix, out) {
@@ -93,14 +95,16 @@ function appJsonAt(sha) {
 }
 
 function main(argv, input) {
-  const [sha, tokenArg, base] = argv;
+  const [sha, tokenArg, base, walkedArg] = argv;
   const fail = (msg) => {
     process.stderr.write(`renders: ${msg}\n`);
     return 1;
   };
-  if (!sha || !tokenArg) return fail('usage: renders.js <sha> <tokens> [<base>]');
+  if (!sha || !tokenArg) return fail('usage: renders.js <sha> <tokens> [<base> [<walked>]]');
   const tokens = tokenArg.split(',').filter(Boolean);
   if (tokens.length === 0 || tokens.some((t) => !PLATFORM[t])) return fail(`unknown token in ${tokenArg}`);
+  const walked = walkedArg ? walkedArg.split(',').filter(Boolean) : tokens;
+  if (walked.some((t) => !PLATFORM[t])) return fail(`unknown token in ${walkedArg}`);
   const files = input.replace(/\r/g, '').split('\n').map((s) => s.trim()).filter(Boolean);
   if (files.length === 0) return fail('no file names on stdin');
   if (!gitOk(['cat-file', '-e', `${sha}^{commit}`])) return fail(`unknown sha ${sha}`);
@@ -126,7 +130,7 @@ function main(argv, input) {
       return diffCache;
     },
   };
-  for (const f of place(files, tokens, io)) process.stdout.write(f + '\n');
+  for (const f of place(files, tokens, io, walked)) process.stdout.write(f + '\n');
   return 0;
 }
 

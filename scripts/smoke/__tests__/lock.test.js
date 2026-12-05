@@ -40,7 +40,7 @@ function writeHolder(holder, epoch, pid) {
 }
 
 const now = () => Math.floor(Date.now() / 1000);
-const lstart = (pid) => execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8' }).trim().replace(/\s+/g, ' ');
+const lstart = (pid) => execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { env: { ...process.env, LC_ALL: 'C', TZ: 'UTC' }, encoding: 'utf8' }).trim().replace(/\s+/g, ' ');
 // A killed child stays a zombie until node reaps it: count it as gone.
 const alive = (pid) => {
   const r = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' });
@@ -94,6 +94,12 @@ describe('AC 3 lock', () => {
 
   it('keeps a fresh pid-less lock', () => {
     writeHolder('old', now() - 60, '-');
+    expect(sh(['lock', 'take', 'new']).status).toBe(3);
+  });
+
+  it('keeps a fresh lock whose holder file is still empty', () => {
+    fs.mkdirSync(path.join(home, 'lock'));
+    fs.writeFileSync(path.join(home, 'lock', 'holder'), '');
     expect(sh(['lock', 'take', 'new']).status).toBe(3);
   });
 
