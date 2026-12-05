@@ -4,6 +4,6 @@ appId: dev.practice.healthdashboard
 # render.sh clears app data and sets the Metro host before this flow.
 - openLink: healthdashboard://visual/activity
 - extendedWaitUntil:
-    visible: "SESSIONS"
+    visible: "STEPS TODAY"
     timeout: 180000
 - waitForAnimationToEnd
