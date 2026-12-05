@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
 import { sourceName } from '@/shared/health-blocked/blocked-view';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { useDone, type DoneTile, type PastCard } from '../hooks/use-connect';
 import { StepHeader } from './step-header';
@@ -32,13 +33,13 @@ export function DoneScreen() {
         {done.past !== 'hidden' && <PastDataCard past={done.past} month={done.pastMonth} onAllow={done.allowPastData} />}
         <Text style={[styles.insight, { color: colors.textSoft }]}>{done.insight}</Text>
         <View style={styles.spacer} />
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel="See my plan"
           onPress={done.finish}
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight }, pressed && styles.dim]}>
+          style={[styles.button, { backgroundColor: colors.accentLight }]}>
           <Text style={[styles.buttonLabel, { color: colors.onAccent }]}>See my plan</Text>
-        </Pressable>
+        </PressFeedback>
       </ScrollView>
     </View>
   );
@@ -72,15 +73,15 @@ function PastDataCard({ past, month, onAllow }: { past: Exclude<PastCard, 'hidde
       <Text style={[styles.cardBody, { color: colors.textBody }]}>
         {`Health Connect shares the last 30 days unless you allow past data.${month ? ` Your earlier tests go back to ${month}.` : ''}`}
       </Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel="Allow past data"
         accessibilityState={{ disabled: requesting }}
         disabled={requesting}
         onPress={onAllow}
-        style={({ pressed }) => [styles.allow, { borderColor: colors.accent }, (pressed || requesting) && styles.dim]}>
+        style={[styles.allow, { borderColor: colors.accent }, requesting && styles.dim]}>
         <Text style={[styles.allowLabel, { color: colors.accent }]}>Allow past data</Text>
-      </Pressable>
+      </PressFeedback>
       {past === 'failed' && (
         <Text style={[styles.failure, { color: colors.warn }]}>{"Couldn't open Health Connect. Try again."}</Text>
       )}

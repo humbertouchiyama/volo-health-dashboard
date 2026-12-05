@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
 import { DISCONNECT_FAILED } from '@/shared/health/types';
+import { PressFeedback } from '@/shared/motion/press-feedback';
+import { useMotionReduced } from '@/shared/motion/reduced-motion';
 import { MessageBlock } from '@/shared/ui/load-states';
 
 import { useManage, type ManageOs, type ManageState } from '../hooks/use-manage';
@@ -94,11 +96,11 @@ function Frame({ children }: { children?: ReactNode }) {
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to Activity" onPress={goBack} style={styles.back}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Back to Activity" onPress={goBack} style={styles.back}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
           </Svg>
-        </Pressable>
+        </PressFeedback>
         <Text style={[styles.headerLabel, { color: colors.muted }]}>CONNECTED DATA</Text>
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + insets.bottom }]} showsVerticalScrollIndicator={false}>
@@ -143,19 +145,19 @@ function ConnectedBody({ state, onDisconnect }: { state: Connected; onDisconnect
         );
       })}
       <Text style={[styles.note, { color: colors.muted }]}>{copy.note}</Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel={copy.change}
         onPress={settings.open}
-        style={({ pressed }) => [styles.outline, { borderColor: colors.lineStrong }, pressed && styles.pressed]}>
+        style={[styles.outline, { borderColor: colors.lineStrong }]}>
         <Text style={[styles.outlineLabel, { color: colors.fg }]}>{copy.change}</Text>
-      </Pressable>
+      </PressFeedback>
       {settings.error !== null && <Text style={[styles.error, { color: colors.textBody }]}>{settings.error}</Text>}
 
       {history.offered && (
         <>
           <Text style={[styles.section, styles.historyHead, { color: colors.muted, borderBottomColor: colors.line }]}>HISTORY</Text>
-          <Pressable
+          <PressFeedback
             accessibilityRole="button"
             accessibilityLabel="Allow past data"
             accessibilityState={{ disabled: history.pending }}
@@ -167,7 +169,7 @@ function ConnectedBody({ state, onDisconnect }: { state: Connected; onDisconnect
               <Text style={[styles.historySub, { color: colors.muted }]}>Only the last 30 days are shared</Text>
             </View>
             <Text style={[styles.allow, { color: colors.accent }]}>Allow</Text>
-          </Pressable>
+          </PressFeedback>
           {history.error !== null && <Text style={[styles.error, { color: colors.textBody }]}>{history.error}</Text>}
         </>
       )}
@@ -175,13 +177,13 @@ function ConnectedBody({ state, onDisconnect }: { state: Connected; onDisconnect
       <View style={[styles.card, { borderColor: CARD_BORDER }]}>
         <Text style={[styles.cardTitle, { color: colors.fg }]}>{copy.discTitle}</Text>
         <Text style={[styles.cardBody, { color: colors.textBody }]}>{DISC_BODY}</Text>
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={copy.discButton}
           onPress={onDisconnect}
-          style={({ pressed }) => [styles.cardButton, { borderColor: colors.crit }, pressed && styles.pressed]}>
+          style={[styles.cardButton, { borderColor: colors.crit }]}>
           <Text style={[styles.cardButtonLabel, { color: colors.crit }]}>{copy.discButton}</Text>
-        </Pressable>
+        </PressFeedback>
       </View>
     </>
   );
@@ -195,6 +197,7 @@ export function DisconnectSheet({ os, visible, onConfirm, onClose }: { os: Manag
   const busy = useRef(false);
   const mounted = useRef(true);
   const copy = COPY[os];
+  const reduced = useMotionReduced(); // u6 spec AC 4
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -225,7 +228,7 @@ export function DisconnectSheet({ os, visible, onConfirm, onClose }: { os: Manag
   const lines = ['Your weekly plan and activity charts pause.', 'Scores, VOLO Age and lab results stay as they are.', copy.stays];
 
   return (
-    <Modal testID="disconnect-modal" transparent animationType="fade" visible={visible} onRequestClose={close}>
+    <Modal testID="disconnect-modal" transparent animationType={reduced ? 'none' : 'fade'} visible={visible} onRequestClose={close}>
       <View style={[styles.scrim, { backgroundColor: SCRIM }]}>
         <View
           testID="disconnect-sheet"
@@ -243,7 +246,7 @@ export function DisconnectSheet({ os, visible, onConfirm, onClose }: { os: Manag
             ))}
           </View>
           {failed && <Text style={[styles.error, { color: colors.textBody }]}>{DISCONNECT_FAILED}</Text>}
-          <Pressable
+          <PressFeedback
             accessibilityRole="button"
             accessibilityLabel={copy.discButton}
             accessibilityState={{ disabled: pending }}
@@ -251,10 +254,10 @@ export function DisconnectSheet({ os, visible, onConfirm, onClose }: { os: Manag
             onPress={() => void confirm()}
             style={[styles.confirm, { backgroundColor: colors.crit }, pending && styles.pressed]}>
             <Text style={[styles.confirmLabel, { color: colors.accentInk }]}>{copy.discButton}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={close} style={styles.cancel}>
+          </PressFeedback>
+          <PressFeedback accessibilityRole="button" accessibilityLabel="Cancel" onPress={close} style={styles.cancel}>
             <Text style={[styles.cancelLabel, { color: colors.fg }]}>Cancel</Text>
-          </Pressable>
+          </PressFeedback>
         </View>
       </View>
     </Modal>
@@ -273,19 +276,19 @@ function StoppedBody({ state }: { state: Stopped }) {
       <Text style={[styles.section, styles.worksHead, { color: colors.muted, borderBottomColor: colors.line }]}>WHAT STILL WORKS</Text>
       <Text style={[styles.works, styles.worksFirst, { color: colors.textSoft }]}>VOLO Scores, VOLO Age and lab results</Text>
       <Text style={[styles.works, { color: colors.muted }]}>Weekly plan paused · you can log sessions by hand</Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel={copy.resume}
         accessibilityState={{ disabled: resume.pending }}
         disabled={resume.pending}
         onPress={resume.run}
-        style={({ pressed }) => [styles.primary, { backgroundColor: colors.accentLight }, (pressed || resume.pending) && styles.pressed]}>
+        style={[styles.primary, { backgroundColor: colors.accentLight }, resume.pending && styles.pressed]}>
         <Text style={[styles.primaryLabel, { color: colors.onAccent }]}>{copy.resume}</Text>
-      </Pressable>
+      </PressFeedback>
       {resume.error !== null && <Text style={[styles.error, { color: colors.textBody }]}>{resume.error}</Text>}
-      <Pressable accessibilityRole="link" accessibilityLabel="Back to Activity" onPress={goBack} style={styles.backLink}>
+      <PressFeedback accessibilityRole="link" accessibilityLabel="Back to Activity" onPress={goBack} style={styles.backLink}>
         <Text style={[styles.backLinkLabel, { color: colors.accent }]}>Back to Activity</Text>
-      </Pressable>
+      </PressFeedback>
     </>
   );
 }

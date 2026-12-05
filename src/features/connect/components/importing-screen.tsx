@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
 import type { HistoryType } from '@/shared/health/types';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { useImport, type ImportRow } from '../hooks/use-connect';
 import { StepHeader } from './step-header';
@@ -38,13 +39,13 @@ export function ImportingScreen() {
           ))}
         </View>
         <View style={styles.spacer} />
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={label}
           onPress={() => leave('/')}
-          style={({ pressed }) => [styles.button, { borderColor: colors.lineStrong }, pressed && styles.dim]}>
+          style={[styles.button, { borderColor: colors.lineStrong }]}>
           <Text style={[styles.buttonLabel, { color: colors.fg }]}>{label}</Text>
-        </Pressable>
+        </PressFeedback>
       </ScrollView>
     </View>
   );
@@ -85,5 +86,4 @@ const styles = StyleSheet.create({
   spacer: { flex: 1, minHeight: 24 },
   button: { height: 52, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: Fonts.regular, fontSize: 15 },
-  dim: { opacity: 0.6 },
 });
