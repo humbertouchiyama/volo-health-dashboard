@@ -338,7 +338,7 @@ export function resetLaunchGate(): void {
   launchDecided = false;
 }
 
-// Opens Connect when the app starts on Today without access (AC 13).
+// Opens Connect when the app starts on Today without access, unless the user disconnected (AC 13, u11 AC 17).
 export function LaunchGate(): null {
   const pathname = usePathname();
   const [firstPath] = useState(pathname);
@@ -350,7 +350,7 @@ export function LaunchGate(): null {
     if (launchDecided || scenario !== null) return;
     if (watching && access.status === 'checking') return;
     launchDecided = true;
-    if (watching && pathname === '/' && access.status === 'blocked' && access.kind !== 'unsupported') {
+    if (watching && pathname === '/' && access.status === 'blocked' && access.kind !== 'unsupported' && !access.stopped) {
       router.replace('/connect');
     }
   }, [access, pathname, scenario, watching]);

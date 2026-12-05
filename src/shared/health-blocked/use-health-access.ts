@@ -9,7 +9,7 @@ export type BlockedKind = 'denied' | 'notInstalled' | 'unsupported';
 export type HealthAccessState =
   | { status: 'checking' }
   | { status: 'granted' }
-  | { status: 'blocked'; kind: BlockedKind; lastData: string | null; openSettings?(): void }
+  | { status: 'blocked'; kind: BlockedKind; lastData: string | null; stopped: boolean; openSettings?(): void } // stopped: disconnected in Volo (u11)
   // settingsFailure: opening the settings failed; message is null unless it is safe to show.
   | { status: 'error'; settingsFailure?: { message: string | null }; retry(): void };
 
@@ -83,6 +83,7 @@ export function useHealthAccess({ enabled = true }: { enabled?: boolean } = {}):
     status: 'blocked',
     kind: data.status === 'updateRequired' ? 'notInstalled' : data.status,
     lastData: repository.getLastDataDate(),
+    stopped: data.status === 'denied' && data.stopped === true,
     ...(typeof repository.openSettings === 'function' && { openSettings: () => void open() }),
   };
 }

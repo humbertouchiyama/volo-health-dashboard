@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent } from '@testing-library/react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
 
@@ -10,26 +11,37 @@ import RootLayout from '@/app/_layout';
 import Connect from '@/app/connect';
 import Connected from '@/app/connected';
 import Importing from '@/app/importing';
+import Manage from '@/app/manage';
 import VisualState from '@/app/visual/[state]';
+
+import { memoryConnectionStore } from '@/shared/health/connection-store';
+import { FakeSource } from '@/shared/health/fake-source';
 
 import { resetLaunchGate } from '../../hooks/use-connect';
 
-// The real router and root layout, starting without health access.
+// The real router and root layout; the layout builds its repository once, so it forwards to mockSource.
+let mockSource: object;
 jest.mock('@/shared/health/create-health-repository', () => {
   const { FakeSource } = jest.requireActual('@/shared/health/fake-source');
-  return { createHealthRepository: () => new FakeSource({ scenario: 'permissionDenied' }) };
+  const forward = (_target: object, key: string | symbol) => {
+    const value = Reflect.get(mockSource, key);
+    return typeof value === 'function' ? value.bind(mockSource) : value;
+  };
+  return { createHealthRepository: () => new Proxy(Object.create(FakeSource.prototype), { get: forward }) };
 });
 // The report answers at once.
 jest.mock('@/shared/labs/create-labs-repository', () => {
   const { FIXTURE } = jest.requireActual('@/shared/labs/fixtures');
   return { createLabsRepository: () => ({ getReport: async () => ({ source: 'network', report: FIXTURE, savedAt: '' }) }) };
 });
-// No gc timers in the root client, so jest exits.
+// No gc timers in the root client, so jest exits; each test starts with an empty cache.
 jest.mock('@tanstack/react-query', () => {
   const actual = jest.requireActual('@tanstack/react-query');
   class QueryClient extends actual.QueryClient {
+    static made: QueryClient[] = [];
     constructor() {
       super({ defaultOptions: { queries: { gcTime: Infinity } } });
+      QueryClient.made.push(this);
     }
   }
   return { ...actual, QueryClient };
@@ -51,13 +63,18 @@ const routes = {
   connect: Connect,
   importing: Importing,
   connected: Connected,
+  manage: Manage,
   'visual/[state]': VisualState,
 };
 
 // renderRouter runs on fake timers.
 const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(50)));
 
-beforeEach(() => resetLaunchGate());
+beforeEach(() => {
+  resetLaunchGate();
+  (QueryClient as unknown as { made: { clear(): void }[] }).made.forEach((client) => client.clear());
+  mockSource = new FakeSource({ scenario: 'permissionDenied' });
+});
 
 test('AC 4 AC 13 opening on Today shows Connect once, and Not now ends on the blocked tab', async () => {
   const app = await renderRouter(routes, { initialUrl: '/' });
@@ -98,4 +115,30 @@ test('AC 2 AC 7 AC 11 from the blocked tab on iOS, connecting imports, shows Don
   await settle();
   expect(app.getPathname()).toBe('/activity');
   expect(screen.queryByText('WHAT STILL WORKS')).toBeNull();
+});
+
+test('u11 the real /manage route shows Manage when connected', async () => {
+  mockSource = new FakeSource();
+  await renderRouter(routes, { initialUrl: '/manage' });
+  await settle();
+
+  expect(screen.getByText('CONNECTED DATA')).toBeOnTheScreen();
+  expect(screen.getByText('VOLO ASKS FOR · 6 TYPES · READ ONLY')).toBeOnTheScreen(); // jest-expo runs as iOS
+});
+
+test('u11 AC 12 /manage without access returns to Activity', async () => {
+  const app = await renderRouter(routes, { initialUrl: '/manage' });
+  await settle();
+  await settle();
+
+  expect(app.getPathname()).toBe('/activity');
+});
+
+test('u11 AC 17 stopped at launch on Today does not open Connect', async () => {
+  mockSource = new FakeSource({ store: memoryConnectionStore({ stopped: true }) });
+  const app = await renderRouter(routes, { initialUrl: '/' });
+  await settle();
+  await settle();
+
+  expect(app.getPathname()).toBe('/');
 });

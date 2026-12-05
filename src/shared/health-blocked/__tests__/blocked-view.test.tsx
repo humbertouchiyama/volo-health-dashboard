@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, Platform, Text, type AppStateStatus } from 'react-native';
 
+import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import type { HealthAccess } from '@/shared/health/types';
 
-import { BlockedView, HealthGate, sourceName } from '../blocked-view';
+import { BlockedView, HealthGate, sourceName, syncAge } from '../blocked-view';
 import { HEALTH_ACCESS_KEY } from '../use-health-access';
 
 jest.mock('expo-router', () => ({
@@ -349,4 +350,60 @@ describe('AC 12 returning to the app', () => {
 
     expect(appStateHandlers.size).toBe(0);
   });
+});
+
+describe('u11 AC 16 disconnected in Volo', () => {
+  const stopped = () => new FakeSource({ store: memoryConnectionStore({ stopped: true }) });
+  const links = () => screen.queryAllByRole('link').map((link) => link.props.accessibilityLabel);
+
+  test('Android: the source line opens Manage and Reconnect opens Connect', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await gate(stopped(), 'android');
+
+    expect(await screen.findByText('HEALTH CONNECT · DISCONNECTED ›')).toBeOnTheScreen();
+    expectTexts("Volo can't read your activity", 'WHAT STILL WORKS');
+    expect(links()).toEqual(['HEALTH CONNECT · DISCONNECTED ›']);
+    expect(buttons()).toEqual(['Reconnect Health Connect', 'Why Volo asks for this']);
+
+    await fireEvent.press(screen.getByRole('link', { name: 'HEALTH CONNECT · DISCONNECTED ›' }));
+    await press('Reconnect Health Connect');
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage'], ['/connect']]);
+  });
+
+  test('iOS: the source line opens Manage and the primary stays Connect Apple Health', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await gate(stopped(), 'ios');
+
+    expect(await screen.findByText('APPLE HEALTH · DISCONNECTED ›')).toBeOnTheScreen();
+    expect(buttons()).toEqual(['Connect Apple Health', 'Why Volo asks for this']);
+
+    await fireEvent.press(screen.getByRole('link', { name: 'APPLE HEALTH · DISCONNECTED ›' }));
+    await press('Connect Apple Health');
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage'], ['/connect']]);
+  });
+
+  test('a forced iOS gate on Android carries the platform to Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await gate(stopped(), 'ios');
+
+    await fireEvent.press(await screen.findByRole('link', { name: 'APPLE HEALTH · DISCONNECTED ›' }));
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([[{ pathname: '/manage', params: { platform: 'ios' } }]]);
+  });
+
+  test('a plain denied view has no link and keeps Open Health Connect', async () => {
+    await gate(access({ status: 'denied' }), 'android');
+
+    expect(await screen.findByText('HEALTH CONNECT · ACCESS OFF')).toBeOnTheScreen();
+    expect(links()).toEqual([]);
+    expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
+  });
+});
+
+test('u11 syncAge counts minutes, then hours', () => {
+  expect(syncAge(1_000, 1_000 + 30_000)).toBe('JUST NOW');
+  expect(syncAge(1_000, 1_000 + 8 * 60_000)).toBe('8 MIN AGO');
+  expect(syncAge(1_000, 1_000 + 2 * 60 * 60_000)).toBe('2 H AGO');
 });

@@ -21,6 +21,22 @@ export function sourceName(os: string): 'Health Connect' | 'Apple Health' {
   return os === 'ios' ? 'Apple Health' : 'Health Connect';
 }
 
+export function syncAge(syncedAt: number, now: number): string {
+  const minutes = Math.floor((now - syncedAt) / 60_000);
+  return minutes < 1 ? 'JUST NOW' : minutes < 60 ? `${minutes} MIN AGO` : `${Math.floor(minutes / 60)} H AGO`;
+}
+
+// The platform travels only when a dev render forces it (u11 AC 1).
+export function openManage(os: string): void {
+  router.push(os === Platform.OS ? '/manage' : { pathname: '/manage', params: { platform: os } });
+}
+
+// Disconnected in Volo: the source line leads back to Manage (u11 AC 16).
+function stoppedCopy(copy: Copy, os: string): Copy {
+  const source = `${sourceName(os).toUpperCase()} · DISCONNECTED ›`;
+  return os === 'ios' ? { ...copy, source } : { ...copy, source, primary: 'Reconnect Health Connect' };
+}
+
 function copyFor(kind: ViewKind, os: string): Copy {
   if (kind === 'noData') {
     return {
@@ -81,6 +97,7 @@ type BlockedProps = {
   kind: ViewKind;
   os: string;
   lastData: string | null;
+  stopped?: boolean;
   onPrimary?: () => void;
   onSecondary?: () => void;
   onSource?: () => void;
@@ -88,9 +105,9 @@ type BlockedProps = {
   notice?: string;
 };
 
-export function BlockedView({ kind, os, lastData, onPrimary, onSecondary, onSource, secondaryDisabled, notice }: BlockedProps) {
+export function BlockedView({ kind, os, lastData, stopped, onPrimary, onSecondary, onSource, secondaryDisabled, notice }: BlockedProps) {
   const colors = useColors();
-  const copy = copyFor(kind, os);
+  const copy = stopped ? stoppedCopy(copyFor(kind, os), os) : copyFor(kind, os);
   const source = (
     <>
       <View style={[styles.dot, { backgroundColor: colors.warn }]} />
@@ -165,11 +182,20 @@ export function HealthGate({ children, os = Platform.OS }: { children: ReactNode
     }
     case 'blocked': {
       const actions: Record<BlockedKind, (() => void) | undefined> = {
-        denied: os === 'ios' ? () => router.push('/connect') : state.openSettings,
+        denied: os === 'ios' || state.stopped ? () => router.push('/connect') : state.openSettings,
         notInstalled: () => void openPlayStore(),
         unsupported: undefined,
       };
-      return <BlockedView kind={state.kind} os={os} lastData={state.lastData} onPrimary={actions[state.kind]} />;
+      return (
+        <BlockedView
+          kind={state.kind}
+          os={os}
+          lastData={state.lastData}
+          stopped={state.stopped}
+          onPrimary={actions[state.kind]}
+          onSource={state.stopped ? () => openManage(os) : undefined}
+        />
+      );
     }
   }
 }
