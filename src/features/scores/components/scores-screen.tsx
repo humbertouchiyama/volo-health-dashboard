@@ -60,7 +60,7 @@ export function ScoresScreen() {
         ))}
         <Legend mode={mode} />
         <Text style={[styles.note, { color: colors.textBody }]}>{mode === 'score' ? data.scoresNote : data.ageNote}</Text>
-        <Text style={styles.model}>{data.modelLine}</Text>
+        {data.modelLine && <Text style={styles.model}>{data.modelLine}</Text>}
       </ScrollView>
     </View>
   );

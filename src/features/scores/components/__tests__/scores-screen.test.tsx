@@ -3,6 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
+import { FakeSource } from '@/shared/health/fake-source';
+import type { HealthRepository } from '@/shared/health/health-repository';
+import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
@@ -34,14 +37,18 @@ const answering = (report: LabsReport): LabsRepository => ({
   getReport: async () => ({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z' }),
 });
 
-async function show(repository: LabsRepository = fakeRepository()) {
+const real = {} as HealthRepository; // only its class matters here
+
+async function show(repository: LabsRepository = fakeRepository(), health: HealthRepository = new FakeSource()) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   await render(
     <QueryClientProvider client={client}>
-      <LabsRepositoryProvider repository={repository}>
-        <ScoresScreen />
-      </LabsRepositoryProvider>
+      <HealthRepositoryProvider repository={health}>
+        <LabsRepositoryProvider repository={repository}>
+          <ScoresScreen />
+        </LabsRepositoryProvider>
+      </HealthRepositoryProvider>
     </QueryClientProvider>,
   );
   return client;
@@ -110,6 +117,27 @@ test('AC 2 age mode shows years, bio ages and the age note', async () => {
   expect(screen.getByRole('button', { name: 'Brain, VOLO Age 29.5, 7.5 years younger' })).toBeOnTheScreen();
   expect(parseFloat(left('dot-liver'))).toBeCloseTo(67.2);
   expect(screen.getByText('MODEL JUPITER 1.2 · REFERENCE UK BIOBANK')).toBeOnTheScreen();
+});
+
+test('u2 AC 3 a real health source hides the demo model in both modes', async () => {
+  await show(undefined, real);
+  await loaded();
+  expect(screen.queryByText(/MODEL|REFERENCE/)).toBeNull();
+  expect(rows()).toHaveLength(8);
+  expect(screen.getByText(FIXTURE.summary.scoresNote)).toBeOnTheScreen();
+
+  await fireEvent.press(screen.getByRole('tab', { name: 'VOLO™ Age' }));
+
+  expect(screen.queryByText(/MODEL|REFERENCE/)).toBeNull();
+  expect(rows()).toHaveLength(8);
+  expect(screen.getByText(FIXTURE.summary.ageNote)).toBeOnTheScreen();
+});
+
+test('u2 AC 5 a real health source shows another model as sent', async () => {
+  await show(answering({ ...FIXTURE, model: { name: 'Orion', version: '2.0', reference: 'Example cohort' } }), real);
+  await loaded();
+
+  expect(screen.getByText('MODEL ORION 2.0 · REFERENCE EXAMPLE COHORT')).toBeOnTheScreen();
 });
 
 test('AC 2 the age difference label signs and rounds', () => {
