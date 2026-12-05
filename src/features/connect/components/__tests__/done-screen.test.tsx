@@ -10,7 +10,7 @@ import type { HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import type { CountType, HealthAccess, PastData, RepositoryResult } from '@/shared/health/types';
 import { FIXTURE } from '@/shared/labs/fixtures';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import type { LabsRepository } from '@/shared/labs/labs-repository';
 import type { LabsReport } from '@/shared/labs/types';
 
@@ -90,6 +90,11 @@ async function mount(repository: HealthRepository = repo(), labs: LabsRepository
 }
 
 const flush = () => act(async () => new Promise<void>((resolve) => setTimeout(resolve, 10)));
+// One flush does not cover chained queries: wait on the settled state, not on time.
+const labsSettled = async (client: QueryClient) => {
+  await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toMatch(/success|error/));
+  await flush();
+};
 const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.press(button(name));
 const navigations = () =>
@@ -117,23 +122,27 @@ describe('AC 4 the screen', () => {
     expect(screen.queryByRole('button', { name: 'Not now' })).toBeNull();
     expect(StyleSheet.flatten(screen.getByText('STEP 4 OF 4 · CONNECTED').props.style).color).toBe(StatusColors.excellent);
     expect(screen.getByRole('header', { name: `${source} is connected` })).toBeOnTheScreen();
-    expect(tiles()).toEqual([
-      ['STEPS', '30', 'days'],
-      ['WORKOUTS', '11'],
-      ['HEART RATE', '30', 'days'],
-      ['SLEEP', '27', 'nights'],
-    ]);
+    await waitFor(() =>
+      expect(tiles()).toEqual([
+        ['STEPS', '30', 'days'],
+        ['WORKOUTS', '11'],
+        ['HEART RATE', '30', 'days'],
+        ['SLEEP', '27', 'nights'],
+      ]),
+    );
   });
 
   test('a count of one is singular', async () => {
     await mount(repo({ getHistoryCount: async () => ({ status: 'ok', data: 1 }) }));
 
-    expect(tiles()).toEqual([
-      ['STEPS', '1', 'day'],
-      ['WORKOUTS', '1'],
-      ['HEART RATE', '1', 'day'],
-      ['SLEEP', '1', 'night'],
-    ]);
+    await waitFor(() =>
+      expect(tiles()).toEqual([
+        ['STEPS', '1', 'day'],
+        ['WORKOUTS', '1'],
+        ['HEART RATE', '1', 'day'],
+        ['SLEEP', '1', 'night'],
+      ]),
+    );
   });
 
   test('reading, then each missing form, and one failure blanks nothing', async () => {
@@ -144,6 +153,7 @@ describe('AC 4 the screen', () => {
       return answer.promise;
     };
     await mount(repo({ getHistoryCount }));
+    await waitFor(() => expect(held.size).toBe(4));
     expect(tiles()).toEqual([
       ['STEPS', '…'],
       ['WORKOUTS', '…'],
@@ -157,12 +167,14 @@ describe('AC 4 the screen', () => {
     await act(async () => held.get('sleep')!.resolve({ status: 'ok', data: 27 }));
     await flush();
 
-    expect(tiles()).toEqual([
-      ['STEPS', 'Not read'],
-      ['WORKOUTS', 'No data'],
-      ['HEART RATE', 'Not shared'],
-      ['SLEEP', '27', 'nights'],
-    ]);
+    await waitFor(() =>
+      expect(tiles()).toEqual([
+        ['STEPS', 'Not read'],
+        ['WORKOUTS', 'No data'],
+        ['HEART RATE', 'Not shared'],
+        ['SLEEP', '27', 'nights'],
+      ]),
+    );
     expect(StyleSheet.flatten(screen.getByText('No data').props.style)).toMatchObject({ fontSize: 13, color: useColors().muted });
     expect(screen.queryByText(/MARKER/)).toBeNull();
   });
@@ -230,7 +242,7 @@ describe('AC 6 the past data card', () => {
 
     expect(screen.getByRole('header', { name: 'Apple Health is connected' })).toBeOnTheScreen();
     expect(screen.queryByText('Bring in older history')).toBeNull();
-    expect(sinces(getHistoryCount)).toEqual(allSince(FIRST));
+    await waitFor(() => expect(sinces(getHistoryCount)).toEqual(allSince(FIRST)));
   });
 });
 
@@ -247,7 +259,7 @@ describe('AC 3 AC 13 the count window', () => {
 
     await mount(withPast(pastData, { getHistoryCount }), labsOf(report));
 
-    expect(sinces(getHistoryCount)).toEqual(allSince(since));
+    await waitFor(() => expect(sinces(getHistoryCount)).toEqual(allSince(since)));
   });
 
   test.each<[string, PastData]>([
@@ -259,8 +271,8 @@ describe('AC 3 AC 13 the count window', () => {
 
     await mount(withPast(pastData, { getHistoryCount }), noLabs());
 
+    await waitFor(() => expect(tile('steps')).toEqual(['STEPS', '5', 'days']));
     expect(sinces(getHistoryCount)).toEqual(allSince(undefined));
-    expect(tile('steps')).toEqual(['STEPS', '5', 'days']);
     await press('See my plan');
     expect(router.dismissTo).toHaveBeenCalledWith('/');
   });
@@ -270,7 +282,7 @@ describe('AC 3 AC 13 the count window', () => {
 
     await mount(withPast('offered', { getHistoryCount }), { getReport: () => new Promise(() => {}) });
 
-    expect(sinces(getHistoryCount)).toEqual(allSince(undefined));
+    await waitFor(() => expect(sinces(getHistoryCount)).toEqual(allSince(undefined)));
   });
 });
 
@@ -298,9 +310,9 @@ describe('AC 7 allowing past data', () => {
     await flush();
 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['health'] });
-    expect(screen.queryByText('Bring in older history')).toBeNull();
-    expect(sinces(getHistoryCount).filter(([, since]) => since === FIRST)).toEqual(allSince(FIRST));
-    expect(tile('sleep')).toEqual(['SLEEP', '27', 'nights']);
+    await waitFor(() => expect(screen.queryByText('Bring in older history')).toBeNull());
+    await waitFor(() => expect(sinces(getHistoryCount).filter(([, since]) => since === FIRST)).toEqual(allSince(FIRST)));
+    await waitFor(() => expect(tile('sleep')).toEqual(['SLEEP', '27', 'nights']));
     expect(navigations()).toBe(0);
   });
 
@@ -342,13 +354,15 @@ describe('AC 7 allowing past data', () => {
 
 describe('AC 8 the month', () => {
   test('names the month of the first test', async () => {
-    await mount(withPast('offered'));
+    const { client } = await mount(withPast('offered'));
+    await labsSettled(client);
 
     expect(screen.getByText(`${CARD_BODY} Your earlier tests go back to February.`)).toBeOnTheScreen();
   });
 
   test('is absent without a report', async () => {
-    await mount(withPast('offered'), noLabs());
+    const { client } = await mount(withPast('offered'), noLabs());
+    await labsSettled(client);
 
     expect(screen.getByText(CARD_BODY)).toBeOnTheScreen();
     expect(screen.queryByText(/MARKER/)).toBeNull();
@@ -372,7 +386,8 @@ describe('AC 9 the insight', () => {
     jest.replaceProperty(Platform, 'OS', os as 'ios');
     const fake = withPast(pastData);
 
-    await mount(kind === 'fake' ? fake : real(fake), report ? labsOf() : noLabs());
+    const { client } = await mount(kind === 'fake' ? fake : real(fake), report ? labsOf() : noLabs());
+    await labsSettled(client);
 
     expect(screen.getByText(text)).toBeOnTheScreen();
     expect(screen.getAllByText(/first insight/i)).toHaveLength(1);
