@@ -1,6 +1,8 @@
 import type { Href } from 'expo-router';
 import { useSyncExternalStore } from 'react';
 
+import { labsFocusHref } from '@/shared/labs/marker-view';
+
 // Fakes read these per call; u4/u6 add keys (spec 01 D-4).
 export type FakeHealthScenario =
   | 'ready'
@@ -26,6 +28,9 @@ export const scenarios: Record<string, Scenario> = {
   today: { route: '/', flags: { network: 'online' } },
   scores: { route: '/scores', flags: { network: 'online' } },
   area: { route: '/area/liver', flags: { network: 'online' } },
+  'area-marker': { route: '/area/lung', flags: { network: 'online' } }, // the flow taps a driver
+  'area-marker-out': { route: '/area/heart', flags: { network: 'online' } }, // the flow taps a driver
+  'labs-focus': { route: labsFocusHref('hemoglobin', 'lung'), flags: { network: 'online' } },
   'bio-age': { route: '/age', flags: { network: 'online' } },
   'today-loading': { route: '/', flags: { network: 'online', labs: 'pending' } },
   'today-offline': { route: '/', flags: { network: 'offline', labs: 'seeded', health: 'earlyMorning' } },

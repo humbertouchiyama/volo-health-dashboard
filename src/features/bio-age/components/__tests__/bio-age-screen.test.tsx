@@ -17,7 +17,7 @@ import { toBioAgeView } from '../../hooks/use-bio-age';
 import { paceGeometry, rulerX, trackPercent } from '../age-charts';
 import { BioAgeScreen } from '../bio-age-screen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn() } }));
+jest.mock('expo-router', () => ({ router: { push: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
 const ORDER = ['Brain', 'Inflammation', 'Lung', 'Longevity', 'Heart', 'Metabolic', 'Kidney', 'Liver'];
@@ -56,7 +56,7 @@ async function show(repository: LabsRepository = fakeRepository()) {
   );
 }
 const loaded = () => screen.findByTestId('bio-age-years');
-const back = () => screen.getByRole('button', { name: 'Back to today' });
+const back = () => screen.getByRole('button', { name: 'Back' });
 const areaRows = () => screen.getAllByRole('button', { name: /, VOLO Age / });
 const colorOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style).color;
 
@@ -117,7 +117,7 @@ test('AC 3 equal ages order by name and an area at your age says so', async () =
   expect(screen.getAllByText('0.0')).toHaveLength(8);
 });
 
-test('AC 4 a row and the lever open the area, back dismisses to Today', async () => {
+test('AC 4 a row and the lever open the area', async () => {
   await show();
   await loaded();
 
@@ -128,9 +128,29 @@ test('AC 4 a row and the lever open the area, back dismisses to Today', async ()
   await fireEvent.press(screen.getByText(FIXTURE.summary.biggestLever));
   expect(router.push).toHaveBeenLastCalledWith({ pathname: '/area/[id]', params: { id: 'liver' } });
   expect(router.push).toHaveBeenCalledTimes(2);
+});
+
+test('u3 AC 1 Back returns to the caller when there is history', async () => {
+  jest.mocked(router.canGoBack).mockReturnValue(true);
+  await show();
+  await loaded();
 
   await fireEvent.press(back());
+
+  expect(router.back).toHaveBeenCalledTimes(1);
+  expect(router.dismissTo).not.toHaveBeenCalled();
+});
+
+test('u3 AC 2 Back without history dismisses to Today', async () => {
+  jest.mocked(router.canGoBack).mockReturnValue(false);
+  await show();
+  await loaded();
+
+  await fireEvent.press(back());
+
+  expect(router.dismissTo).toHaveBeenCalledTimes(1);
   expect(router.dismissTo).toHaveBeenCalledWith('/');
+  expect(router.back).not.toHaveBeenCalled();
 });
 
 test.each([

@@ -1,3 +1,4 @@
+/** @jest-environment ./jest/time-zone-environment.js */
 import {
   aggregateGroupByPeriod,
   aggregateRecord,
@@ -23,6 +24,10 @@ import { HealthConnectSource } from '../health-connect-source';
 import { HealthSourceError } from '../health-repository';
 import { DISCONNECT_FAILED, HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, type HealthWeekResult } from '../types';
 import { zone2Band } from '../zone2';
+
+declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
+const FILE_ZONE = 'America/Sao_Paulo'; // volo-c1 u1
+setTimeZone(FILE_ZONE);
 
 jest.mock('react-native-health-connect', () => ({
   SdkAvailabilityStatus: { SDK_UNAVAILABLE: 1, SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2, SDK_AVAILABLE: 3 },
@@ -305,38 +310,49 @@ describe('HealthConnectSource', () => {
       ]);
     });
 
-    test('DST week keeps seven consecutive calendar days', async () => {
-      mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-03', 100)]);
+    describe('America/Los_Angeles', () => {
+      beforeAll(() => setTimeZone('America/Los_Angeles'));
+      afterAll(() => setTimeZone(FILE_ZONE));
 
-      const result = await new HealthConnectSource({
-        now: () => new Date(2026, 10, 3, 0, 30),
-        store: memoryConnectionStore(),
-      }).getWeek({ age: 37 });
+      test('DST week keeps seven consecutive calendar days', async () => {
+        expect([new Date(2026, 9, 28).getTimezoneOffset(), new Date(2026, 10, 3).getTimezoneOffset()]).toEqual([420, 480]);
+        mocked.aggregateGroupByPeriod.mockResolvedValue([b('2026-11-03', 100)]);
 
-      expect(mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter).toEqual(
-        between(new Date(2026, 9, 28), new Date(2026, 10, 4)),
-      );
-      const week = weekOf(result);
-      expect(week.today).toBe('2026-11-03');
-      expect(week.days.map((d) => d.date)).toEqual([
-        '2026-10-28',
-        '2026-10-29',
-        '2026-10-30',
-        '2026-10-31',
-        '2026-11-01',
-        '2026-11-02',
-        '2026-11-03',
-      ]);
+        const result = await new HealthConnectSource({
+          now: () => new Date(2026, 10, 3, 0, 30),
+          store: memoryConnectionStore(),
+        }).getWeek({ age: 37 });
+
+        expect(mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter).toEqual(
+          between(new Date(2026, 9, 28), new Date(2026, 10, 4)),
+        );
+        const week = weekOf(result);
+        expect(week.today).toBe('2026-11-03');
+        expect(week.days.map((d) => d.date)).toEqual([
+          '2026-10-28',
+          '2026-10-29',
+          '2026-10-30',
+          '2026-10-31',
+          '2026-11-01',
+          '2026-11-02',
+          '2026-11-03',
+        ]);
+      });
     });
 
-    // Discriminates only where a midnight is skipped, e.g. TZ=America/Santiago.
-    test('a step window never starts on a skipped midnight', async () => {
-      await new HealthConnectSource({ now: () => new Date(2026, 8, 12, 12), store: memoryConnectionStore() }).getWeek({
-        age: 37,
-      });
+    describe('America/Santiago', () => {
+      beforeAll(() => setTimeZone('America/Santiago'));
+      afterAll(() => setTimeZone(FILE_ZONE));
 
-      const { startTime } = mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter as { startTime: string };
-      expect(new Date(startTime).getHours()).toBe(0);
+      test('a step window never starts on a skipped midnight', async () => {
+        expect(new Date(2026, 8, 6).getHours()).toBe(1);
+        await new HealthConnectSource({ now: () => new Date(2026, 8, 12, 12), store: memoryConnectionStore() }).getWeek({
+          age: 37,
+        });
+
+        const { startTime } = mocked.aggregateGroupByPeriod.mock.calls[0][0].timeRangeFilter as { startTime: string };
+        expect(startTime).toBe(new Date(2026, 8, 5).toISOString());
+      });
     });
   });
 

@@ -36,7 +36,8 @@ HAD_PREFS=0
 SAVED_PREFS=""
 
 running() {
-  adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'
+  # emulator-5570 belongs to the app smoke runner (build.md §21).
+  adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ && $1 != "emulator-5570" {print $1}'
 }
 
 avd_of() {

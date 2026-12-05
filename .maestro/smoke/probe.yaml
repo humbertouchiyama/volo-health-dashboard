@@ -1,0 +1,15 @@
+appId: dev.practice.healthdashboard
+---
+# Driver probe (build.md §21): one tap must change the screen.
+- stopApp
+- openLink: healthdashboard://visual/today
+# iOS asks "Open in …?" for the deep link; Android does not. Today has its own "Open" link.
+- tapOn: { text: "Open", below: { text: "Open in .*" }, optional: true }
+- extendedWaitUntil: { visible: "Welcome back, Luke.", timeout: 180000 }
+- extendedWaitUntil: { visible: "Thu 3 Dec.*|THU 3 DEC.*", timeout: 30000 }
+- runFlow:
+    when: { true: "${SKIP_TAP != '1'}" }
+    commands:
+      - tapOn: "Scores"
+- extendedWaitUntil: { visible: "LOWEST FIRST", timeout: 30000 }
+- assertNotVisible: "Welcome back, Luke."

@@ -1,14 +1,17 @@
 import { router } from 'expo-router';
-import type { ReactElement } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState, type ReactElement } from 'react';
+import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
+import { OPTIMAL_BAND } from '@/shared/labs/marker-view';
 import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 import { SavedBanner } from '@/shared/ui/saved-banner';
+import { StackTabBar } from '@/shared/ui/tab-bar';
 
 import { useLabs, type Filter, type LabsState, type LabsView } from '../hooks/use-labs';
-import { MarkerRow, OPTIMAL_BAND } from './marker-row';
+import { MarkerRow } from './marker-row';
 
 const PAST_DOT = '#3A3B40';
 const CARD_LINE = '#24252A';
@@ -18,6 +21,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 const openArea = (id: string) => router.push({ pathname: '/area/[id]', params: { id } });
+const goBack = () => (router.canGoBack() ? router.back() : router.replace('/labs'));
 
 type Ready = Extract<LabsState, { status: 'ready' }>;
 
@@ -39,7 +43,41 @@ export function LabsScreen() {
   );
 }
 
-function Body({ state }: { state: LabsState }): ReactElement {
+type OnAnchor = (event: LayoutChangeEvent) => void;
+
+// Pushed over an area, so it draws its own back header and tab bar.
+export function LabsFocusScreen({ marker, from }: { marker: string; from?: string }) {
+  const state = useLabs({ marker, from });
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const [start, setStart] = useState<{ x: number; y: number }>();
+  const saved = state.status === 'ready' ? state.savedLabel : undefined;
+  const area = state.status === 'ready' ? state.focus?.from : null;
+  const onAnchor: OnAnchor = ({ nativeEvent }) => {
+    const { y } = nativeEvent.layout;
+    setStart((first) => first ?? { x: 0, y });
+  };
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
+      {saved !== undefined && state.status === 'ready' && <SavedBanner text={saved} onRetry={state.retry} />}
+      <View style={[styles.header, { borderBottomColor: colors.line }]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={area ? `Back to ${area}` : 'Back'} onPress={goBack} style={styles.back}>
+          <Svg width={20} height={20} viewBox="0 0 24 24">
+            <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
+          </Svg>
+        </Pressable>
+        <Text style={[styles.eyebrow, { color: colors.muted }]}>{area ? `${area.toUpperCase()} / LABS` : 'LABS'}</Text>
+      </View>
+      {/* A prop, not scrollTo: Android runs commands before the pending mount, which clamps them to the skeleton. */}
+      <ScrollView testID="labs-focus-list" contentOffset={start} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Body state={state} onAnchor={onAnchor} />
+      </ScrollView>
+      <StackTabBar current="labs" />
+    </View>
+  );
+}
+
+function Body({ state, onAnchor }: { state: LabsState; onAnchor?: OnAnchor }): ReactElement {
   switch (state.status) {
     case 'loading':
       return <Skeleton />;
@@ -56,15 +94,48 @@ function Body({ state }: { state: LabsState }): ReactElement {
         </View>
       );
     case 'ready':
-      return <Results state={state} />;
+      return <Results state={state} onAnchor={onAnchor} />;
   }
 }
 
-function Results({ state }: { state: Ready }) {
+function Results({ state, onAnchor }: { state: Ready; onAnchor?: OnAnchor }) {
   const colors = useColors();
-  const { data, openName, selectDraw, setFilter, toggle } = state;
+  const { data, openName, focus, toggle } = state;
+  // The row above the focused one, so the list reads as continuing.
+  const at = data.markers.findIndex((marker) => marker.name === focus?.name);
+  const anchor = at < 0 ? undefined : data.markers[Math.max(at - 1, 0)].name;
   return (
     <View>
+      {!focus && <Overview state={state} />}
+      {data.markers.map((marker) => (
+        <MarkerRow
+          key={marker.name}
+          marker={marker}
+          open={marker.name === openName}
+          onToggle={() => toggle(marker.name)}
+          onArea={openArea}
+          bleed={focus !== undefined}
+          filled={marker.name === focus?.name}
+          onLayout={marker.name === anchor ? onAnchor : undefined}
+        />
+      ))}
+      <View style={styles.footer}>
+        <Text style={[styles.shown, { color: colors.muted }]}>{data.footer}</Text>
+        {/* Drawn as designed, with no action (Q3). */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Full report" style={styles.report}>
+          <Text style={[styles.reportLabel, { color: colors.accent }]}>Full report</Text>
+        </Pressable>
+      </View>
+      <NextDraw next={data.next} />
+    </View>
+  );
+}
+
+function Overview({ state }: { state: Ready }) {
+  const colors = useColors();
+  const { data, selectDraw, setFilter } = state;
+  return (
+    <>
       <Text style={[styles.panel, { color: colors.muted }]}>{data.panelLine}</Text>
       <DrawSelector draws={data.draws} onSelect={selectDraw} />
       <RangeStrip inRange={data.inRange} outOfRange={data.outOfRange} />
@@ -86,24 +157,7 @@ function Results({ state }: { state: Ready }) {
           );
         })}
       </View>
-      {data.markers.map((marker) => (
-        <MarkerRow
-          key={marker.name}
-          marker={marker}
-          open={marker.name === openName}
-          onToggle={() => toggle(marker.name)}
-          onArea={openArea}
-        />
-      ))}
-      <View style={styles.footer}>
-        <Text style={[styles.shown, { color: colors.muted }]}>{data.footer}</Text>
-        {/* Drawn as designed, with no action (Q3). */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Full report" style={styles.report}>
-          <Text style={[styles.reportLabel, { color: colors.accent }]}>Full report</Text>
-        </Pressable>
-      </View>
-      <NextDraw next={data.next} />
-    </View>
+    </>
   );
 }
 
@@ -209,6 +263,9 @@ function Skeleton() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingTop: 22, paddingHorizontal: 20, paddingBottom: 28 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 10, paddingHorizontal: 12, borderBottomWidth: 1 },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  eyebrow: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   title: { fontFamily: Fonts.light, fontSize: 30, lineHeight: 38, letterSpacing: -0.3 },
   // MessageBlock brings its own side padding.
   message: { marginHorizontal: -20 },

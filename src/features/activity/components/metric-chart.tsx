@@ -35,10 +35,14 @@ const STAGES: Record<SleepRow, { label: string; y: number; color: string }> = {
   deep: { label: 'DEEP', y: 92, color: '#7FB8FF' },
 };
 
-export function MetricSection({ view, os }: { view: ActivityView; os: string }) {
+export function MetricSection({ view, os, metric, at }: { view: ActivityView; os: string; metric?: string; at?: string }) {
   const colors = useColors();
-  const [selected, setSelected] = useState<MetricId>('steps');
-  const metric: Metric = view[selected];
+  const asked = TABS.find(([id]) => id === metric)?.[0];
+  const request = asked && `${asked}:${at ?? ''}`;
+  const [chart, setChart] = useState({ request, id: asked ?? 'steps' });
+  if (asked && request !== chart.request) setChart({ request, id: asked }); // each tile tap applies once (u3 spec)
+  const selected = chart.id;
+  const shown: Metric = view[selected];
   const noSleep = selected === 'sleep' ? view.noSleep : null;
   return (
     <View style={styles.block}>
@@ -49,7 +53,7 @@ export function MetricSection({ view, os }: { view: ActivityView; os: string }) 
             accessibilityRole="tab"
             accessibilityLabel={label}
             accessibilityState={{ selected: id === selected }}
-            onPress={() => setSelected(id)}
+            onPress={() => setChart({ ...chart, id })}
             style={[styles.tab, { borderBottomColor: id === selected ? colors.accent : 'transparent' }]}>
             <Text style={[styles.tabLabel, { color: id === selected ? colors.fg : colors.muted }]}>{label}</Text>
           </Pressable>
@@ -61,15 +65,15 @@ export function MetricSection({ view, os }: { view: ActivityView; os: string }) 
         <>
           <View style={styles.headline}>
             <View>
-              <Text style={[styles.kicker, { color: colors.muted }]}>{metric.kicker}</Text>
+              <Text style={[styles.kicker, { color: colors.muted }]}>{shown.kicker}</Text>
               <View style={styles.value}>
-                <Text style={[styles.big, { color: colors.fg }]}>{metric.big}</Text>
-                {metric.unit !== '' && <Text style={[styles.unit, { color: colors.muted }]}>{metric.unit}</Text>}
+                <Text style={[styles.big, { color: colors.fg }]}>{shown.big}</Text>
+                {shown.unit !== '' && <Text style={[styles.unit, { color: colors.muted }]}>{shown.unit}</Text>}
               </View>
             </View>
-            {metric.link !== '' && <Text style={[styles.link, { color: metric.linked ? colors.accent : colors.muted }]}>{metric.link}</Text>}
+            {shown.link !== '' && <Text style={[styles.link, { color: shown.linked ? colors.accent : colors.muted }]}>{shown.link}</Text>}
           </View>
-          <Text style={[styles.sub, { color: colors.textBody }]}>{metric.sub}</Text>
+          <Text style={[styles.sub, { color: colors.textBody }]}>{shown.sub}</Text>
           {selected === 'steps' && <StepsChart letters={view.letters} steps={view.steps} />}
           {selected === 'heart' && <HeartChart letters={view.letters} heart={view.heart} />}
           {selected === 'sleep' && <SleepChart sleep={view.sleep} />}

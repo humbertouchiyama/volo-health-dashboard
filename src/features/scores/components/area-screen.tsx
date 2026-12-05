@@ -1,23 +1,25 @@
 import { Redirect, router } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { monthShort } from '@/shared/health/local-date';
+import { labsFocusHref } from '@/shared/labs/marker-view';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { percentileForAge, scoreChange, STATUS_COLOR, type AreaId } from '@/shared/scores/score-status';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
 
 import { useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
 import { DistributionCurve, DriverBars, HistoryChart } from './area-charts';
+import { MarkerPanel } from './marker-panel';
 
 const FINE_PRINT = '#7A7C84';
 // Care card border from Area.dc.html.
 const CARE_BORDER = '#3A2522';
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/scores'));
-const openLabs = () => router.dismissTo('/labs');
 const openActivity = () => router.dismissTo('/activity');
 const select = (id: AreaId) => router.setParams({ id });
 
@@ -26,28 +28,51 @@ export function AreaScreen({ id }: { id: string }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const area = state.status === 'ready' ? state.data.areas.find((a) => a.id === id) : undefined;
+  const [open, setOpen] = useState<{ area: string; driver: string } | null>(null);
+  const close = useCallback(() => setOpen(null), [setOpen]);
+  if (open && open.area !== id) setOpen(null);
+  const selected = area?.drivers.find((d) => d.name === open?.driver);
 
   if (state.status === 'ready' && !area) return <Redirect href="/scores" />;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to scores" onPress={goBack} style={styles.back}>
-          <Svg width={20} height={20} viewBox="0 0 24 24">
-            <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
-          </Svg>
-        </Pressable>
-        <Text style={[styles.eyebrow, { color: colors.muted }]}>SCORES /</Text>
+      <View
+        testID="area-content"
+        accessibilityElementsHidden={!!selected}
+        importantForAccessibility={selected ? 'no-hide-descendants' : 'auto'}
+        style={styles.screen}>
+        <View style={styles.bar}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to scores" onPress={goBack} style={styles.back}>
+            <Svg width={20} height={20} viewBox="0 0 24 24">
+              <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
+            </Svg>
+          </Pressable>
+          <Text style={[styles.eyebrow, { color: colors.muted }]}>SCORES /</Text>
+        </View>
+        {state.status !== 'ready' ? (
+          <ScoreStateView state={state} />
+        ) : (
+          area && (
+            <>
+              <AreaChips areas={state.data.areas} selected={area.id} />
+              <AreaDetail
+                area={area}
+                peer={state.data.peer}
+                bottom={insets.bottom}
+                onDriver={(driver) => setOpen({ area: area.id, driver })}
+              />
+            </>
+          )
+        )}
       </View>
-      {state.status !== 'ready' ? (
-        <ScoreStateView state={state} />
-      ) : (
-        area && (
-          <>
-            <AreaChips areas={state.data.areas} selected={area.id} />
-            <AreaDetail area={area} peer={state.data.peer} bottom={insets.bottom} />
-          </>
-        )
+      {area && selected && (
+        <MarkerPanel
+          driver={selected}
+          areaName={area.name}
+          onClose={close}
+          onSeeInLabs={() => selected.marker && router.push(labsFocusHref(selected.marker.id, area.id))}
+        />
       )}
     </View>
   );
@@ -81,7 +106,9 @@ function AreaChips({ areas, selected }: { areas: AreaView[]; selected: AreaId })
 
 const monthOf = (date: string) => monthShort(date).toUpperCase();
 
-function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['peer']; bottom: number }) {
+type DetailProps = { area: AreaView; peer: ScoresView['peer']; bottom: number; onDriver(name: string): void };
+
+function AreaDetail({ area, peer, bottom, onDriver }: DetailProps) {
   const colors = useColors();
   const color = STATUS_COLOR[area.status];
   const { name, score, previousScore, potential, history } = area;
@@ -132,7 +159,7 @@ function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['
         <Text style={[styles.direction, { color: colors.muted }]}>← LOWERS</Text>
         <Text style={[styles.direction, { color: colors.muted }]}>RAISES →</Text>
       </View>
-      <DriverBars drivers={area.drivers} onPress={openLabs} />
+      <DriverBars drivers={area.drivers} onPress={onDriver} />
       <Text style={[styles.footnote, { color: colors.muted }]}>
         Points above or below the peer average. Add them to 200 to get your score.
       </Text>

@@ -1,0 +1,14 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/labs-focus
+- extendedWaitUntil:
+    visible: "LUNG / LABS"
+    timeout: 180000
+# The header also shows while loading; these fail if the list stays at the top.
+- extendedWaitUntil:
+    visible: "Hemoglobin, .*"
+    timeout: 30000
+- assertVisible: "The protein in red blood cells that carries oxygen."
+- waitForAnimationToEnd

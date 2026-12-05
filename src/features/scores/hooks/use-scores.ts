@@ -1,6 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { FakeSource } from '@/shared/health/fake-source';
+import { useHealthRepository } from '@/shared/health/repository-context';
+import { isDemoModel, neutralAction } from '@/shared/labs/demo-claims';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import { findMarker, markerSummary, type MarkerSummary } from '@/shared/labs/marker-view';
 import type { LabsReport } from '@/shared/labs/types';
 import { signedTenth } from '@/shared/scores/age-delta';
 import type { AreaId, ScoreStatus } from '@/shared/scores/score-status';
@@ -14,7 +18,7 @@ export type AreaView = {
   potential: number;
   bioAge: number;
   history: { date: string; score: number }[]; // oldest first, date is YYYY-MM-DD
-  drivers: { name: string; value: string; points: number }[];
+  drivers: { name: string; value: string; points: number; reading: string; unit: string; marker: MarkerSummary | null }[];
   actions: string[];
 };
 export type ScoresView = {
@@ -24,7 +28,7 @@ export type ScoresView = {
   areas: AreaView[];
   scoresNote: string;
   ageNote: string;
-  modelLine: string;
+  modelLine: string | null;
 };
 export type ScoresState =
   | { status: 'loading' }
@@ -39,7 +43,7 @@ export const sortAreas = (areas: AreaView[]): AreaView[] => [...areas].sort((a, 
 
 export const ageDiffLabel = (diff: number): string => `${signedTenth(diff)} Y`;
 
-function toView(report: LabsReport): ScoresView {
+function toView(report: LabsReport, demo: boolean): ScoresView {
   const { peerGroup, model, tests, summary } = report;
   const areas = report.areas.map((area) => ({
     id: area.id,
@@ -50,8 +54,12 @@ function toView(report: LabsReport): ScoresView {
     potential: area.potential,
     bioAge: area.bioAge,
     history: area.scores.map((score, i) => ({ date: tests[i].drawnOn, score })),
-    drivers: area.drivers.map(({ marker, value, unit, points }) => ({ name: marker, value: `${value} ${unit}`, points })),
-    actions: area.actions,
+    drivers: area.drivers.map(({ marker, value, unit, points }) => {
+      const found = findMarker(report.markers, marker);
+      const summary = found ? markerSummary(found, tests) : null;
+      return { name: marker, value: `${value} ${unit}`, points, reading: String(value), unit, marker: summary };
+    }),
+    actions: demo ? area.actions : area.actions.map(neutralAction),
   }));
   return {
     peer: { label: peerGroup.label, ageFrom: peerGroup.ageFrom, ageTo: peerGroup.ageTo, mean: peerGroup.mean, sd: peerGroup.sd },
@@ -60,13 +68,15 @@ function toView(report: LabsReport): ScoresView {
     areas: sortAreas(areas),
     scoresNote: summary.scoresNote,
     ageNote: summary.ageNote,
-    modelLine: `MODEL ${model.name} ${model.version} · REFERENCE ${model.reference}`.toUpperCase(),
+    modelLine: demo || !isDemoModel(model) ? `MODEL ${model.name} ${model.version} · REFERENCE ${model.reference}`.toUpperCase() : null,
   };
 }
 
 export function useScores(): ScoresState {
   const repository = useLabsRepository();
   const client = useQueryClient();
+  // Same demo gate as owner answer Q5 (spec volo-c1/02).
+  const demo = useHealthRepository() instanceof FakeSource;
   // The cache entry holds the raw snapshot, shared with every labs screen.
   const labs = useQuery({ queryKey: LABS_QUERY_KEY, queryFn: () => repository.getReport(), retry: false });
   const retry = () => void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
@@ -74,5 +84,5 @@ export function useScores(): ScoresState {
   if (!labs.data) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
   const { report } = labs.data;
   if (report.areas.length === 0 || report.tests.length === 0) return { status: 'empty', retry };
-  return { status: 'ready', data: toView(report) };
+  return { status: 'ready', data: toView(report, demo) };
 }

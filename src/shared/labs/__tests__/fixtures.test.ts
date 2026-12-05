@@ -1,4 +1,5 @@
 import { parseLabsReport } from '../api-client';
+import { DEMO_ACTIONS, DEMO_MODEL, isDemoModel, neutralAction } from '../demo-claims';
 import { FIXTURE } from '../fixtures';
 
 const d = (marker: string, value: number, unit: string, points: number) => ({ marker, value, unit, points });
@@ -123,6 +124,15 @@ const EXPECTED = {
     { id: 'hba1c', name: 'HbA1c', description: 'Your average blood sugar over about three months.', unit: '%', optimalLow: 4, optimalHigh: 5.6, scaleLow: 4, scaleHigh: 7, values: [5.4, 5.3, 5.3, 5.3], areas: [{ area: 'metabolic', strength: 9 }, { area: 'longevity', strength: 8 }] },
     { id: 'glucose', name: 'Fasting glucose', description: 'Blood sugar after not eating for 8 hours or more.', unit: 'mg/dL', optimalLow: 70, optimalHigh: 99, scaleLow: 60, scaleHigh: 130, values: [96, 93, 95, 94], areas: [{ area: 'metabolic', strength: 9 }] },
     { id: 'homocysteine', name: 'Homocysteine', description: 'An amino acid linked to B-vitamin status and blood vessels.', unit: 'µmol/L', optimalLow: null, optimalHigh: 10, scaleLow: 4, scaleHigh: 20, values: [9.1, 8.8, 8.4, 8.2], areas: [{ area: 'brain', strength: 8 }] },
+    { id: 'hemoglobin', name: 'Hemoglobin', description: 'The protein in red blood cells that carries oxygen.', unit: 'g/dL', optimalLow: 13.5, optimalHigh: 17.5, scaleLow: 11, scaleHigh: 19, values: [14.8, 14.9, 15, 15.1], areas: [{ area: 'lung', strength: 8 }] },
+    { id: 'rdw', name: 'RDW', description: 'How much your red blood cells differ in size.', unit: '%', optimalLow: 11.5, optimalHigh: 14.5, scaleLow: 10, scaleHigh: 18, values: [13.3, 13.2, 13.2, 13.1], areas: [{ area: 'longevity', strength: 6 }, { area: 'lung', strength: 4 }] },
+    { id: 'albumin', name: 'Albumin', description: 'The main protein your liver makes.', unit: 'g/dL', optimalLow: 3.8, optimalHigh: 5, scaleLow: 3, scaleHigh: 6, values: [4.5, 4.5, 4.6, 4.6], areas: [{ area: 'liver', strength: 4 }, { area: 'longevity', strength: 3 }] },
+    { id: 'cystatinc', name: 'Cystatin C', description: 'A protein your kidneys filter out of the blood.', unit: 'mg/L', optimalLow: 0.6, optimalHigh: 1, scaleLow: 0.4, scaleHigh: 1.6, values: [0.98, 0.97, 0.95, 0.94], areas: [{ area: 'kidney', strength: 6 }] },
+    { id: 'bun', name: 'BUN', description: 'A waste product from protein that your kidneys clear.', unit: 'mg/dL', optimalLow: 7, optimalHigh: 20, scaleLow: 0, scaleHigh: 40, values: [16, 15, 15, 14], areas: [{ area: 'kidney', strength: 4 }] },
+    { id: 'hdl', name: 'HDL-C', description: 'Cholesterol carried by HDL, often called good cholesterol.', unit: 'mg/dL', optimalLow: 40, optimalHigh: 90, scaleLow: 20, scaleHigh: 100, values: [49, 51, 52, 54], areas: [{ area: 'heart', strength: 7 }, { area: 'metabolic', strength: 5 }] },
+    { id: 'b12', name: 'Vitamin B12', description: 'A vitamin your nerves and red blood cells need.', unit: 'pg/mL', optimalLow: 400, optimalHigh: 900, scaleLow: 200, scaleHigh: 1100, values: [540, 565, 590, 612], areas: [{ area: 'brain', strength: 6 }] },
+    { id: 'wbc', name: 'White cells', description: 'Immune cells that rise with infection or inflammation.', unit: 'K/µL', optimalLow: 4, optimalHigh: 10, scaleLow: 2, scaleHigh: 14, values: [5.8, 5.6, 5.5, 5.4], areas: [{ area: 'inflammation', strength: 6 }] },
+    { id: 'ferritin', name: 'Ferritin', description: 'The protein that stores iron in your body.', unit: 'ng/mL', optimalLow: 30, optimalHigh: 300, scaleLow: 0, scaleHigh: 400, values: [96, 101, 106, 110], areas: [{ area: 'inflammation', strength: 4 }] },
   ],
   summary: {
     focusArea: 'liver',
@@ -168,6 +178,15 @@ test('AC 8 FIXTURE survives the parse path unchanged', () => {
   expect(parseLabsReport(JSON.stringify(FIXTURE))).toEqual(FIXTURE);
 });
 
+test('u4 AC 2 every driver has a marker with its unit and latest value', () => {
+  for (const area of FIXTURE.areas) {
+    for (const driver of area.drivers) {
+      const marker = FIXTURE.markers.find((m) => m.name === driver.marker);
+      expect([driver.marker, marker?.unit, marker?.values.at(-1)]).toEqual([driver.marker, driver.unit, driver.value]);
+    }
+  }
+});
+
 test('AC 8 out-of-range counts are 8 at Nov and 7 at Aug', () => {
   expect(outOfRange(3)).toBe(8);
   expect(outOfRange(2)).toBe(7);
@@ -186,4 +205,18 @@ test('AC 8 scoresNote and ageNote agree with the data', () => {
   expect(oldest.id).toBe('liver');
   expect(Math.round((oldest.bioAge - FIXTURE.profile.chronologicalAge) * 10) / 10).toBe(4.8);
   expect(FIXTURE.summary.ageNote).toContain('4.8 years older');
+});
+
+test('u2 AC 6 every demo claim sits once in FIXTURE and has a neutral text', () => {
+  const actions: string[] = FIXTURE.areas.flatMap((a) => a.actions);
+  for (const claim of Object.values(DEMO_ACTIONS)) {
+    expect(actions.filter((a) => a === claim)).toHaveLength(1);
+    expect(neutralAction(claim)).not.toBe(claim);
+  }
+  for (const action of actions.map(neutralAction)) {
+    expect(action).not.toMatch(/this week|rising cardio|your daily walks|your eGFR gains/i);
+  }
+  expect(neutralAction('Server text.')).toBe('Server text.');
+  expect(isDemoModel(FIXTURE.model)).toBe(true);
+  expect(isDemoModel({ ...DEMO_MODEL, version: '1.3' })).toBe(false);
 });

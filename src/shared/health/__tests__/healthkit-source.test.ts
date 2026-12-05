@@ -9,6 +9,8 @@ import { DISCONNECT_FAILED, HEALTH_DATA_TYPES, READ_FAILED, type HealthWeek, typ
 import { zone2Band } from '../zone2';
 
 declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
+const FILE_ZONE = 'America/Sao_Paulo'; // volo-c1 u1
+setTimeZone(FILE_ZONE);
 
 // The root mock in __mocks__ stands in for the library (spec Design 3).
 const lib = {
@@ -147,7 +149,7 @@ describe('getWeek', () => {
 
   describe('America/Santiago', () => {
     beforeAll(() => setTimeZone('America/Santiago'));
-    afterAll(() => setTimeZone(undefined));
+    afterAll(() => setTimeZone(FILE_ZONE));
 
     it('AC 5: a skipped midnight moves the anchor to a real midnight; dates stay consecutive', async () => {
       const now = new Date(2026, 8, 12, 12);
