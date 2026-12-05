@@ -7,6 +7,9 @@ appId: dev.practice.healthdashboard
     visible: "Reading your history"
     timeout: 180000
 - extendedWaitUntil:
-    visible: "11 SESSIONS"
+    visible: "612 DAYS"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "148 SESSIONS"
     timeout: 30000
 - waitForAnimationToEnd

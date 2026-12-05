@@ -80,7 +80,6 @@ test('u8 AC 14 five connect step states', () => {
   expect(scenarios['connect-ios-choose']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios', step: 'choose' } }, flags: online });
   expect(scenarios['connect-declined']).toEqual({ route: { pathname: '/connect', params: { step: 'declined' } }, flags: online });
   expect(scenarios['connect-ios-declined']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios', step: 'declined' } }, flags: online });
-  expect(scenarios['connect-ios-import']).toEqual({ route: { pathname: '/importing', params: { platform: 'ios' } }, flags: { network: 'online', health: 'importing' } });
 });
 
 test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
@@ -105,4 +104,16 @@ test('u11 AC 17 the Activity state is the ready fake on the design clock', async
 
 test('u12 AC 15 the Labs state resolves online', () => {
   expect(resolveScenario('labs', true)).toEqual({ route: '/labs', flags: { network: 'online' } });
+});
+
+test('u9 AC 12 the Done states, and the iOS import on the long history', () => {
+  expect(resolveScenario('connect-done', true)).toEqual({ route: '/connected', flags: { network: 'online' } });
+  expect(resolveScenario('connect-done-ios', true)).toEqual({
+    route: { pathname: '/connected', params: { platform: 'ios' } },
+    flags: { network: 'online', history: 'long' },
+  });
+  expect(resolveScenario('connect-ios-import', true)).toEqual({
+    route: { pathname: '/importing', params: { platform: 'ios' } },
+    flags: { network: 'online', health: 'importing', history: 'long' },
+  });
 });

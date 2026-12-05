@@ -10,7 +10,10 @@ import { StatusColors, useColors } from '@/constants/theme';
 import { FakeSource } from '@/shared/health/fake-source';
 import type { HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
-import type { HealthAccess, HistoryType, RepositoryResult } from '@/shared/health/types';
+import type { HealthAccess, HistoryType, PastData, RepositoryResult } from '@/shared/health/types';
+import { FIXTURE } from '@/shared/labs/fixtures';
+import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { setActiveScenario } from '@/shared/visual/scenario';
 
 import { LaunchGate, resetLaunchGate } from '../../hooks/use-connect';
@@ -52,13 +55,17 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function mount(ui: ReactElement, repository: HealthRepository = repo()) {
+const labsStub = (): LabsRepository => ({ getReport: jest.fn(async () => ({ source: 'network' as const, report: FIXTURE, savedAt: '' })) });
+
+async function mount(ui: ReactElement, repository: HealthRepository = repo(), labs: LabsRepository = labsStub()) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   const reset = jest.spyOn(client, 'resetQueries');
   const wrap = (node: ReactElement) => (
     <QueryClientProvider client={client}>
-      <HealthRepositoryProvider repository={repository}>{node}</HealthRepositoryProvider>
+      <LabsRepositoryProvider repository={labs}>
+        <HealthRepositoryProvider repository={repository}>{node}</HealthRepositoryProvider>
+      </LabsRepositoryProvider>
     </QueryClientProvider>
   );
   const view = await render(wrap(ui));
@@ -279,9 +286,10 @@ describe('AC 5 AC 6 importing', () => {
     expect(navigations()).toBe(0);
   });
 
-  test('AC 7 finished rows, then one reset and one trip to Today', async () => {
+  test('u9 AC 1 finished rows, then one reset and one replace with Done', async () => {
     const counts = heldCounts();
-    const { reset } = await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    const requestPastData = jest.fn();
+    const { reset } = await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestPastData }));
     await flush();
 
     await counts.answer('steps', ok(12));
@@ -299,8 +307,10 @@ describe('AC 5 AC 6 importing', () => {
     expect(row('vo2Max').texts).toEqual(['VO₂ max', '1 VALUE']);
     expect(reset).toHaveBeenCalledTimes(1);
     expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
-    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
+    expect(requestPastData).not.toHaveBeenCalled();
   });
 
   test('AC 6 a count of one is singular', async () => {
@@ -338,7 +348,8 @@ describe('AC 5 AC 6 importing', () => {
 
     await counts.answer('sleep', ok(2));
     await counts.answer('vo2Max', { status: 'empty' });
-    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
   });
 });
@@ -350,7 +361,8 @@ describe('AC 4 AC 8 leaving the import', () => {
   ])('%s leaves at once and late reads never navigate', async (name, to) => {
     const counts = heldCounts();
     const requestAccess = jest.fn();
-    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess }));
+    const requestPastData = jest.fn();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess, requestPastData }));
     await flush();
 
     await press(name);
@@ -360,6 +372,7 @@ describe('AC 4 AC 8 leaving the import', () => {
 
     expect(navigations()).toBe(1);
     expect(requestAccess).not.toHaveBeenCalled();
+    expect(requestPastData).not.toHaveBeenCalled();
   });
 
   test('reads that finish after unmount never navigate', async () => {
@@ -431,12 +444,81 @@ describe('AC 9 importing without access', () => {
     ['a failed check', () => Promise.reject(new Error('MARKER'))],
   ])('%s goes to activity and starts no read', async (_name, getAccess) => {
     const getHistoryCount = jest.fn();
-    await mount(<ImportingRoute />, repo({ getAccess, getHistoryCount }));
+    const requestPastData = jest.fn();
+    await mount(<ImportingRoute />, repo({ getAccess, getHistoryCount, requestPastData }));
 
     await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/activity'));
     expect(getHistoryCount).not.toHaveBeenCalled();
+    expect(requestPastData).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
     expect(screen.queryByText(/MARKER/)).toBeNull();
+  });
+});
+
+describe('u9 AC 3 the import count window', () => {
+  const first = FIXTURE.tests[0].drawnOn;
+  const types = ['steps', 'workouts', 'heartRate', 'sleep', 'vo2Max'];
+  const counting = () => jest.fn(async (): Promise<Count> => ok(1));
+  const access = (pastData: PastData) => answering({ status: 'granted', types: ['steps'], pastData });
+  const sinces = (read: ReturnType<typeof counting>) =>
+    (read.mock.calls as unknown as [string, { since?: string }?][]).map(([type, options]) => [type, options?.since]);
+
+  test.each<[string, PastData, string | undefined]>([
+    ['ios', 'notOffered', first],
+    ['android', 'requested', first],
+    ['android', 'offered', undefined],
+    ['android', 'notOffered', undefined],
+  ])('%s %s passes since %s', async (os, pastData, since) => {
+    jest.replaceProperty(Platform, 'OS', os as 'ios');
+    const getHistoryCount = counting();
+    const requestPastData = jest.fn();
+    const labs = labsStub();
+
+    await mount(<ImportingRoute />, repo({ getAccess: access(pastData), getHistoryCount, requestPastData }), labs);
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, since]));
+    expect(labs.getReport).toHaveBeenCalledTimes(since ? 1 : 0);
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(navigations()).toBe(1);
+    expect(requestPastData).not.toHaveBeenCalled();
+  });
+
+  test('a rejected report counts without since and still finishes', async () => {
+    const getHistoryCount = counting();
+    const labs: LabsRepository = { getReport: () => Promise.reject(new Error('MARKER')) };
+
+    await mount(<ImportingRoute />, repo({ getAccess: access('requested'), getHistoryCount }), labs);
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, undefined]));
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(screen.queryByText(/MARKER/)).toBeNull();
+  });
+
+  test('AC 1 a dev ?platform=ios is carried over to Done', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    const getHistoryCount = counting();
+
+    await mount(<ImportingRoute />, repo({ getHistoryCount }));
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, first]));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/connected', params: { platform: 'ios' } });
+    expect(navigations()).toBe(1);
+  });
+
+  test('AC 2 leaving while the report is pending never reaches Done', async () => {
+    const answer = deferred<Awaited<ReturnType<LabsRepository['getReport']>>>();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+
+    await mount(<ImportingRoute />, repo(), { getReport: () => answer.promise });
+    await press('Explore while it finishes');
+    await act(async () => answer.resolve({ source: 'network', report: FIXTURE, savedAt: '' }));
+    await flush();
+
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(navigations()).toBe(1);
   });
 });
 
