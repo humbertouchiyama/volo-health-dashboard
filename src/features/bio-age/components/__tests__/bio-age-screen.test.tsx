@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
 import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 import { AGE_COLOR } from '@/shared/scores/age-delta';
@@ -54,6 +54,7 @@ async function show(repository: LabsRepository = fakeRepository()) {
       </LabsRepositoryProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 const loaded = () => screen.findByTestId('bio-age-years');
 const back = () => screen.getByRole('button', { name: 'Back' });
@@ -298,4 +299,162 @@ test('AC 8 pace months come from the date alone', () => {
   for (const report of [FIXTURE, firsts]) {
     expect(toBioAgeView(report)?.pace?.points.map((p) => p.month)).toEqual(['FEB', 'MAY', 'AUG', 'NOV']);
   }
+});
+
+test('u3 AC 7 a rejected refetch keeps the VOLO Age', async () => {
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockResolvedValueOnce({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' })
+    .mockRejectedValue(new Error('down'));
+  const client = await show({ getReport });
+  await loaded();
+
+  await act(() => client.refetchQueries({ queryKey: LABS_QUERY_KEY }));
+  await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toBe('error'));
+  // Lets the batched observer notify reach the screen.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  expect(getReport).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId('bio-age-years')).toHaveTextContent('34.6');
+  expect(screen.queryByText('Could not load your results')).toBeNull();
+});
+
+const OLD_COPY = new Date(2026, 0, 2, 12).toISOString();
+const copy = (reason: 'offline' | 'server', savedAt = OLD_COPY): LabsSnapshot => ({ source: 'cache', report: FIXTURE, savedAt, reason });
+const saved = (reason: 'offline' | 'server', savedAt?: string): LabsRepository => ({ getReport: async () => copy(reason, savedAt) });
+const retryButton = () => screen.queryByRole('button', { name: 'Retry' });
+
+test.each([
+  ['offline', /^Offline · showing what was saved on /],
+  ['server', /^Couldn't update · showing what was saved on /],
+] as const)('u3 AC 1 a saved copy (%s) says so over the report', async (reason, line) => {
+  await show(saved(reason));
+  await loaded();
+
+  expect(screen.getByText(line)).toBeOnTheScreen();
+  expect(retryButton()).toBeOnTheScreen();
+});
+
+test('u3 AC 2 Retry reads again and a network answer removes the banner', async () => {
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockResolvedValueOnce(copy('offline'))
+    .mockResolvedValue({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' });
+  await show({ getReport });
+  await loaded();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+
+  await waitFor(() => expect(retryButton()).toBeNull());
+  expect(getReport).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/showing what was saved/)).toBeNull();
+});
+
+test('u3 AC 3 a network report has no banner and no Retry', async () => {
+  await show(answering(FIXTURE));
+  await loaded();
+
+  expect(screen.queryByText(/showing what was saved/)).toBeNull();
+  expect(retryButton()).toBeNull();
+});
+
+test.each([
+  ['a saved copy', 0, saved('offline')],
+  ['a network report', 47, answering(FIXTURE)],
+] as const)('u3 AC 4 with %s the root pads %i at the top', async (_name, paddingTop, repository) => {
+  // Already a jest.fn in the library mock: mockRestore would leave it returning nothing.
+  const insets: jest.Mock = jest.requireMock('react-native-safe-area-context').useSafeAreaInsets;
+  const original = insets.getMockImplementation()!;
+  insets.mockImplementation(() => ({ top: 47, bottom: 0, left: 0, right: 0 }));
+  try {
+    await show(repository);
+    await loaded();
+
+    expect(StyleSheet.flatten(screen.getByTestId('bio-age-root').props.style).paddingTop).toBe(paddingTop);
+  } finally {
+    insets.mockImplementation(original);
+  }
+});
+
+test.each([
+  ['at', new Date(2026, 11, 3, 0, 10)],
+  ['on', new Date(2026, 11, 2, 23, 50)],
+] as const)('u3 AC 12 at 00:30 a copy reads "saved %s"', async (word, savedAt) => {
+  jest.useFakeTimers({ now: new Date(2026, 11, 3, 0, 30), advanceTimers: true });
+  try {
+    await show(saved('offline', savedAt.toISOString()));
+    await loaded();
+
+    expect(screen.getByText(new RegExp(`saved ${word} `))).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+const MUTED = '#8B8D94';
+const areaRow = (name: string) => within(screen.getByRole('button', { name: new RegExp(`^${name}, VOLO Age `) }));
+const background = (name: string, id: string) => StyleSheet.flatten(areaRow(name).getByTestId(id).props.style).backgroundColor;
+const paint = (id: string, prop: 'fill' | 'stroke') => screen.getByTestId(id).props[prop].payload;
+
+test('u3 AC 6 an area at your age has a muted difference, track bar and dot', async () => {
+  const areas = FIXTURE.areas.map((a) => (a.id === 'liver' ? { ...a, bioAge: 36.96 } : a));
+  await show(answering({ ...FIXTURE, areas }));
+  await loaded();
+
+  expect(StyleSheet.flatten(areaRow('Liver').getByText('0.0').props.style).color).toBe(MUTED);
+  expect(background('Liver', 'area-track-dot')).toBe(MUTED);
+  expect(background('Liver', 'area-track-span')).toBe(MUTED);
+});
+
+test('u3 AC 6 a VOLO Age that rounds to your age mutes the ruler', async () => {
+  await show(answering(aged(36.96)));
+  await loaded();
+
+  expect(paint('bio-age-ruler-volo', 'stroke')).toBe(processColor(MUTED));
+  expect(paint('bio-age-ruler-label', 'fill')).toBe(processColor(MUTED));
+  expect(paint('bio-age-ruler-band', 'fill')).toBe(processColor(MUTED));
+});
+
+const prop = (id: string, name: string) => screen.getByTestId(id).props[name];
+const trackLeft = (name: string, id: string) => StyleSheet.flatten(areaRow(name).getByTestId(id).props.style).left;
+
+test('u3 AC 9 the ruler markers sit at your age and VOLO Age', async () => {
+  await show();
+  await loaded();
+
+  expect(Number(prop('bio-age-ruler-you', 'x1'))).toBeCloseTo(rulerX(37));
+  expect(Number(prop('bio-age-ruler-volo', 'x1'))).toBeCloseTo(rulerX(34.6));
+});
+
+test('u3 AC 9 the pace lines follow their own series', async () => {
+  await show();
+  await loaded();
+
+  expect(prop('bio-age-pace-calendar', 'd')).toBe('M16 36.1 122 30.9 228 23.2 334 18.0');
+  expect(prop('bio-age-pace-volo', 'd')).toBe('M16 46.4 122 59.3 228 64.5 334 80.0');
+});
+
+test('u3 AC 9 the area track places your age and the area', async () => {
+  await show();
+  await loaded();
+
+  expect(trackLeft('Liver', 'area-track-you')).toBe('56.25%');
+  expect(parseFloat(String(trackLeft('Liver', 'area-track-dot')))).toBeCloseTo(86.25);
+});
+
+test('u3 AC 9 the ruler and track colours follow older and younger', async () => {
+  await show();
+  await loaded();
+
+  expect(paint('bio-age-ruler-volo', 'stroke')).toBe(processColor(AGE_COLOR.younger));
+  for (const id of ['area-track-span', 'area-track-dot']) {
+    expect(background('Liver', id)).toBe('#F5B661');
+    expect(background('Brain', id)).toBe('#7FB8FF');
+  }
+
+  await screen.unmount();
+  await show(answering(aged(39)));
+  await loaded();
+
+  expect(paint('bio-age-ruler-volo', 'stroke')).toBe(processColor('#F5B661'));
 });
