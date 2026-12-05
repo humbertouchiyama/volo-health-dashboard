@@ -87,6 +87,8 @@ function copyFor(kind: ViewKind, os: string): Copy {
   };
 }
 
+export const blockedTitle = (kind: BlockedKind, os: string): string => copyFor(kind, os).title;
+
 function pausedLine(kind: ViewKind, lastData: string | null): string {
   const never = kind === 'notInstalled' || kind === 'noData';
   const last = lastData ? formatDayMonth(lastData).toUpperCase() : never ? 'NONE' : null;
