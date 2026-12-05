@@ -115,6 +115,7 @@ test('AC 2 AC 7 AC 11 from the blocked tab on iOS, connecting imports, shows Don
   await settle();
   expect(app.getPathname()).toBe('/activity');
   expect(screen.queryByText('WHAT STILL WORKS')).toBeNull();
+  expect(screen.getByText('STEPS TODAY')).toBeOnTheScreen();
 });
 
 test('u11 the real /manage route shows Manage when connected', async () => {
