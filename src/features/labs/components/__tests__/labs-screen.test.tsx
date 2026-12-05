@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { processColor, StyleSheet } from 'react-native';
 
@@ -7,7 +7,7 @@ import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
 import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
 import { barGeometry, flagFor, OPTIMAL_BAND } from '@/shared/labs/marker-view';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
@@ -284,6 +284,44 @@ test.each([
   await waitFor(() => expect(screen.queryByText(/showing what was saved/)).toBeNull());
   expect(repository.getReport).toHaveBeenCalledTimes(2);
   expect(rowNames()).toEqual(OUT);
+});
+
+const markLeft = () => parseFloat(StyleSheet.flatten(within(row('ALT')).getByTestId('labs-mark').props.style).left);
+
+test('v3f u1 AC 9 the range mark follows the picked draw', async () => {
+  await ready();
+  expect(markLeft()).toBeCloseTo(65);
+
+  await pick('AUG 2026');
+  expect(markLeft()).toBeCloseTo(55);
+
+  await pick('FEB 2026');
+  await fireEvent.press(screen.getByRole('tab', { name: 'All results' }));
+  expect(markLeft()).toBeCloseTo(38.75);
+});
+
+test('v3f u1 AC 3 a failed refetch keeps the report on screen', async () => {
+  const repository = answering(network(), new LabsError('server'));
+  await ready(repository);
+  const client = clients[clients.length - 1];
+
+  await act(() => client.refetchQueries({ queryKey: LABS_QUERY_KEY }));
+
+  await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toBe('error'));
+  await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+  expectTexts('COMPREHENSIVE PANEL · 42 BIOMARKERS');
+  expect(rowNames()).toEqual(OUT);
+  expect(screen.queryByText('Could not load your results')).toBeNull();
+  expect(repository.getReport).toHaveBeenCalledTimes(2);
+});
+
+test('v3f u1 AC 10 the first out of range marker opens, not the first marker', async () => {
+  const first = ['HbA1c', 'GGT', 'ALT'].map((name) => FIXTURE.markers.find((marker) => marker.name === name)!);
+  const markers = [...first, ...FIXTURE.markers.filter((marker) => !first.includes(marker))];
+  await ready(answering(network({ ...FIXTURE, markers })));
+
+  expect(row('GGT')).toBeExpanded();
+  expect(row('ALT')).toBeCollapsed();
 });
 
 const about = (name: string) => FIXTURE.markers.find((m) => m.name === name)!.description;

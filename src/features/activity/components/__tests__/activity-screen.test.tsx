@@ -11,7 +11,7 @@ import { HealthSourceError, type HealthRepository } from '@/shared/health/health
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import { HEALTH_DATA_TYPES, type HealthWeek, type HealthWeekResult, type SleepSession, type Workout } from '@/shared/health/types';
 import { FIXTURE } from '@/shared/labs/fixtures';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsSnapshot } from '@/shared/labs/types';
 
@@ -371,6 +371,11 @@ const expectTexts = (...texts: string[]) => {
   for (const text of texts) expect(screen.getByText(text)).toBeOnTheScreen();
 };
 const drawn = (id: string) => screen.queryAllByTestId(id).length;
+const shapes = (id: string) => screen.getAllByTestId(id).map((node) => node.props);
+const closeTo = (actual: unknown[], expected: number[]) => {
+  expect(actual).toHaveLength(expected.length);
+  expected.forEach((value, i) => expect(Number(actual[i])).toBeCloseTo(value));
+};
 
 describe('the screen', () => {
   const asked = (params: Record<string, string>) => jest.mocked(useLocalSearchParams).mockReturnValue(params);
@@ -411,9 +416,9 @@ describe('the screen', () => {
     expectTexts("THIS WEEK'S PLAN", 'Zone 2 cardio', 'FOR LIVER · METABOLIC', '95', '/ 150 min', '/ 2 sessions', '/ 1 session', 'FOR HEART · LUNG');
     expectTexts('Easy pace, you can still talk', 'Any full-body session', 'Short hard efforts with rests', NOTE);
     for (const label of [
-      /^Zone 2 cardio, Easy pace, you can still talk, 95 of 150 min,/,
-      /^Strength, Any full-body session, 1 of 2 sessions,/,
-      /^Intervals, Short hard efforts with rests, 0 of 1 session,/,
+      'Zone 2 cardio, Easy pace, you can still talk, 95 of 150 min, 3 active days, for liver · metabolic',
+      'Strength, Any full-body session, 1 of 2 sessions, 1 active day, for longevity · metabolic',
+      'Intervals, Short hard efforts with rests, 0 of 1 session, 0 active days, for heart · lung',
     ]) {
       expect(screen.getByLabelText(label)).toBeOnTheScreen();
     }
@@ -452,6 +457,54 @@ describe('the screen', () => {
     expect(drawn('sleep-segment')).toBe(15);
     for (const text of ['AWAKE', 'REM', 'LIGHT', 'DEEP', '10:48 PM', '2:24 AM', '6:00 AM']) expect(tree()).toContain(`"${text}"`);
     expect(tree()).not.toContain('NaN');
+  });
+
+  test('v3f u1 AC 5 each step bar is as tall as its day', async () => {
+    await mount();
+    await ready();
+
+    const heights = [9810, 12034, 4120, 8265, 10102, 7421, 6482].map((value) => (value / 14000) * 114);
+    const bars = shapes('step-bar');
+    closeTo(bars.map((bar) => bar.height), heights);
+    closeTo(bars.map((bar) => Number(bar.y) + Number(bar.height)), Array(7).fill(120));
+  });
+
+  test('v3f u1 AC 6 heart ranges, resting dots and the reference sit on one scale', async () => {
+    await mount();
+    await ready();
+    await tab('Heart');
+
+    const y = (bpm: number) => 120 - ((bpm - 40) / 140) * 114;
+    const low = [53, 54, 52, 55, 54, 52, 53];
+    const high = [148, 162, 118, 141, 155, 139, 134];
+    const bars = shapes('heart-bar');
+    closeTo(bars.map((bar) => bar.y), high.map(y));
+    closeTo(bars.map((bar) => bar.height), low.map((value, i) => y(value) - y(high[i])));
+    closeTo(shapes('resting-dot').map((dot) => dot.cy), [58, 57, 56, 59, 57, 56, 56].map(y));
+    closeTo(shapes('goal-line').map((line) => line.y1), [y(60)]);
+  });
+
+  test('v3f u1 AC 7 each sleep segment sits on its stage row', async () => {
+    await mount();
+    await ready();
+    await tab('Sleep');
+
+    closeTo(shapes('sleep-segment').map((segment) => segment.y), [9, 61, 87, 61, 35, 61, 87, 61, 35, 9, 61, 87, 35, 61, 9]);
+  });
+
+  test('v3f u1 AC 8 each chart reads its data aloud', async () => {
+    await mount();
+    await ready();
+
+    expect(screen.getByLabelText('Steps, last 7 days: F 9810, S 12034, S 4120, M 8265, T 10102, W 7421, T 6482')).toBeOnTheScreen();
+    await tab('Heart');
+    expect(
+      screen.getByLabelText(
+        'Heart rate, last 7 days: F resting 58, range 53 to 148; S resting 57, range 54 to 162; S resting 56, range 52 to 118; M resting 59, range 55 to 141; T resting 57, range 54 to 155; W resting 56, range 52 to 139; T resting 56, range 53 to 134',
+      ),
+    ).toBeOnTheScreen();
+    await tab('Sleep');
+    expect(screen.getByLabelText('Sleep stages last night from 10:48 PM to 6:00 AM')).toBeOnTheScreen();
   });
 
   test('AC 6 u11 AC 1 the source line names the store and opens Manage', async () => {
@@ -650,6 +703,19 @@ describe('reads', () => {
     await act(async () => {});
     expectTexts('6,482');
     expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  test('v3f u1 AC 4 a failed labs refetch keeps the plan targets', async () => {
+    const getReport = jest.fn(failedLabs).mockImplementationOnce(async () => SNAPSHOT);
+    const { client } = await mount(repo(), { getReport });
+    await ready();
+
+    await act(async () => focus());
+
+    await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toBe('error'));
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    expectTexts('FOR LIVER · METABOLIC', 'of 8,000');
+    expect(screen.queryByText('Plan unavailable right now')).toBeNull();
   });
 
   test('AC 8 permissionDenied behind a granted gate is an error, and Try again reads access and week', async () => {
