@@ -21,6 +21,9 @@ const FINE_PRINT = '#7A7C84';
 const openAge = () => router.push('/age');
 const openArea = (id: AreaId) => router.push(`/area/${id}`);
 const openActivity = () => router.push('/activity');
+let chartRequests = 0;
+const openMetric = (metric: 'steps' | 'heart' | 'sleep') =>
+  router.push({ pathname: '/activity', params: { metric, at: String(++chartRequests) } });
 
 export function TodayScreen() {
   return <TodayView state={useToday()} />;
@@ -90,7 +93,7 @@ function TodayReady({ model }: { model: TodayModel }) {
             ))}
           </View>
         )}
-        <TodayActivityBlock activity={activity} report={report} onOpen={openActivity} />
+        <TodayActivityBlock activity={activity} report={report} onOpen={openActivity} onOpenMetric={openMetric} />
         <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
       </ScrollView>
     </View>
