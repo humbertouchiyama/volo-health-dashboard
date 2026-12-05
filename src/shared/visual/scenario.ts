@@ -46,6 +46,8 @@ export const scenarios: Record<string, Scenario> = {
   'activity-no-sleep-ios': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'noSleep' } },
   'activity-ios-nodata': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'empty' } },
   labs: { route: '/labs', flags: { network: 'online' } },
+  'manage-android': { route: '/activity', flags: { network: 'online' } }, // the flow taps the source line
+  'manage-ios': { route: { pathname: '/manage', params: { platform: 'ios' } }, flags: { network: 'online' } },
 };
 
 let active: Scenario | null = null;

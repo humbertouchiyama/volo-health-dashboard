@@ -125,3 +125,11 @@ test('u10 AC 11 the partial and iOS no-data states resolve to Activity', () => {
   expect(resolveScenario('activity-no-sleep-ios', true)).toEqual({ route, flags: { ...online, health: 'noSleep' } });
   expect(resolveScenario('activity-ios-nodata', true)).toEqual({ route, flags: { ...online, health: 'empty' } });
 });
+
+test('u11 the Manage states', () => {
+  expect(resolveScenario('manage-android', true)).toEqual({ route: '/activity', flags: { network: 'online' } });
+  expect(resolveScenario('manage-ios', true)).toEqual({
+    route: { pathname: '/manage', params: { platform: 'ios' } },
+    flags: { network: 'online' },
+  });
+});
