@@ -3,7 +3,7 @@
 set -uo pipefail
 
 MAX_MINUTES=90
-FLOOR_GB=8
+FLOOR_GB=7
 APP=dev.practice.healthdashboard
 PORT=8083
 TOKENS="android-small iphone-smoke"
