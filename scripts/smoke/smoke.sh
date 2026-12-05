@@ -13,7 +13,8 @@ R="$(cd "$SELF/../.." && pwd)"
 ADB="${SMOKE_ADB:-$HOME/Library/Android/sdk/platform-tools/adb}"
 EMULATOR="${SMOKE_EMULATOR:-$HOME/Library/Android/sdk/emulator/emulator}"
 XCRUN="${SMOKE_XCRUN:-/usr/bin/xcrun}"
-MAESTRO="${SMOKE_MAESTRO:-$HOME/.maestro/bin/maestro}"
+MAESTRO_VERSION=2.13.0
+MAESTRO_SHA256=ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff
 XCODEBUILD="${SMOKE_XCODEBUILD:-/usr/bin/xcodebuild}"
 CLAUDE="${SMOKE_CLAUDE:-$(command -v claude || echo "$HOME/.local/bin/claude")}"
 NODE="$(command -v node)"
@@ -29,6 +30,9 @@ main_checkout() {
 }
 MAIN="$(main_checkout)"
 H="${SMOKE_HOME:-$MAIN/.cache/smoke}"
+# The runner's own Maestro and its private user.home; the host's ~/.maestro is never used.
+MX="$H/maestro"
+MAESTRO="${SMOKE_MAESTRO:-$MX/cli-$MAESTRO_VERSION/maestro/bin/maestro}"
 
 now() { date +%s; }
 log() { printf '%s %s\n' "$(date '+%H:%M:%S')" "$*"; }
@@ -87,6 +91,51 @@ with_timer() {
   rc=$?
   kill_tree "$w"
   return "$rc"
+}
+
+# ---- Maestro ----
+
+# Installs the pinned release under $MX when missing: download, verify, then unpack.
+maestro_ensure() {
+  local dir="$MX/cli-$MAESTRO_VERSION" tmp sum
+  mkdir -p "$MX/home" || return 1
+  [ -L "$MX/home/.android" ] || ln -s "$HOME/.android" "$MX/home/.android" || return 1
+  [ -n "${SMOKE_MAESTRO:-}" ] && return 0
+  [ -x "$dir/maestro/bin/maestro" ] && return 0
+  tmp="$MX/dl.$$"
+  rm -rf "$tmp"
+  mkdir -p "$tmp"
+  if ! /usr/bin/curl -fsSL --retry 2 -o "$tmp/maestro.zip" "${SMOKE_MAESTRO_URL:-https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip}"; then
+    echo "maestro: download failed"
+    rm -rf "$tmp"
+    return 1
+  fi
+  # SMOKE_MAESTRO_SHA256 exists for tests only, as SMOKE_MAESTRO does.
+  sum="$(shasum -a 256 "$tmp/maestro.zip" | cut -c1-64)"
+  if [ "$sum" != "${SMOKE_MAESTRO_SHA256:-$MAESTRO_SHA256}" ]; then
+    echo "maestro: sha256 mismatch $sum"
+    rm -rf "$tmp"
+    return 1
+  fi
+  if ! /usr/bin/unzip -q "$tmp/maestro.zip" -d "$tmp/x" || [ ! -x "$tmp/x/maestro/bin/maestro" ]; then
+    echo "maestro: unpack failed"
+    rm -rf "$tmp"
+    return 1
+  fi
+  rm -rf "$dir"
+  mv "$tmp/x" "$dir" && rm -rf "$tmp"
+  echo "maestro: installed $MAESTRO_VERSION"
+}
+
+# maestro_run <token> <maestro test args...>: the device id and the runner's own host port.
+maestro_run() {
+  local tok="$1" id port jh
+  shift
+  id="$(plat "$tok" plat_id)" || { echo "maestro: no device id for $tok"; return 1; }
+  port="$(plat "$tok" plat_port)"
+  jh="${JAVA_HOME:-$(/usr/libexec/java_home 2>/dev/null)}"
+  env MAESTRO_OPTS="-Duser.home=$MX/home" MAESTRO_CLI_NO_ANALYTICS=1 JAVA_HOME="$jh" \
+    "$MAESTRO" --device "$id" test --driver-host-port "$port" "$@"
 }
 
 # ---- lock ----
@@ -485,6 +534,7 @@ cmd_supervise() {
   done
   set_state worktree
   prepare_worktree
+  out="$(maestro_ensure 2>&1)" || fail "$(printf '%s\n' "$out" | tail -1)"
   set_state renders
   write_renders
   set_state metro
@@ -526,22 +576,19 @@ cmd_probe() {
   tok="${2:-}"
   [ "${3:-}" = "--skip-tap" ] && skip=1
   device_ok "$run" "$tok" || { echo "probe: unknown device $tok"; return 1; }
-  id="$(RUN="$run" plat "$tok" plat_id)" || { echo "probe: no device id for $tok"; return 1; }
+  RUN="$run" plat "$tok" plat_id >/dev/null || { echo "probe: no device id for $tok"; return 1; }
+  maestro_ensure >"$run/maestro.install.log" 2>&1 || { tail -1 "$run/maestro.install.log"; return 1; }
   stamp="probe-$tok-$(now)"
   mkdir -p "$run/maestro/$stamp"
   out="$run/maestro/$stamp.log"
-  with_timer "${SMOKE_PROBE_S:-150}" "$MAESTRO" --device "$id" test --debug-output "$run/maestro/$stamp" -e "SKIP_TAP=$skip" "$R/.maestro/smoke/probe.yaml" >"$out" 2>&1
+  with_timer "${SMOKE_PROBE_S:-150}" maestro_run "$tok" --debug-output "$run/maestro/$stamp" -e "SKIP_TAP=$skip" "$R/.maestro/smoke/probe.yaml" >"$out" 2>&1
   rc=$?
   sed '/^[[:space:]]*$/d' "$out" | tail -1
   return "$rc"
 }
 
-foreign_maestro() {
-  pgrep -f "${SMOKE_MAESTRO_PATTERN:-maestro.cli.AppKt}" >/dev/null 2>&1
-}
-
 cmd_step() {
-  local run tok flow real stem ac id rc result i
+  local run tok flow real stem ac rc result
   run="$(run_resolve "${1:-}")" || { echo "flow: no run"; return 2; }
   tok="${2:-}"
   flow="${3:-}"
@@ -559,17 +606,9 @@ cmd_step() {
   cp "$real" "$run/maestro/$stem.yaml"
   "$NODE" "$SELF/flow.js" check "$run" "$flow" >/dev/null || return 2
   cmp -s "$real" "$run/maestro/$stem.yaml" || { echo "flow: changed while checked"; return 2; }
-  for ((i = 0; i < ${SMOKE_WAIT_S:-120}; i++)); do
-    foreign_maestro || break
-    sleep 1
-  done
-  if foreign_maestro; then
-    echo "$tok busy: another maestro ran for ${SMOKE_WAIT_S:-120} s" >"$run/ctl/driver-lost"
-    echo "flow: driver lost (busy)"
-    return 3
-  fi
-  id="$(RUN="$run" plat "$tok" plat_id)" || { echo "$tok no device id" >"$run/ctl/driver-lost"; return 3; }
-  with_timer "${SMOKE_FLOW_S:-300}" "$MAESTRO" --device "$id" test --debug-output "$run/maestro/$stem" "$run/maestro/$stem.yaml" >"$run/maestro/$stem.log" 2>&1
+  RUN="$run" plat "$tok" plat_id >/dev/null || { echo "$tok no device id" >"$run/ctl/driver-lost"; return 3; }
+  maestro_ensure >>"$run/runner.log" 2>&1 || { echo "$tok maestro not installed" >"$run/ctl/driver-lost"; echo "flow: driver lost"; return 3; }
+  with_timer "${SMOKE_FLOW_S:-300}" maestro_run "$tok" --debug-output "$run/maestro/$stem" "$run/maestro/$stem.yaml" >"$run/maestro/$stem.log" 2>&1
   rc=$?
   RUN="$run" plat "$tok" plat_shot "$run/shots/$stem.png" >/dev/null 2>&1
   result=pass

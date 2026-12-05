@@ -7,6 +7,9 @@ plat_name() { echo android; }
 
 plat_id() { echo "$SERIAL"; }
 
+# Maestro's host port for this device (not 7001, the default every other Maestro uses).
+plat_port() { echo 7570; }
+
 plat_up() {
   "$ADB" devices 2>/dev/null | awk '{print $1}' | grep -qx "$SERIAL"
 }

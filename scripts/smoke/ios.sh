@@ -13,6 +13,9 @@ plat_id() {
   [ -n "$u" ] && echo "$u"
 }
 
+# Maestro's host port for this device (not 7001, the default every other Maestro uses).
+plat_port() { echo 7571; }
+
 plat_up() {
   "$XCRUN" simctl list devices 2>/dev/null | grep -E "^    $SIM \(" | grep -q '(Booted)'
 }

@@ -65,7 +65,8 @@ exit 0`,
   );
   stub(
     'maestro',
-    `case "$*" in
+    `printf '%s %s\\n' "\${MAESTRO_OPTS:-}" "\${MAESTRO_CLI_NO_ANALYTICS:-}" >> "${dir}/calls/maestro-opts.log"
+case "$*" in
   *probe.yaml*) [ "${mode('probe', 'pass')}" = pass ] && { echo "Assert done"; exit 0; } || { echo "Assertion is false"; exit 1; } ;;
   *) [ "${mode('flow', 'pass')}" = pass ] && exit 0 || exit 1 ;;
 esac`,
@@ -171,7 +172,6 @@ function env(extra = {}) {
     SMOKE_PS: path.join(t.stubs, 'ps'),
     SMOKE_FLOOR_GAP: '0',
     SMOKE_FLOOR_WAIT: '0',
-    SMOKE_MAESTRO_PATTERN: `smoke-foreign-maestro-${process.pid}`,
     ...extra,
   };
 }
@@ -317,8 +317,12 @@ describe('AC 6 supervisor', () => {
       if (!/^simctl (list devices|create)/.test(line)) expect(line).toContain(UDID);
     }
     for (const line of calls('maestro').trim().split('\n')) {
-      expect(line).toMatch(new RegExp(`^--device (emulator-5570|${UDID}) `));
+      expect(line).toMatch(new RegExp(`^--device (emulator-5570 test --driver-host-port 7570|${UDID} test --driver-host-port 7571) `));
     }
+    for (const line of calls('maestro-opts').trim().split('\n')) {
+      expect(line).toBe(`-Duser.home=${t.home}/maestro/home 1`);
+    }
+    expect(fs.readlinkSync(path.join(t.home, 'maestro', 'home', '.android'))).toBe(path.join(os.homedir(), '.android'));
     const run = r.run;
     const argv = read(path.join(t.stubs, 'calls', 'claude.argv')).split('\0').slice(1, -1);
     expect(argv).toEqual([
@@ -470,15 +474,19 @@ describe('AC 6 step, shot, probe', () => {
     expect(sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml']).status).toBe(3);
   });
 
-  it('step exits 3 after the foreign Maestro wait', () => {
+  it('step does not wait for another Maestro: it runs at once on the runner port', () => {
     const run = makeRun();
     write(path.join(run, 'walk/flows/AC-1-android-small-1.yaml'), FLOW);
-    const foreign = spawn('bash', ['-c', `exec -a smoke-foreign-maestro-${process.pid} sleep 30`], { stdio: 'ignore' });
+    const tag = `maestro.cli.AppKt-smoke-test-${process.pid}`;
+    const foreign = spawn('bash', ['-c', `exec -a ${tag} sleep 30`], { stdio: 'ignore' });
     try {
-      expect(waitFor(() => spawnSync('pgrep', ['-f', `smoke-foreign-maestro-${process.pid}`]).status === 0, 5000)).toBe(true);
-      const r = sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml'], { SMOKE_WAIT_S: '1' });
-      expect(r.status).toBe(3);
-      expect(read(path.join(run, 'ctl', 'driver-lost'))).toMatch(/^android-small busy/);
+      expect(waitFor(() => spawnSync('pgrep', ['-f', tag]).status === 0, 5000)).toBe(true);
+      const start = Date.now();
+      const r = sh(['step', run, 'android-small', 'flows/AC-1-android-small-1.yaml']);
+      expect(r.status).toBe(0);
+      expect(Date.now() - start).toBeLessThan(20000);
+      expect(fs.existsSync(path.join(run, 'ctl', 'driver-lost'))).toBe(false);
+      expect(calls('maestro')).toMatch(/^--device emulator-5570 test --driver-host-port 7570 /m);
     } finally {
       foreign.kill();
     }
@@ -509,5 +517,71 @@ describe('AC 6 step, shot, probe', () => {
     const out = execFileSync('bash', [SMOKE, 'walker-cmd', run], { env: env(), encoding: 'utf8' }).split('\0');
     expect(out[1]).toBe('-p');
     expect(out).toContain(`Edit(/${run}/walk/**)`);
+  });
+});
+
+describe('runner-private Maestro', () => {
+  // A zip shaped like the release asset: maestro/bin/maestro.
+  function fakeZip() {
+    const src = path.join(t.root, 'zipsrc');
+    write(path.join(src, 'maestro', 'bin', 'maestro'), `#!/bin/bash\nprintf '%s\\n' "$*" >> "${t.stubs}/calls/pinned.log"\necho "Assert done"\n`, 0o755);
+    const zip = path.join(t.root, 'maestro.zip');
+    execFileSync('zip', ['-qr', zip, 'maestro'], { cwd: src });
+    const sum = execFileSync('shasum', ['-a', '256', zip], { encoding: 'utf8' }).slice(0, 64);
+    return { url: `file://${zip}`, sum };
+  }
+  const pinned = () => path.join(t.home, 'maestro', 'cli-2.13.0', 'maestro', 'bin', 'maestro');
+
+  it('installs the pinned copy when missing, verified, then runs it on the runner port', () => {
+    const run = makeRun();
+    const z = fakeZip();
+    const r = sh(['probe', run, 'android-small'], { SMOKE_MAESTRO: '', SMOKE_MAESTRO_URL: z.url, SMOKE_MAESTRO_SHA256: z.sum });
+    expect(r.status).toBe(0);
+    expect(fs.existsSync(pinned())).toBe(true);
+    expect(read(path.join(t.stubs, 'calls', 'pinned.log'))).toMatch(/^--device emulator-5570 test --driver-host-port 7570 /m);
+    expect(fs.readdirSync(path.join(t.home, 'maestro')).sort()).toEqual(['cli-2.13.0', 'home']);
+  });
+
+  it('refuses a download whose sha256 differs from the pin and installs nothing', () => {
+    const run = makeRun();
+    const z = fakeZip();
+    const r = sh(['probe', run, 'android-small'], { SMOKE_MAESTRO: '', SMOKE_MAESTRO_URL: z.url });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/^maestro: sha256 mismatch [0-9a-f]{64}$/m);
+    expect(fs.existsSync(pinned())).toBe(false);
+    expect(read(path.join(t.stubs, 'calls', 'pinned.log'))).toBe('');
+    expect(fs.readdirSync(path.join(t.home, 'maestro'))).toEqual(['home']);
+  });
+
+  it('a failed download installs nothing', () => {
+    const run = makeRun();
+    const r = sh(['probe', run, 'android-small'], { SMOKE_MAESTRO: '', SMOKE_MAESTRO_URL: `file://${t.root}/missing.zip` });
+    expect(r.status).toBe(1);
+    expect(r.stdout).toMatch(/^maestro: download failed$/m);
+    expect(fs.existsSync(pinned())).toBe(false);
+  });
+
+  it('a supervisor that cannot install Maestro ends not run before any build', () => {
+    const r = launch({ SMOKE_MAESTRO: '', SMOKE_MAESTRO_URL: `file://${t.root}/missing.zip` }, { '--devices': 'android-small' });
+    expect(waitFor(() => fs.existsSync(path.join(r.run, 'released')))).toBe(true);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toBe('verdict: not run — worktree: maestro: download failed');
+    expect(calls('gradlew')).toBe('');
+  });
+
+  it('pins the official 2.13.0 release and its sha256', () => {
+    const src = read(SMOKE);
+    expect(src).toMatch(/^MAESTRO_VERSION=2\.13\.0$/m);
+    expect(src).toMatch(/^MAESTRO_SHA256=ccc536679ed35e3a84b7e9e5c364f2371204c291fb331fec8c00e3e496dda5ff$/m);
+    expect(src).toContain('https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip');
+  });
+
+  it('step runs Maestro with the private home on the iOS runner port', () => {
+    const run = makeRun('iphone-smoke');
+    write(path.join(t.stubs, 'sim.created'), '');
+    write(path.join(run, 'walk/flows/AC-1-iphone-smoke-1.yaml'), FLOW);
+    const r = sh(['step', run, 'iphone-smoke', 'flows/AC-1-iphone-smoke-1.yaml']);
+    expect(r.status).toBe(0);
+    expect(calls('maestro')).toMatch(new RegExp(`^--device ${UDID} test --driver-host-port 7571 `, 'm'));
+    expect(calls('maestro-opts').trim()).toBe(`-Duser.home=${t.home}/maestro/home 1`);
   });
 });
