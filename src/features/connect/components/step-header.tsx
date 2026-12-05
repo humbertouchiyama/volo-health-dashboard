@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 
-export function StepHeader({ step, onSkip }: { step: 1 | 3; onSkip: () => void }) {
+export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3; onSkip: () => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   return (

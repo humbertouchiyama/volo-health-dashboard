@@ -17,7 +17,7 @@ export function IntroRings({ source }: { source: 'HC' | 'HEALTH' }) {
       {RADII.map((r, i) => (
         <Circle key={r + 1} cx={230} cy={125} r={r} fill="none" stroke={colors.accent} strokeOpacity={BLOOD_OPACITY[i]} />
       ))}
-      <Text x={95} y={129} textAnchor="middle" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11} letterSpacing={1}>
+      <Text x={95} y={131.5} textAnchor="middle" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
         {source}
       </Text>
       <Text x={255} y={129} textAnchor="middle" fill={colors.accent} fontFamily={Fonts.mono} fontSize={11} letterSpacing={1}>

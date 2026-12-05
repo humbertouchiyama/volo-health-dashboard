@@ -74,6 +74,15 @@ test('u7 AC 14 the five connect and blocked states exist, online', () => {
   expect(scenarios['activity-nohc']).toEqual({ route: '/activity', flags: { ...online, health: 'notInstalled' } });
 });
 
+test('u8 AC 14 five connect step states', () => {
+  const online = { network: 'online' };
+  expect(scenarios['connect-choose']).toEqual({ route: { pathname: '/connect', params: { step: 'choose' } }, flags: online });
+  expect(scenarios['connect-ios-choose']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios', step: 'choose' } }, flags: online });
+  expect(scenarios['connect-declined']).toEqual({ route: { pathname: '/connect', params: { step: 'declined' } }, flags: online });
+  expect(scenarios['connect-ios-declined']).toEqual({ route: { pathname: '/connect', params: { platform: 'ios', step: 'declined' } }, flags: online });
+  expect(scenarios['connect-ios-import']).toEqual({ route: { pathname: '/importing', params: { platform: 'ios' } }, flags: { network: 'online', health: 'importing' } });
+});
+
 test('u9 AC 14 the Scores and Area states resolve with the Today flags', () => {
   const { flags } = scenarios.today;
   expect(resolveScenario('scores', true)).toEqual({ route: '/scores', flags });
