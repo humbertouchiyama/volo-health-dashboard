@@ -14,13 +14,28 @@ const PLAY_WEB = 'https://play.google.com/store/apps/details?id=com.google.andro
 const READ_FAILED_COPY = 'Something went wrong while reading your data. Nothing was changed. Try again.';
 const TITLE_DENIED = "Volo can't read your activity";
 
-type Copy = { source: string; title: string; body: string; primary?: string; secondary?: string };
+type ViewKind = BlockedKind | 'noData'; // noData: iOS read nothing, access unknown
+type Copy = { source: string; title: string; body: string; steps?: string[]; primary?: string; secondary?: string };
 
 export function sourceName(os: string): 'Health Connect' | 'Apple Health' {
   return os === 'ios' ? 'Apple Health' : 'Health Connect';
 }
 
-function copyFor(kind: BlockedKind, os: string): Copy {
+function copyFor(kind: ViewKind, os: string): Copy {
+  if (kind === 'noData') {
+    return {
+      source: 'APPLE HEALTH · NO DATA SEEN',
+      title: "We aren't seeing any Apple Health data",
+      body: "iPhone doesn't tell apps whether access is off or there's simply no data. If you expected data, check these:",
+      steps: [
+        'Settings › Health › Data Access & Devices › Volo',
+        'Turn on Steps, Workouts, Heart Rate and Sleep',
+        'In the Health app, confirm your watch or phone is recording',
+      ],
+      primary: 'Open Settings',
+      secondary: 'Check again',
+    };
+  }
   if (kind === 'unsupported') {
     return {
       source: 'APPLE HEALTH · NOT AVAILABLE',
@@ -56,34 +71,70 @@ function copyFor(kind: BlockedKind, os: string): Copy {
   };
 }
 
-function pausedLine(kind: BlockedKind, lastData: string | null): string {
-  const last = lastData ? formatDayMonth(lastData).toUpperCase() : kind === 'notInstalled' ? 'NONE' : null;
+function pausedLine(kind: ViewKind, lastData: string | null): string {
+  const never = kind === 'notInstalled' || kind === 'noData';
+  const last = lastData ? formatDayMonth(lastData).toUpperCase() : never ? 'NONE' : null;
   return last ? `Weekly plan paused · last data ${last}` : 'Weekly plan paused';
 }
 
-type BlockedProps = { kind: BlockedKind; os: string; lastData: string | null; onPrimary?: () => void };
+type BlockedProps = {
+  kind: ViewKind;
+  os: string;
+  lastData: string | null;
+  onPrimary?: () => void;
+  onSecondary?: () => void;
+  onSource?: () => void;
+  secondaryDisabled?: boolean;
+  notice?: string;
+};
 
-export function BlockedView({ kind, os, lastData, onPrimary }: BlockedProps) {
+export function BlockedView({ kind, os, lastData, onPrimary, onSecondary, onSource, secondaryDisabled, notice }: BlockedProps) {
   const colors = useColors();
   const copy = copyFor(kind, os);
+  const source = (
+    <>
+      <View style={[styles.dot, { backgroundColor: colors.warn }]} />
+      <Text style={[styles.source, { color: colors.warn }]}>{copy.source}</Text>
+    </>
+  );
   return (
     <ActivityFrame>
-      <View style={styles.sourceRow}>
-        <View style={[styles.dot, { backgroundColor: colors.warn }]} />
-        <Text style={[styles.source, { color: colors.warn }]}>{copy.source}</Text>
-      </View>
+      {onSource ? (
+        <Pressable accessibilityRole="link" accessibilityLabel={copy.source} onPress={onSource} hitSlop={12} style={styles.sourceRow}>
+          {source}
+        </Pressable>
+      ) : (
+        <View style={styles.sourceRow}>{source}</View>
+      )}
       <Text style={[styles.heading, { color: colors.fg }]}>{copy.title}</Text>
       <Text style={[styles.body, { color: colors.textBody }]}>{copy.body}</Text>
+      {copy.steps && (
+        <View style={[styles.steps, { borderTopColor: colors.line }]}>
+          {copy.steps.map((step, i) => (
+            <View key={step} style={[styles.step, { borderBottomColor: colors.line }]}>
+              <Text style={[styles.stepNumber, { color: colors.accent }]}>{`0${i + 1}`}</Text>
+              <Text style={[styles.stepText, { color: colors.textSoft }]}>{step}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       <Text style={[styles.section, { color: colors.muted, borderBottomColor: colors.line }]}>WHAT STILL WORKS</Text>
       <Text style={[styles.works, styles.worksFirst, { color: colors.textSoft }]}>
         VOLO Scores, VOLO Age and lab results
       </Text>
       <Text style={[styles.works, { color: colors.muted }]}>{pausedLine(kind, lastData)}</Text>
       <View style={styles.spacer} />
+      {notice !== undefined && <Text style={[styles.notice, { color: colors.textBody }]}>{notice}</Text>}
       {copy.primary && onPrimary && <PrimaryButton label={copy.primary} onPress={onPrimary} />}
       {copy.secondary && (
-        // Drawn as designed, with no action (Q3).
-        <Pressable accessibilityRole="button" accessibilityLabel={copy.secondary} style={styles.secondary}>
+        // Without onSecondary it is drawn as designed, with no action (Q3).
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={copy.secondary}
+          accessibilityState={{ disabled: secondaryDisabled === true }}
+          disabled={secondaryDisabled}
+          onPress={onSecondary}
+          style={[styles.secondary, secondaryDisabled && styles.pressed]}>
           <Text style={[styles.secondaryLabel, { color: colors.accent }]}>{copy.secondary}</Text>
         </Pressable>
       )}
@@ -171,6 +222,11 @@ const styles = StyleSheet.create({
   source: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   heading: { fontFamily: Fonts.light, fontSize: 26, lineHeight: 31, marginTop: 34 },
   body: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23.25, marginTop: 12 },
+  steps: { marginTop: 20, borderTopWidth: 1 },
+  step: { flexDirection: 'row', gap: 14, paddingVertical: 13, borderBottomWidth: 1 },
+  stepNumber: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, width: 20, paddingTop: 2 },
+  stepText: { flex: 1, fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21 },
+  notice: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19.5, textAlign: 'center', marginBottom: 12 },
   failure: { marginTop: 34 },
   section: {
     fontFamily: Fonts.monoMedium,

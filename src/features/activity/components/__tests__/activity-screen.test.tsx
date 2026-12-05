@@ -17,7 +17,11 @@ import { LabsError, type LabsSnapshot } from '@/shared/labs/types';
 import { buildActivityView, type ActivityInput, type PlanTargets } from '../../hooks/use-activity';
 import { ActivityScreen, sourceLine } from '../activity-screen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: jest.fn(),
+  useLocalSearchParams: jest.fn(() => ({})),
+}));
 jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
@@ -458,7 +462,7 @@ describe('the screen', () => {
   });
 
   test('AC 7 an empty week keeps the layout with dashes and no bars', async () => {
-    await mount(new FakeSource({ scenario: 'empty' }));
+    await mount(new FakeSource({ scenario: 'empty' }), labsRepo(), <ActivityScreen os="android" />);
     await ready();
 
     expectTexts('No sessions in the last 7 days', 'No steps in the last 7 days');

@@ -1,10 +1,12 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { sourceName } from '@/shared/health-blocked/blocked-view';
+import { BlockedView, sourceName } from '@/shared/health-blocked/blocked-view';
+import { useSettingsLink } from '@/shared/health-blocked/use-health-access';
+import { useHealthRepository } from '@/shared/health/repository-context';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 
@@ -23,9 +25,26 @@ export function sourceLine(os: string, syncedAt: number, now: number): string {
   return `${sourceName(os).toUpperCase()} · SYNCED ${age} ›`;
 }
 
-export function ActivityScreen({ os = Platform.OS }: { os?: string }): ReactElement {
-  'use no memo'; // a kept SourceLine element would skip the clock read inside it
+function partialLine(os: string, types: number): string {
+  return `${sourceName(os).toUpperCase()} · ${os === 'ios' ? 'NO SLEEP DATA' : `${types} OF 4 TYPES`}`;
+}
+
+// u11 repoints this one place.
+const openManage = () => router.push('/connect');
+
+// Dev renders may force iOS copy; a release build never does.
+function useOs(forced: string | undefined): string {
+  const params = useLocalSearchParams<{ platform?: string }>();
+  return forced ?? (__DEV__ && params.platform === 'ios' ? 'ios' : Platform.OS);
+}
+
+export function ActivityScreen(props: { os?: string }): ReactElement {
+  'use no memo'; // a kept element would skip the clock and last-data reads inside it
+  const os = useOs(props.os);
   const state = useActivity();
+  const repository = useHealthRepository();
+  const settings = useSettingsLink();
+  const colors = useColors();
   switch (state.status) {
     case 'loading':
       return (
@@ -36,22 +55,47 @@ export function ActivityScreen({ os = Platform.OS }: { os?: string }): ReactElem
     case 'error':
       return (
         <Frame>
+          <SourceLine text={`${sourceName(os).toUpperCase()} ›`} color={colors.muted} dot={colors.muted} />
           <View style={styles.message}>
             <MessageBlock text={state.message} action="Try again" onPress={state.retry} />
           </View>
         </Frame>
       );
     case 'empty':
-    case 'ready':
+    case 'ready': {
+      // HealthKit hides denial, so an empty iOS read may mean no access.
+      if (os === 'ios' && state.nothingSeen) {
+        return (
+          <BlockedView
+            kind="noData"
+            os={os}
+            lastData={repository.getLastDataDate()}
+            onPrimary={settings.open}
+            onSecondary={() => {
+              settings.clear();
+              state.refresh();
+            }}
+            secondaryDisabled={state.refreshing}
+            onSource={openManage}
+            notice={settings.failed ? "Couldn't open Settings. Try again." : undefined}
+          />
+        );
+      }
+      const { noSleep } = state.view;
       return (
         <Frame>
-          <SourceLine os={os} syncedAt={state.syncedAt} />
+          {noSleep ? (
+            <SourceLine text={partialLine(os, noSleep.types)} color={STATUS_COLOR.excellent} />
+          ) : (
+            <SyncedLine os={os} syncedAt={state.syncedAt} />
+          )}
           <WeekPlan letters={state.view.letters} rows={state.view.plan} />
-          <MetricSection view={state.view} />
+          <MetricSection view={state.view} os={os} />
           <SessionList rows={state.view.sessions} />
           <Text style={styles.footer}>{FOOTER}</Text>
         </Frame>
       );
+    }
   }
 }
 
@@ -70,14 +114,17 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function SourceLine({ os, syncedAt }: { os: string; syncedAt: number }) {
+function SyncedLine({ os, syncedAt }: { os: string; syncedAt: number }) {
   'use no memo'; // the compiler would freeze the device clock read below
   const colors = useColors();
-  const line = sourceLine(os, syncedAt, new Date().getTime());
+  return <SourceLine text={sourceLine(os, syncedAt, new Date().getTime())} color={colors.muted} />;
+}
+
+function SourceLine({ text, color, dot = STATUS_COLOR.excellent }: { text: string; color: string; dot?: string }) {
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={line} onPress={() => router.push('/connect')} style={styles.source}>
-      <View style={[styles.dot, { backgroundColor: STATUS_COLOR.excellent }]} />
-      <Text style={[styles.sourceText, { color: colors.muted }]}>{line}</Text>
+    <Pressable accessibilityRole="link" accessibilityLabel={text} onPress={openManage} style={styles.source}>
+      <View style={[styles.dot, { backgroundColor: dot }]} />
+      <Text style={[styles.sourceText, { color }]}>{text}</Text>
     </Pressable>
   );
 }

@@ -117,3 +117,11 @@ test('u9 AC 12 the Done states, and the iOS import on the long history', () => {
     flags: { network: 'online', health: 'importing', history: 'long' },
   });
 });
+
+test('u10 AC 11 the partial and iOS no-data states resolve to Activity', () => {
+  const online = { network: 'online' };
+  const route = { pathname: '/activity', params: { platform: 'ios' } };
+  expect(resolveScenario('activity-no-sleep', true)).toEqual({ route: '/activity', flags: { ...online, health: 'noSleep' } });
+  expect(resolveScenario('activity-no-sleep-ios', true)).toEqual({ route, flags: { ...online, health: 'noSleep' } });
+  expect(resolveScenario('activity-ios-nodata', true)).toEqual({ route, flags: { ...online, health: 'empty' } });
+});

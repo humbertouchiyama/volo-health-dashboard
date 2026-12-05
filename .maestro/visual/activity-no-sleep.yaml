@@ -1,0 +1,13 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/activity-no-sleep
+- extendedWaitUntil:
+    visible: "THIS WEEK'S PLAN"
+    timeout: 180000
+- tapOn: "Sleep"
+- extendedWaitUntil:
+    visible: "No data"
+    timeout: 30000
+- waitForAnimationToEnd
