@@ -5,52 +5,63 @@ import { Fonts, useColors } from '@/constants/theme';
 import { sourceName } from '@/shared/health-blocked/blocked-view';
 
 import { useConnect } from '../hooks/use-connect';
+import { ChooseDataScreen } from './choose-data-screen';
 import { IntroRings } from './intro-rings';
 import { StepHeader } from './step-header';
 
 export function ConnectScreen() {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { os, phase, connect, skip } = useConnect();
-  const source = sourceName(os);
-  const requesting = phase === 'requesting';
-  const label = `Connect ${source}`;
+  const connect = useConnect();
+  const { os, step, skip } = connect;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
-      <StepHeader step={1} onSkip={skip} />
-      <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
-        showsVerticalScrollIndicator={false}>
-        <IntroRings source={os === 'ios' ? 'HEALTH' : 'HC'} />
-        <Text style={[styles.step, { color: colors.muted }]}>STEP 1 OF 4 · {source.toUpperCase()}</Text>
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.fg }]}>
-          {"Your blood says where you stand. Your days say how you'll move."}
-        </Text>
-        <Text style={[styles.body, { color: colors.textBody }]}>
-          {`Connect ${source} so Volo can tie your steps, workouts, heart rate and sleep to your VOLO™ Scores, and build a weekly plan around the areas that need it.`}
-        </Text>
-        <View style={styles.spacer} />
-        <View style={styles.notes}>
-          <Note mark="R" text={`Read only. Volo never writes to ${source}.`} />
-          <Note mark="C" text="You choose each data type, and can change it any time." />
-        </View>
-        {phase === 'failed' && (
-          <Text accessibilityRole="alert" style={[styles.failure, { color: colors.warn }]}>
-            {`Couldn't open ${source}. Try again.`}
-          </Text>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityState={{ disabled: requesting }}
-          disabled={requesting}
-          onPress={connect}
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight }, (pressed || requesting) && styles.dim]}>
-          <Text style={[styles.buttonLabel, { color: colors.onAccent }]}>{label}</Text>
-        </Pressable>
-      </ScrollView>
+      <StepHeader step={step === 'intro' ? 1 : 2} onSkip={skip} />
+      {step === 'intro' && <Intro os={os} onContinue={connect.choose} />}
+      {step === 'choose' && (
+        <ChooseDataScreen
+          os={os}
+          selected={connect.selected}
+          phase={connect.phase}
+          onToggle={connect.toggle}
+          onContinue={connect.connect}
+        />
+      )}
     </View>
+  );
+}
+
+function Intro({ os, onContinue }: { os: string; onContinue(): void }) {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const source = sourceName(os);
+  const label = `Continue with ${source}`;
+
+  return (
+    <ScrollView
+      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}
+      showsVerticalScrollIndicator={false}>
+      <IntroRings source={os === 'ios' ? 'HEALTH' : 'HC'} />
+      <Text style={[styles.step, { color: colors.muted }]}>STEP 1 OF 4 · {source.toUpperCase()}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.fg }]}>
+        {"Your blood shows where you stand. Your days show where you're heading."}
+      </Text>
+      <Text style={[styles.body, { color: colors.textBody }]}>
+        {`Link ${source} so Volo can line up your steps, workouts, heart rate and sleep with your VOLO Scores, and build a weekly plan around the areas that need it.`}
+      </Text>
+      <View style={styles.spacer} />
+      <View style={styles.notes}>
+        <Note mark="01" text={`Read only. Volo never writes to ${source}.`} />
+        <Note mark="02" text="You choose each data type, and can change it any time." />
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        onPress={onContinue}
+        style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight }, pressed && styles.dim]}>
+        <Text style={[styles.buttonLabel, { color: colors.onAccent }]}>{label}</Text>
+      </Pressable>
+    </ScrollView>
   );
 }
 
@@ -74,9 +85,8 @@ const styles = StyleSheet.create({
   spacer: { flex: 1, minHeight: 24 },
   notes: { gap: 10 },
   note: { flexDirection: 'row', gap: 10 },
-  mark: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5 },
+  mark: { width: 22, fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5 },
   noteText: { flexShrink: 1, fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
-  failure: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19, marginTop: 16, marginBottom: -12 },
   button: { height: 52, borderRadius: 6, marginTop: 22, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: Fonts.medium, fontSize: 16 },
   dim: { opacity: 0.6 },

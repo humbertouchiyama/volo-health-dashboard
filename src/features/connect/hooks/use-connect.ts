@@ -6,10 +6,13 @@ import { Platform } from 'react-native';
 import { useHealthAccess } from '@/shared/health-blocked/use-health-access';
 import type { HealthRepository } from '@/shared/health/health-repository';
 import { useHealthRepository } from '@/shared/health/repository-context';
-import type { HistoryType } from '@/shared/health/types';
+import { HEALTH_DATA_TYPES, type HealthAccess, type HealthDataType, type HistoryType } from '@/shared/health/types';
 import { useActiveScenario } from '@/shared/visual/scenario';
 
-export type ConnectPhase = 'idle' | 'requesting' | 'failed';
+export type ConnectTypeId = 'steps' | 'workouts' | 'heartRate' | 'restingHeartRate' | 'sleep' | 'vo2Max';
+export type ConnectType = { id: ConnectTypeId; label: string; use: string; reads: HealthDataType[] };
+export type ConnectStep = 'intro' | 'choose' | 'declined';
+export type ConnectPhase = 'idle' | 'requesting';
 export type ImportRow = { id: HistoryType; label: string } & (
   | { status: 'queued' }
   | { status: 'reading' }
@@ -17,32 +20,94 @@ export type ImportRow = { id: HistoryType; label: string } & (
   | { status: 'missing'; summary: 'NO DATA' | 'NOT SHARED' | 'NOT READ' }
 );
 
-export function useConnect(): { os: string; phase: ConnectPhase; connect(): void; skip(): void } {
+// The Choose data rows, in artboard order (u8 spec "The change").
+export const CONNECT_TYPES: ConnectType[] = [
+  { id: 'steps', label: 'Steps', use: 'ACTIVITY · DAILY GOAL', reads: ['steps'] },
+  { id: 'workouts', label: 'Workouts', use: 'WEEKLY PLAN · LIVER · METABOLIC', reads: ['workouts', 'distance'] },
+  { id: 'heartRate', label: 'Heart rate', use: 'HEART · LUNG TRENDS', reads: ['heartRate'] },
+  { id: 'restingHeartRate', label: 'Resting heart rate', use: 'HEART TREND', reads: ['restingHeartRate'] },
+  { id: 'sleep', label: 'Sleep', use: 'BRAIN · RECOVERY', reads: ['sleep'] },
+  { id: 'vo2Max', label: 'VO₂ max', use: 'HEART · LONGEVITY', reads: ['vo2Max'] },
+];
+
+// Dev renders may force iOS copy; a release build never does (u8 AC 13).
+function useOs(): string {
+  const params = useLocalSearchParams<{ platform?: string }>();
+  return __DEV__ && params.platform === 'ios' ? 'ios' : Platform.OS;
+}
+
+function useInitialStep(): ConnectStep {
+  const params = useLocalSearchParams<{ step?: string }>();
+  return __DEV__ && (params.step === 'choose' || params.step === 'declined') ? params.step : 'intro';
+}
+
+export function useConnect(): {
+  os: string;
+  step: ConnectStep;
+  phase: ConnectPhase;
+  selected: ReadonlySet<ConnectTypeId>;
+  choose(): void;
+  toggle(id: ConnectTypeId): void;
+  connect(): void;
+  retry(): void;
+  openSettings(): void;
+  continueWithout(): void;
+  skip(): void;
+} {
   const repository = useHealthRepository();
   const queryClient = useQueryClient();
-  const params = useLocalSearchParams<{ platform?: string }>();
-  const os: string = __DEV__ && params.platform === 'ios' ? 'ios' : Platform.OS;
+  const os = useOs();
+  const initialStep = useInitialStep();
+  const [step, setStep] = useState<ConnectStep>(initialStep);
+  const [selected, setSelected] = useState<ReadonlySet<ConnectTypeId>>(() => new Set(CONNECT_TYPES.map((type) => type.id)));
   const [phase, setPhase] = useState<ConnectPhase>('idle');
   const requesting = useRef(false);
-  const exit = useExit();
+  const { exit, hasLeft } = useExit();
 
   const request = async () => {
     if (requesting.current) return;
+    const types =
+      os === 'ios'
+        ? [...HEALTH_DATA_TYPES]
+        : HEALTH_DATA_TYPES.filter((type) => CONNECT_TYPES.some((row) => selected.has(row.id) && row.reads.includes(type)));
+    if (types.length === 0) return;
     requesting.current = true;
     setPhase('requesting');
-    let granted: boolean;
+    let access: HealthAccess | null;
     try {
-      granted = (await repository.requestAccess()).status === 'granted';
+      access = await repository.requestAccess(types);
     } catch {
-      requesting.current = false;
-      setPhase('failed');
-      return;
+      access = null;
     }
     void queryClient.resetQueries({ queryKey: ['health'] });
-    exit(() => (granted ? router.replace('/importing') : router.dismissTo('/activity')));
+    requesting.current = false;
+    if (hasLeft()) return;
+    setPhase('idle');
+    if (access?.status === 'granted') exit(() => router.replace('/importing'));
+    else if (access === null || access.status === 'denied') setStep('declined');
+    else exit(() => router.dismissTo('/activity'));
   };
 
-  return { os, phase, connect: () => void request(), skip: () => exit(() => router.dismissTo('/activity')) };
+  const toggle = (id: ConnectTypeId) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  return {
+    os,
+    step,
+    phase,
+    selected,
+    choose: () => setStep('choose'),
+    toggle,
+    connect: () => void request(),
+    retry: () => setStep('choose'),
+    openSettings: () => void repository.openSettings().catch(() => {}),
+    continueWithout: () => exit(() => router.dismissTo('/')),
+    skip: () => exit(() => router.dismissTo('/activity')),
+  };
 }
 
 const IMPORTS: { id: HistoryType; label: string }[] = [
@@ -62,12 +127,13 @@ const FOUND: Record<HistoryType, (count: number) => string> = {
   vo2Max: () => '1 VALUE',
 };
 
-export function useImport(): { rows: ImportRow[]; leave(to: '/' | '/activity'): void } {
+export function useImport(): { os: string; rows: ImportRow[]; leave(to: '/' | '/activity'): void } {
   const repository = useHealthRepository();
+  const os = useOs();
   const queryClient = useQueryClient();
   const [rows, setRows] = useState<ImportRow[]>(() => IMPORTS.map((item) => ({ ...item, status: 'queued' })));
   const started = useRef(false);
-  const exit = useExit();
+  const { exit } = useExit();
   const leave = useCallback((to: '/' | '/activity') => exit(() => router.dismissTo(to)), [exit]);
 
   useEffect(() => {
@@ -82,7 +148,7 @@ export function useImport(): { rows: ImportRow[]; leave(to: '/' | '/activity'): 
     });
   }, [repository, queryClient, leave]);
 
-  return { rows, leave };
+  return { os, rows, leave };
 }
 
 // False: no access, nothing was read.
@@ -112,7 +178,7 @@ async function readRow(repository: HealthRepository, item: (typeof IMPORTS)[numb
 }
 
 // One way out per screen: a late answer never navigates after the user left (AC 8).
-function useExit(): (navigate: () => void) => void {
+function useExit(): { exit(navigate: () => void): void; hasLeft(): boolean } {
   const left = useRef(false);
   useEffect(() => {
     left.current = false;
@@ -120,11 +186,13 @@ function useExit(): (navigate: () => void) => void {
       left.current = true;
     };
   }, []);
-  return useCallback((navigate: () => void) => {
+  const exit = useCallback((navigate: () => void) => {
     if (left.current) return;
     left.current = true;
     navigate();
   }, []);
+  const hasLeft = useCallback(() => left.current, []);
+  return { exit, hasLeft };
 }
 
 let launchDecided = false; // once per process, memory only

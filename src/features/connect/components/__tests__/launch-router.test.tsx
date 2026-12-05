@@ -76,7 +76,9 @@ test('AC 2 AC 7 AC 11 from the blocked tab on iOS, connecting imports, lands on 
   await fireEvent.press(screen.getByRole('button', { name: 'Connect Apple Health' }));
   await settle();
   expect(app.getPathname()).toBe('/connect');
-  await fireEvent.press(screen.getByRole('button', { name: 'Connect Apple Health' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue with Apple Health' }));
+  await settle();
+  await fireEvent.press(screen.getByRole('button', { name: 'Continue to Apple Health' }));
   await settle();
   await settle();
   expect(app.getPathname()).toBe('/');
