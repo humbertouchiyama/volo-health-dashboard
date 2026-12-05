@@ -17,7 +17,6 @@ import { TodayHeader, TodayIntro } from './today-header';
 import { TodayLoading, TodayMessage, TodayOffline } from './today-states';
 
 const FINE_PRINT = '#7A7C84';
-const PEER_LINE = '#5C5F68';
 
 const openAge = () => router.push('/age');
 const openArea = (id: AreaId) => router.push(`/area/${id}`);
@@ -81,11 +80,11 @@ function TodayReady({ model }: { model: TodayModel }) {
         <View style={styles.legend}>
           <LegendItem label={formatDayMonth(test.drawnOn).toUpperCase()} color={colors.fg} />
           {before && <LegendItem label={formatDayMonth(before.drawnOn).toUpperCase()} color={colors.muted} dashed />}
-          <LegendItem label="PEER AVG" color={PEER_LINE} dashed />
+          <Text style={[styles.legendLabel, { color: colors.muted }]}>TAP AN AREA TO INSPECT</Text>
         </View>
         {movers.length > 0 && (
           <View style={styles.movers}>
-            <Text style={[styles.section, { color: colors.muted, borderBottomColor: colors.line }]}>Moved since last test</Text>
+            <Text style={[styles.section, { color: colors.muted, borderBottomColor: colors.line }]}>{`Biggest changes since ${previousMonth}`}</Text>
             {movers.map(({ area, why }) => (
               <Mover key={area.id} area={area} why={why} />
             ))}
@@ -139,7 +138,7 @@ function LegendItem({ label, color, dashed = false }: { label: string; color: st
   return (
     <View style={styles.legendItem}>
       <Svg width={16} height={2}>
-        <Path d="M0 1H16" stroke={color} strokeWidth={1} strokeDasharray={dashed ? [3, 1.5] : undefined} />
+        <Path d="M0 1H16" stroke={color} strokeWidth={dashed ? 1 : 1.5} strokeDasharray={dashed ? [3, 1.5] : undefined} />
       </Svg>
       <Text style={[styles.legendLabel, { color: colors.muted }]}>{label}</Text>
     </View>
@@ -188,7 +187,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    marginTop: 1,
+    marginTop: 2,
     marginHorizontal: 20,
     paddingVertical: 12,
     paddingLeft: 14,
@@ -201,7 +200,7 @@ const styles = StyleSheet.create({
   panelDelta: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
   open: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
   openLabel: { fontFamily: Fonts.regular, fontSize: 14 },
-  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingHorizontal: 20, paddingTop: 11.5, paddingBottom: 18 },
+  legend: { flexDirection: 'row', justifyContent: 'center', gap: 18, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 18 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   legendLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
   movers: { paddingHorizontal: 20 },

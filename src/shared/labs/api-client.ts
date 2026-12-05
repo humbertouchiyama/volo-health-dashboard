@@ -134,6 +134,7 @@ function marker(v: unknown, tests: number): Marker {
   return {
     id: str(o.id),
     name: str(o.name),
+    description: str(o.description),
     unit: str(o.unit),
     optimalLow: o.optimalLow === null ? null : num(o.optimalLow),
     optimalHigh: num(o.optimalHigh),
@@ -203,6 +204,7 @@ export function parseLabsReport(body: string): LabsReport {
       scoresNote: str(summary.scoresNote),
       ageNote: str(summary.ageNote),
       biggestLever: str(summary.biggestLever),
+      firstInsight: str(summary.firstInsight),
     },
     plan: {
       stepGoal: num(plan.stepGoal),

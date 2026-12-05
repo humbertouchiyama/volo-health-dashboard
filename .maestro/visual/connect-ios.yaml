@@ -4,9 +4,9 @@ appId: dev.practice.healthdashboard
 # render.sh clears app data and sets the Metro host before this flow.
 - openLink: healthdashboard://visual/connect-ios
 - extendedWaitUntil:
-    visible: "Your blood says where you stand.*"
+    visible: "Your blood shows where.*"
     timeout: 180000
 - extendedWaitUntil:
-    visible: "Connect Apple Health"
+    visible: "Continue with Apple Health"
     timeout: 30000
 - waitForAnimationToEnd

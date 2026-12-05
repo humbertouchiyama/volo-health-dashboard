@@ -5,7 +5,8 @@ import { Fonts, StatusColors, useColors } from '@/constants/theme';
 
 import type { MarkerView } from '../hooks/use-labs';
 
-export const OPTIMAL_BAND = '#2F5A41';
+export const OPTIMAL_BAND = '#3E7A57';
+const HISTORY_BAND = '#2F5A41';
 
 type Props = { marker: MarkerView; open: boolean; onToggle(): void; onArea(id: string): void };
 
@@ -30,7 +31,7 @@ export function MarkerRow({ marker, open, onToggle, onArea }: Props) {
         </View>
         <View style={styles.bar}>
           <View style={[styles.track, { backgroundColor: colors.lineStrong }]} />
-          <View style={[styles.band, { left: `${bar.bandLeft}%`, width: `${bar.bandWidth}%` }]} />
+          <View testID="labs-band" style={[styles.band, { left: `${bar.bandLeft}%`, width: `${bar.bandWidth}%` }]} />
           <View style={[styles.mark, { left: `${bar.mark}%`, backgroundColor: color }]} />
         </View>
         <View style={styles.legend}>
@@ -43,6 +44,7 @@ export function MarkerRow({ marker, open, onToggle, onArea }: Props) {
       </Pressable>
       {open && (
         <View style={styles.detail}>
+          <Text style={[styles.description, { color: colors.textBody }]}>{marker.description}</Text>
           <History chart={marker.chart} color={color} />
           <View style={styles.chips}>
             {marker.areas.map((area) => (
@@ -67,9 +69,9 @@ export function MarkerRow({ marker, open, onToggle, onArea }: Props) {
 function History({ chart, color }: { chart: MarkerView['chart']; color: string }) {
   const colors = useColors();
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={chart.label}>
-      <Svg width="100%" height={64} viewBox="0 0 350 64">
-        <Rect x={0} y={chart.bandY} width={350} height={chart.bandHeight} fill={OPTIMAL_BAND} fillOpacity={0.25} />
+    <View accessible accessibilityRole="image" accessibilityLabel={chart.label} style={styles.history}>
+      <Svg width="100%" height={68} viewBox="0 0 350 68">
+        <Rect testID="labs-history-band" x={0} y={chart.bandY} width={350} height={chart.bandHeight} fill={HISTORY_BAND} fillOpacity={0.25} />
         <Polyline
           points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')}
           fill="none"
@@ -90,7 +92,7 @@ function History({ chart, color }: { chart: MarkerView['chart']; color: string }
           />
         ))}
         {chart.points.map((p) => (
-          <SvgText key={p.label + p.x} x={p.x} y={62} textAnchor="middle" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
+          <SvgText key={p.label + p.x} x={p.x} y={65} textAnchor="middle" fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
             {p.label}
           </SvgText>
         ))}
@@ -114,8 +116,10 @@ const styles = StyleSheet.create({
   mark: { position: 'absolute', top: 0, width: 2, height: 10, marginLeft: -1 },
   legend: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 8 },
   detail: { paddingBottom: 16 },
+  description: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19.5, marginBottom: 10 },
+  history: { marginBottom: -4 }, // room for the lower labels (spec u5)
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
-  chip: { paddingVertical: 5, paddingHorizontal: 8, borderWidth: 1, borderRadius: 3 },
+  chip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderRadius: 3 },
   chipLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.44 },
   pressed: { opacity: 0.7 },
 });

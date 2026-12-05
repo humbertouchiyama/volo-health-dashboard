@@ -10,7 +10,10 @@ import { StatusColors, useColors } from '@/constants/theme';
 import { FakeSource } from '@/shared/health/fake-source';
 import type { HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
-import type { HealthAccess, HistoryType, RepositoryResult } from '@/shared/health/types';
+import type { HealthAccess, HistoryType, PastData, RepositoryResult } from '@/shared/health/types';
+import { FIXTURE } from '@/shared/labs/fixtures';
+import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { setActiveScenario } from '@/shared/visual/scenario';
 
 import { LaunchGate, resetLaunchGate } from '../../hooks/use-connect';
@@ -52,13 +55,17 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function mount(ui: ReactElement, repository: HealthRepository = repo()) {
+const labsStub = (): LabsRepository => ({ getReport: jest.fn(async () => ({ source: 'network' as const, report: FIXTURE, savedAt: '' })) });
+
+async function mount(ui: ReactElement, repository: HealthRepository = repo(), labs: LabsRepository = labsStub()) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   const reset = jest.spyOn(client, 'resetQueries');
   const wrap = (node: ReactElement) => (
     <QueryClientProvider client={client}>
-      <HealthRepositoryProvider repository={repository}>{node}</HealthRepositoryProvider>
+      <LabsRepositoryProvider repository={labs}>
+        <HealthRepositoryProvider repository={repository}>{node}</HealthRepositoryProvider>
+      </LabsRepositoryProvider>
     </QueryClientProvider>
   );
   const view = await render(wrap(ui));
@@ -82,27 +89,55 @@ describe('AC 1 the intro', () => {
 
     for (const text of [
       `STEP 1 OF 4 · ${source.toUpperCase()}`,
-      "Your blood says where you stand. Your days say how you'll move.",
-      `Connect ${source} so Volo can tie your steps, workouts, heart rate and sleep to your VOLO™ Scores, and build a weekly plan around the areas that need it.`,
+      "Your blood shows where you stand. Your days show where you're heading.",
+      `Link ${source} so Volo can line up your steps, workouts, heart rate and sleep with your VOLO Scores, and build a weekly plan around the areas that need it.`,
+      '01',
       `Read only. Volo never writes to ${source}.`,
+      '02',
       'You choose each data type, and can change it any time.',
     ]) {
       expect(screen.getByText(text)).toBeOnTheScreen();
     }
-    expect(button(`Connect ${source}`)).toBeEnabled();
+    expect(button(`Continue with ${source}`)).toBeEnabled();
     expect(button('Not now')).toBeOnTheScreen();
     expect(screen.getByLabelText('Step 1 of 4')).toBeOnTheScreen();
+  });
+
+  test('AC 1 intro copy and Continue opens Choose without a request', async () => {
+    const requestAccess = jest.fn();
+    await mount(<ConnectRoute />, repo({ requestAccess }));
+    expect(screen.getByText("Your blood shows where you stand. Your days show where you're heading.")).toBeOnTheScreen();
+    expect(screen.getByText('01')).toBeOnTheScreen();
+
+    await press('Continue with Health Connect');
+
+    expect(screen.getByText('What Volo will read')).toBeOnTheScreen();
+    expect(requestAccess).not.toHaveBeenCalled();
+    expect(navigations()).toBe(0);
   });
 
   test('?platform=ios forces the iOS copy in dev only', async () => {
     jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
     const dev = await mount(<ConnectRoute />);
-    expect(button('Connect Apple Health')).toBeOnTheScreen();
+    expect(button('Continue with Apple Health')).toBeOnTheScreen();
     await dev.view.unmount();
 
     jest.replaceProperty(globalThis as unknown as { __DEV__: boolean }, '__DEV__', false);
     await mount(<ConnectRoute />);
-    expect(button('Connect Health Connect')).toBeOnTheScreen();
+    expect(button('Continue with Health Connect')).toBeOnTheScreen();
+  });
+
+  test('AC 13 __DEV__ false ignores platform=ios', async () => {
+    const dev = globalThis as unknown as { __DEV__: boolean };
+    const was = dev.__DEV__;
+    dev.__DEV__ = false;
+    try {
+      jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+      await mount(<ConnectRoute />);
+      expect(button('Continue with Health Connect')).toBeOnTheScreen();
+    } finally {
+      dev.__DEV__ = was;
+    }
   });
 });
 
@@ -112,52 +147,36 @@ describe('AC 2 AC 3 connecting', () => {
     const requestAccess = jest.fn(() => answer.promise);
     const { reset } = await mount(<ConnectRoute />, repo({ requestAccess }));
 
-    await press('Connect Health Connect');
-    expect(button('Connect Health Connect')).toBeDisabled();
-    await press('Connect Health Connect');
+    await press('Continue with Health Connect');
+    await press('Continue to Health Connect');
+    expect(button('Continue to Health Connect')).toBeDisabled();
+    await press('Continue to Health Connect');
     expect(requestAccess).toHaveBeenCalledTimes(1);
     expect(navigations()).toBe(0);
 
-    await act(async () => answer.resolve({ status: 'granted', types: ['steps'] }));
+    await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
     expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expect(router.replace).toHaveBeenCalledWith('/importing');
     expect(navigations()).toBe(1);
   });
 
-  test.each(['denied', 'notInstalled', 'updateRequired', 'unsupported'] as const)(
+  test.each(['notInstalled', 'updateRequired', 'unsupported'] as const)(
     '%s resets and goes to the activity tab',
     async (status) => {
       const { reset } = await mount(<ConnectRoute />, repo({ requestAccess: answering({ status }) }));
 
-      await press('Connect Health Connect');
+      await press('Continue with Health Connect');
+      await press('Continue to Health Connect');
 
       await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/activity'));
       expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
       expect(navigations()).toBe(1);
     },
   );
-
-  test('AC 16 a rejection stays with our line, and pressing again retries', async () => {
-    const requestAccess = jest.fn((): Promise<HealthAccess> => Promise.reject(new Error('MARKER')));
-    await mount(<ConnectRoute />, repo({ requestAccess }));
-
-    await press('Connect Health Connect');
-
-    expect(await screen.findByText("Couldn't open Health Connect. Try again.")).toBeOnTheScreen();
-    expect(screen.queryByText(/MARKER/)).toBeNull();
-    expect(navigations()).toBe(0);
-    expect(button('Connect Health Connect')).toBeEnabled();
-
-    requestAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
-    await press('Connect Health Connect');
-
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/importing'));
-    expect(requestAccess).toHaveBeenCalledTimes(2);
-  });
 });
 
-describe('AC 4 AC 8 leaving the intro', () => {
+describe('AC 4 AC 8 AC 11 leaving the intro', () => {
   test('Not now goes to activity without asking', async () => {
     const requestAccess = jest.fn();
     await mount(<ConnectRoute />, repo({ requestAccess }));
@@ -169,13 +188,26 @@ describe('AC 4 AC 8 leaving the intro', () => {
     expect(navigations()).toBe(1);
   });
 
+  test('AC 11 Not now on Choose goes to /activity with no request', async () => {
+    const requestAccess = jest.fn();
+    await mount(<ConnectRoute />, repo({ requestAccess }));
+    await press('Continue with Health Connect');
+
+    await press('Not now');
+
+    expect(router.dismissTo).toHaveBeenCalledWith('/activity');
+    expect(requestAccess).not.toHaveBeenCalled();
+    expect(navigations()).toBe(1);
+  });
+
   test('an answer after Not now never navigates', async () => {
     const answer = deferred<HealthAccess>();
     await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
-    await press('Connect Health Connect');
+    await press('Continue with Health Connect');
+    await press('Continue to Health Connect');
 
     await press('Not now');
-    await act(async () => answer.resolve({ status: 'granted', types: ['steps'] }));
+    await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
     expect(navigations()).toBe(1);
     expect(router.replace).not.toHaveBeenCalled();
@@ -184,7 +216,8 @@ describe('AC 4 AC 8 leaving the intro', () => {
   test('an answer after unmount never navigates', async () => {
     const answer = deferred<HealthAccess>();
     const { view } = await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
-    await press('Connect Health Connect');
+    await press('Continue with Health Connect');
+    await press('Continue to Health Connect');
 
     await view.unmount();
     await act(async () => answer.resolve({ status: 'denied' }));
@@ -253,9 +286,10 @@ describe('AC 5 AC 6 importing', () => {
     expect(navigations()).toBe(0);
   });
 
-  test('AC 7 finished rows, then one reset and one trip to Today', async () => {
+  test('u9 AC 1 finished rows, then one reset and one replace with Done', async () => {
     const counts = heldCounts();
-    const { reset } = await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    const requestPastData = jest.fn();
+    const { reset } = await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestPastData }));
     await flush();
 
     await counts.answer('steps', ok(12));
@@ -273,8 +307,10 @@ describe('AC 5 AC 6 importing', () => {
     expect(row('vo2Max').texts).toEqual(['VO₂ max', '1 VALUE']);
     expect(reset).toHaveBeenCalledTimes(1);
     expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
-    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
+    expect(requestPastData).not.toHaveBeenCalled();
   });
 
   test('AC 6 a count of one is singular', async () => {
@@ -312,7 +348,8 @@ describe('AC 5 AC 6 importing', () => {
 
     await counts.answer('sleep', ok(2));
     await counts.answer('vo2Max', { status: 'empty' });
-    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(router.dismissTo).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
   });
 });
@@ -324,7 +361,8 @@ describe('AC 4 AC 8 leaving the import', () => {
   ])('%s leaves at once and late reads never navigate', async (name, to) => {
     const counts = heldCounts();
     const requestAccess = jest.fn();
-    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess }));
+    const requestPastData = jest.fn();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess, requestPastData }));
     await flush();
 
     await press(name);
@@ -334,6 +372,7 @@ describe('AC 4 AC 8 leaving the import', () => {
 
     expect(navigations()).toBe(1);
     expect(requestAccess).not.toHaveBeenCalled();
+    expect(requestPastData).not.toHaveBeenCalled();
   });
 
   test('reads that finish after unmount never navigate', async () => {
@@ -359,6 +398,45 @@ describe('AC 4 AC 8 leaving the import', () => {
   });
 });
 
+describe('u8 AC 12 importing copy by platform', () => {
+  test('AC 12 iOS importing copy', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(
+      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Continue in background' })).toBeNull();
+
+    await press('Explore while it finishes');
+
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(navigations()).toBe(1);
+  });
+
+  test('AC 12 Android unchanged', async () => {
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(screen.getByText("This runs on your phone. You can leave this screen; we'll finish in the background.")).toBeOnTheScreen();
+    expect(button('Continue in background')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Explore while it finishes' })).toBeNull();
+  });
+
+  test('AC 12 a release build ignores platform=ios', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    jest.replaceProperty(globalThis as unknown as { __DEV__: boolean }, '__DEV__', false);
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(button('Continue in background')).toBeOnTheScreen();
+  });
+});
+
 describe('AC 9 importing without access', () => {
   test.each<[string, () => Promise<HealthAccess>]>([
     ['denied', async () => ({ status: 'denied' })],
@@ -366,12 +444,81 @@ describe('AC 9 importing without access', () => {
     ['a failed check', () => Promise.reject(new Error('MARKER'))],
   ])('%s goes to activity and starts no read', async (_name, getAccess) => {
     const getHistoryCount = jest.fn();
-    await mount(<ImportingRoute />, repo({ getAccess, getHistoryCount }));
+    const requestPastData = jest.fn();
+    await mount(<ImportingRoute />, repo({ getAccess, getHistoryCount, requestPastData }));
 
     await waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith('/activity'));
     expect(getHistoryCount).not.toHaveBeenCalled();
+    expect(requestPastData).not.toHaveBeenCalled();
     expect(navigations()).toBe(1);
     expect(screen.queryByText(/MARKER/)).toBeNull();
+  });
+});
+
+describe('u9 AC 3 the import count window', () => {
+  const first = FIXTURE.tests[0].drawnOn;
+  const types = ['steps', 'workouts', 'heartRate', 'sleep', 'vo2Max'];
+  const counting = () => jest.fn(async (): Promise<Count> => ok(1));
+  const access = (pastData: PastData) => answering({ status: 'granted', types: ['steps'], pastData });
+  const sinces = (read: ReturnType<typeof counting>) =>
+    (read.mock.calls as unknown as [string, { since?: string }?][]).map(([type, options]) => [type, options?.since]);
+
+  test.each<[string, PastData, string | undefined]>([
+    ['ios', 'notOffered', first],
+    ['android', 'requested', first],
+    ['android', 'offered', undefined],
+    ['android', 'notOffered', undefined],
+  ])('%s %s passes since %s', async (os, pastData, since) => {
+    jest.replaceProperty(Platform, 'OS', os as 'ios');
+    const getHistoryCount = counting();
+    const requestPastData = jest.fn();
+    const labs = labsStub();
+
+    await mount(<ImportingRoute />, repo({ getAccess: access(pastData), getHistoryCount, requestPastData }), labs);
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, since]));
+    expect(labs.getReport).toHaveBeenCalledTimes(since ? 1 : 0);
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(navigations()).toBe(1);
+    expect(requestPastData).not.toHaveBeenCalled();
+  });
+
+  test('a rejected report counts without since and still finishes', async () => {
+    const getHistoryCount = counting();
+    const labs: LabsRepository = { getReport: () => Promise.reject(new Error('MARKER')) };
+
+    await mount(<ImportingRoute />, repo({ getAccess: access('requested'), getHistoryCount }), labs);
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, undefined]));
+    expect(router.replace).toHaveBeenCalledWith('/connected');
+    expect(screen.queryByText(/MARKER/)).toBeNull();
+  });
+
+  test('AC 1 a dev ?platform=ios is carried over to Done', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    const getHistoryCount = counting();
+
+    await mount(<ImportingRoute />, repo({ getHistoryCount }));
+    await flush();
+
+    expect(sinces(getHistoryCount)).toEqual(types.map((type) => [type, first]));
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/connected', params: { platform: 'ios' } });
+    expect(navigations()).toBe(1);
+  });
+
+  test('AC 2 leaving while the report is pending never reaches Done', async () => {
+    const answer = deferred<Awaited<ReturnType<LabsRepository['getReport']>>>();
+    jest.replaceProperty(Platform, 'OS', 'ios');
+
+    await mount(<ImportingRoute />, repo(), { getReport: () => answer.promise });
+    await press('Explore while it finishes');
+    await act(async () => answer.resolve({ source: 'network', report: FIXTURE, savedAt: '' }));
+    await flush();
+
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(navigations()).toBe(1);
   });
 });
 
@@ -389,7 +536,7 @@ describe('AC 13 first launch', () => {
   });
 
   test.each<[string, () => Promise<HealthAccess>]>([
-    ['granted', async () => ({ status: 'granted', types: ['steps'] })],
+    ['granted', async () => ({ status: 'granted', types: ['steps'], pastData: 'offered' })],
     ['unsupported', async () => ({ status: 'unsupported' })],
     ['a failed check', () => Promise.reject(new Error('MARKER'))],
   ])('%s never redirects', async (_name, getAccess) => {

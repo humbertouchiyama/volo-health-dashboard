@@ -18,12 +18,12 @@ type Mode = 'score' | 'age';
 const TRACK = '#24252A';
 const AVERAGE = '#5C5F68';
 const POTENTIAL = '#6E7078';
-const HEADROOM = '#3A3B40';
+const ROOM = '#62656E';
 const FINE_PRINT = '#7A7C84';
 const SHARE = 'M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5';
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
-const scoreAt = (score: number) => clamp((score - 140) / 140) * 100;
+const scoreAt = (score: number) => clamp((score - 130) / 150) * 100;
 const ageAt = (age: number) => clamp((age - 25) / 25) * 100;
 const percent = (value: number): DimensionValue => `${value}%`;
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
@@ -149,7 +149,7 @@ function scoreRow(area: AreaView) {
     from: scoreAt(area.score),
     to: scoreAt(area.potential),
     dot: scoreAt(area.score),
-    span: TRACK,
+    span: ROOM,
     potential: scoreAt(area.potential),
     value: String(area.score),
     delta: moved && { text: moved.label, color: moved.color },
@@ -198,6 +198,7 @@ function AreaRow({ area, mode, age }: { area: AreaView; mode: Mode; age: number 
         <View style={styles.track} />
         <View style={[styles.average, { left: percent(row.mid) }]} />
         <View
+          testID={`span-${area.id}`}
           style={[
             styles.span,
             { left: percent(Math.min(row.from, row.to)), width: percent(Math.abs(row.to - row.from)), backgroundColor: row.span },
@@ -223,7 +224,7 @@ function Legend({ mode }: { mode: Mode }) {
       ? [
           { label: 'YOUR SCORE', mark: styles.scoreMark },
           { label: 'POTENTIAL', mark: styles.potentialMark },
-          { label: 'HEADROOM', mark: styles.headroomMark },
+          { label: 'ROOM TO GAIN', mark: styles.roomMark },
         ]
       : [
           { label: 'YOUNGER', mark: styles.youngerMark },
@@ -233,7 +234,7 @@ function Legend({ mode }: { mode: Mode }) {
     <View style={[styles.legend, { borderTopColor: colors.line }]}>
       {items.map((item) => (
         <View key={item.label} style={styles.legendItem}>
-          <View style={item.mark} />
+          <View testID={`legend-${item.label}`} style={item.mark} />
           <Text style={[styles.legendLabel, { color: colors.muted }]}>{item.label}</Text>
         </View>
       ))}
@@ -285,7 +286,7 @@ const styles = StyleSheet.create({
   legendLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5 },
   scoreMark: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#E4E4E7' },
   potentialMark: { width: 9, height: 9, borderRadius: 5, borderWidth: 1, borderColor: POTENTIAL },
-  headroomMark: { width: 14, height: 3, backgroundColor: HEADROOM },
+  roomMark: { width: 14, height: 3, backgroundColor: ROOM },
   youngerMark: { width: 14, height: 3, backgroundColor: AGE_COLOR.younger },
   olderMark: { width: 14, height: 3, backgroundColor: AGE_COLOR.older },
   note: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21.7, marginTop: 23 },

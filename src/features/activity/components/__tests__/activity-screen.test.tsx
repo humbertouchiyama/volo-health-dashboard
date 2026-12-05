@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, type AppStateStatus } from 'react-native';
 
 import ActivityRoute from '@/app/(tabs)/activity';
 import { FakeSource } from '@/shared/health/fake-source';
@@ -17,7 +17,11 @@ import { LabsError, type LabsSnapshot } from '@/shared/labs/types';
 import { buildActivityView, type ActivityInput, type PlanTargets } from '../../hooks/use-activity';
 import { ActivityScreen, sourceLine } from '../activity-screen';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn() },
+  useFocusEffect: jest.fn(),
+  useLocalSearchParams: jest.fn(() => ({})),
+}));
 jest.mock('expo-linking', () => ({ openURL: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
@@ -61,15 +65,27 @@ const workout = (over: Partial<Workout>): Workout => ({
 });
 
 describe('buildActivityView with the design week', () => {
-  test('AC 1 the plan shows letters, filled days, totals and the FOR lines', async () => {
+  test('AC 1 the plan shows letters, hints, filled days, totals, goals and the FOR lines', async () => {
     const built = view(await week());
 
     expect(built.letters).toEqual(['F', 'S', 'S', 'M', 'T', 'W', 'T']);
     expect(built.plan?.map((row) => [row.name, row.done, row.goal, filledDays(row.filled), row.forLabel, row.tone])).toEqual([
       ['Zone 2 cardio', '95', '150 min', [1, 3, 7], 'FOR LIVER · METABOLIC', 'poor'],
-      ['Strength', '1', '2', [5], 'FOR LONGEVITY · METABOLIC', 'muted'],
-      ['Intervals', '0', '1', [], 'FOR HEART · LUNG', 'muted'],
+      ['Strength', '1', '2 sessions', [5], 'FOR LONGEVITY · METABOLIC', 'muted'],
+      ['Intervals', '0', '1 session', [], 'FOR HEART · LUNG', 'muted'],
     ]);
+    expect(built.plan?.map((row) => row.hint)).toEqual([
+      'Easy pace, you can still talk',
+      'Any full-body session',
+      'Short hard efforts with rests',
+    ]);
+  });
+
+  test('AC 1 the session goal is singular only at 1, whatever the plan row', async () => {
+    const [, strength, intervals] = TARGETS.plan;
+    const targets = { ...TARGETS, plan: [{ ...strength, goal: 1 }, { ...intervals, goal: 3 }] };
+
+    expect(view(await week(), { targets }).plan?.map((row) => row.goal)).toEqual(['1 session', '3 sessions']);
   });
 
   test('AC 1 a Marginal area colours the row unless another is Poor', async () => {
@@ -89,7 +105,7 @@ describe('buildActivityView with the design week', () => {
       kicker: 'STEPS TODAY',
       big: '6,482',
       unit: 'of 8,000',
-      link: 'NOT YET TIED TO A SCORE',
+      link: 'NOT USED IN YOUR SCORES',
       linked: false,
       sub: '7-day average 8,319 · 4 of 7 days over goal',
       values: [9810, 12034, 4120, 8265, 10102, 7421, 6482],
@@ -138,7 +154,7 @@ describe('buildActivityView with the design week', () => {
       link: 'LINKED TO BRAIN',
       linked: true,
       sub: 'Deep 1:35 · REM 1:35 · Light 3:27 · Awake 0:35',
-      axis: ['22:48', '02:24', '06:00'],
+      axis: ['10:48 PM', '2:24 AM', '6:00 AM'],
     });
     expect(sleep.segments).toHaveLength(15);
     expect(sleep.segments[0]).toEqual({ row: 'awake', from: 0, to: 8 / 432 });
@@ -170,7 +186,7 @@ describe('buildActivityView with the design week', () => {
     const { sessions } = view({ ...data, workouts: [...data.workouts].reverse() });
 
     expect(sessions.map((s) => [s.day, s.name, s.meta, s.tag, s.tone])).toEqual([
-      ['TODAY', 'Zone 2 ride', '45 min · avg 132 bpm · 22 min in zone', 'LIVER', 'poor'],
+      ['TODAY', 'Zone 2 ride', '45 min · avg 132 bpm · 22 min in Zone 2', 'LIVER', 'poor'],
       ['TUE', 'Strength, lower body', '50 min · 6 exercises', 'LONGEVITY', 'muted'],
       ['SUN', 'Easy run', '5.2 km · 31 min · avg 138 bpm', 'LIVER', 'poor'],
     ]);
@@ -185,7 +201,7 @@ describe('buildActivityView with the design week', () => {
     ];
 
     expect(view({ ...data, workouts }).sessions.map((s) => [s.name, s.meta, s.tag])).toEqual([
-      ['Intervals', '60 min · 5 min in zone', 'HEART'],
+      ['Intervals', '60 min · 5 min in Zone 2', 'HEART'],
       ['Yoga', '60 min', null],
       ['Workout', '20 min · 1 exercise', null],
     ]);
@@ -229,7 +245,7 @@ describe('buildActivityView with missing data', () => {
 
     expect(built.plan?.[0]).toMatchObject({ done: '—', filled: Array(7).fill(false) });
     expect(built.plan?.[1].done).toBe('1');
-    expect(built.sessions.map((s) => s.meta).join()).not.toContain('in zone');
+    expect(built.sessions.map((s) => s.meta).join()).not.toContain('in Zone 2');
   });
 
   test('AC 9 without the workouts grant Strength and Intervals show a dash', async () => {
@@ -274,12 +290,12 @@ describe('AC 14 dates and instants', () => {
     const { sleep } = view({ ...data, sleep: night(local(2026, 11, 2, 22, 48), local(2026, 11, 3, 6)) });
 
     expect(sleep.big).toBe('7:12');
-    expect(sleep.axis).toEqual(['22:48', '02:24', '06:00']);
+    expect(sleep.axis).toEqual(['10:48 PM', '2:24 AM', '6:00 AM']);
   });
 
   const DST: Record<string, [string, string]> = {
-    'Pacific/Auckland': ['6:12', '01:54'],
-    'America/Sao_Paulo': ['7:12', '02:24'],
+    'Pacific/Auckland': ['6:12', '1:54 AM'],
+    'America/Sao_Paulo': ['7:12', '2:24 AM'],
   };
   const expected = DST[process.env.TZ ?? ''];
   (expected ? test : test.skip)('AC 14 the night of 26 to 27 Sep 2026 counts real time', async () => {
@@ -287,10 +303,11 @@ describe('AC 14 dates and instants', () => {
     const { sleep } = view({ ...data, sleep: night(local(2026, 8, 26, 22, 48), local(2026, 8, 27, 6)) });
 
     expect(sleep.big).toBe(expected?.[0]);
-    expect(sleep.axis).toEqual(['22:48', expected?.[1], '06:00']);
+    expect(sleep.axis).toEqual(['10:48 PM', expected?.[1], '6:00 AM']);
   });
 });
 
+const NOTE = 'Filled squares are days with a session.';
 const FAILED = 'Something went wrong while reading your data. Nothing was changed. Try again.';
 const FOOTER = 'Plans are suggestions linked to your scores, not medical advice. Check with your doctor before changing how hard you train.';
 const SNAPSHOT: LabsSnapshot = { source: 'network', report: FIXTURE, savedAt: '2026-12-03T10:00:00.000Z' };
@@ -355,8 +372,16 @@ describe('the screen', () => {
     await ready();
 
     expect(screen.getByRole('header', { name: 'Activity' })).toBeOnTheScreen();
-    expectTexts("THIS WEEK'S PLAN", 'Zone 2 cardio', 'FOR LIVER · METABOLIC', '95', '/ 150 min', 'FOR HEART · LUNG');
-    expectTexts('STEPS TODAY', '6,482', 'of 8,000', 'NOT YET TIED TO A SCORE', '7-day average 8,319 · 4 of 7 days over goal');
+    expectTexts("THIS WEEK'S PLAN", 'Zone 2 cardio', 'FOR LIVER · METABOLIC', '95', '/ 150 min', '/ 2 sessions', '/ 1 session', 'FOR HEART · LUNG');
+    expectTexts('Easy pace, you can still talk', 'Any full-body session', 'Short hard efforts with rests', NOTE);
+    for (const label of [
+      /^Zone 2 cardio, Easy pace, you can still talk, 95 of 150 min,/,
+      /^Strength, Any full-body session, 1 of 2 sessions,/,
+      /^Intervals, Short hard efforts with rests, 0 of 1 session,/,
+    ]) {
+      expect(screen.getByLabelText(label)).toBeOnTheScreen();
+    }
+    expectTexts('STEPS TODAY', '6,482', 'of 8,000', 'NOT USED IN YOUR SCORES', '7-day average 8,319 · 4 of 7 days over goal');
     expectTexts('Zone 2 ride', 'TODAY', '5.2 km · 31 min · avg 138 bpm', 'LONGEVITY');
     expect(screen.getByRole('tab', { name: 'Steps' }).props.accessibilityState).toEqual({ selected: true });
     expect(drawn('step-bar')).toBe(7);
@@ -389,17 +414,28 @@ describe('the screen', () => {
 
     expectTexts('SLEEP LAST NIGHT', '7:12', 'h', 'LINKED TO BRAIN', 'Deep 1:35 · REM 1:35 · Light 3:27 · Awake 0:35');
     expect(drawn('sleep-segment')).toBe(15);
-    for (const text of ['AWAKE', 'REM', 'LIGHT', 'DEEP', '22:48', '02:24', '06:00']) expect(tree()).toContain(`"${text}"`);
+    for (const text of ['AWAKE', 'REM', 'LIGHT', 'DEEP', '10:48 PM', '2:24 AM', '6:00 AM']) expect(tree()).toContain(`"${text}"`);
     expect(tree()).not.toContain('NaN');
   });
 
-  test('AC 6 the source line names the store and opens Connect', async () => {
+  test('AC 6 u11 AC 1 the source line names the store and opens Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await mount(repo(), labsRepo(), <ActivityScreen os="android" />);
     await ready();
 
     await fireEvent.press(screen.getByRole('link', { name: 'HEALTH CONNECT · SYNCED JUST NOW ›' }));
 
-    expect(router.push).toHaveBeenCalledWith('/connect');
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage']]);
+  });
+
+  test('u11 AC 1 a forced iOS screen on Android carries the platform to Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await mount(repo(), labsRepo(), <ActivityScreen os="ios" />);
+    await ready();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'APPLE HEALTH · SYNCED JUST NOW ›' }));
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([[{ pathname: '/manage', params: { platform: 'ios' } }]]);
   });
 
   test('AC 6 on iOS the source line names Apple Health', async () => {
@@ -421,12 +457,15 @@ describe('the screen', () => {
     expect(sourceLine('android', 1_000, 1_000 + elapsed)).toBe(`HEALTH CONNECT · SYNCED ${text} ›`);
   });
 
-  test('AC 15 Log session is a button that does nothing, above the exact footer', async () => {
+  test('AC 15 Log a session is a 44 tall button that does nothing, above the exact footer', async () => {
     const health = reads();
     await mount(repo({ getWeek: health }));
     await ready();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Log session' }));
+    const button = screen.getByRole('button', { name: 'Log a session' });
+    expect(screen.getByText('Log a session')).toBeOnTheScreen();
+    expect(StyleSheet.flatten(button.props.style)).toMatchObject({ minHeight: 44, marginVertical: -12 });
+    await fireEvent.press(button);
 
     expect(router.push).not.toHaveBeenCalled();
     expect(health).toHaveBeenCalledTimes(1);
@@ -434,7 +473,7 @@ describe('the screen', () => {
   });
 
   test('AC 7 an empty week keeps the layout with dashes and no bars', async () => {
-    await mount(new FakeSource({ scenario: 'empty' }));
+    await mount(new FakeSource({ scenario: 'empty' }), labsRepo(), <ActivityScreen os="android" />);
     await ready();
 
     expectTexts('No sessions in the last 7 days', 'No steps in the last 7 days');
@@ -457,7 +496,8 @@ describe('the screen', () => {
     await ready();
 
     expectTexts('Plan unavailable right now', '6,482', '7-day average 8,319', 'Zone 2 ride');
-    expect(screen.queryByText(/LINKED|TIED|of 8,000|over goal|LIVER/)).toBeNull();
+    expect(screen.queryByText(/LINKED|NOT USED|of 8,000|over goal|LIVER/)).toBeNull();
+    expect(screen.queryByText(NOTE)).toBeNull();
     expect(drawn('goal-line')).toBe(0);
     await tab('Heart');
     expectTexts('56', 'Bars show daily low to high · dot is resting');

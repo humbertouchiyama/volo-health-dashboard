@@ -9,6 +9,7 @@ const week = (over: Partial<HealthWeek> = {}, steps: Record<string, number> = {}
   readAt: new Date(2026, 11, 3, 18, 30).toISOString(),
   days: dates.map((date) => ({ date, steps: steps[date] ?? null, zone2Minutes: null, heart: null })),
   sleep: null,
+  sleepNights: 0,
   workouts: [],
   vo2Max: null,
   zone2Band: zone2Band(null),

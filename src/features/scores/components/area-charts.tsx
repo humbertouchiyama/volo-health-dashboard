@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { formatDayMonth } from '@/shared/health/local-date';
+import { monthShort } from '@/shared/health/local-date';
 
 import type { AreaView } from '../hooks/use-scores';
 
@@ -11,16 +11,16 @@ const CURVE = '#5C5F68';
 const BASELINE = '#24252A';
 const AXIS = '#3A3B40';
 const POTENTIAL = '#6E7078';
-const TICKS = [150, 175, 200, 225, 250];
+const TICKS = [150, 200, 250];
 
-// Design geometry (spec u9, Area).
-const X = (v: number) => ((Math.min(270, Math.max(130, v)) - 130) / 140) * 350;
+// Design geometry (spec u4, Area).
+const X = (v: number) => ((Math.min(280, Math.max(130, v)) - 130) / 150) * 350;
 const Y = (v: number) => 124 - Math.exp(-0.5 * ((v - 200) / 22) ** 2) * 92;
 
 export function curveGeometry(score: number, potential: number) {
-  const s = Math.min(270, Math.max(130, score));
+  const s = Math.min(280, Math.max(130, score));
   const line: string[] = [];
-  for (let v = 130; v <= 270; v += 2) line.push(`${X(v).toFixed(1)},${Y(v).toFixed(1)}`);
+  for (let v = 130; v <= 280; v += 2) line.push(`${X(v).toFixed(1)},${Y(v).toFixed(1)}`);
   const fill: string[] = [];
   for (let v = 130; v < s; v += 1) fill.push(`${X(v).toFixed(1)},${Y(v).toFixed(1)}`);
   fill.push(`${X(s).toFixed(1)},${Y(s).toFixed(1)}`);
@@ -44,8 +44,8 @@ export function potentialLabelX(youX: number, potX: number): number {
 export const youLabelX = (youX: number) => Math.max(10, Math.min(340, youX));
 
 export function historyGeometry(scores: number[]) {
-  const lo = Math.min(195, ...scores) - 4;
-  const hi = Math.max(205, ...scores) + 4;
+  const lo = Math.min(185, ...scores.map((s) => s - 5));
+  const hi = Math.max(215, ...scores.map((s) => s + 5));
   const y = (v: number) => 76 - ((v - lo) / (hi - lo)) * 58;
   const x = (i: number) => (scores.length === 1 ? 175 : 16 + (i * 318) / (scores.length - 1));
   return { avgY: y(200), points: scores.map((v, i) => ({ x: x(i), y: y(v), value: v })) };
@@ -99,7 +99,7 @@ export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers'];
       <Pressable
         key={`${i}-${name}`}
         accessibilityRole="link"
-        accessibilityLabel={`${name}, ${value}, ${points < 0 ? 'lowers' : 'raises'} by ${size}`}
+        accessibilityLabel={`${name}, ${value}, ${points < 0 ? 'lowers' : 'raises'} your score by ${size}`}
         onPress={onPress}
         style={({ pressed }) => [styles.driver, { borderBottomColor: colors.surface2 }, pressed && styles.pressed]}>
         <View style={styles.driverName}>
@@ -141,7 +141,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
             y={y - 8}
             textAnchor="middle"
             fill={colors.textSoft}
-            fontFamily={Fonts.regular}
+            fontFamily={Fonts.mono}
             fontSize={11}>
             {String(value)}
           </SvgText>,
@@ -153,7 +153,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
             fill={colors.muted}
             fontFamily={Fonts.mono}
             fontSize={11}>
-            {formatDayMonth(history[i].date).split(' ')[1].toUpperCase()}
+            {monthShort(history[i].date).toUpperCase()}
           </SvgText>,
         ])}
       </Svg>

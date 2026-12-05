@@ -1,10 +1,12 @@
-import type { HealthAccess, HealthWeekResult, HistoryType, RepositoryResult } from './types';
+import type { CountType, HealthAccess, HealthDataType, HealthWeekResult, RepositoryResult } from './types';
 
 export interface HealthRepository {
   getAccess(): Promise<HealthAccess>;
-  requestAccess(): Promise<HealthAccess>;
+  requestAccess(types?: readonly HealthDataType[]): Promise<HealthAccess>; // no argument: all types; []: no sheet (u7 AC 1)
+  requestPastData(): Promise<HealthAccess>; // u7 AC 4
+  disconnect(): Promise<void>; // rejects DISCONNECT_FAILED (u7 AC 5)
   getWeek(options: { age: number | null }): Promise<HealthWeekResult>;
-  getHistoryCount(type: HistoryType): Promise<RepositoryResult<number>>; // last 30 local days
+  getHistoryCount(type: CountType, options?: { since?: string }): Promise<RepositoryResult<number>>; // since: local YYYY-MM-DD, else last 30 local days
   openSettings(): Promise<void>; // rejects HealthSourceError and opens nothing when unavailable (f1 u2)
   getLastDataDate(): string | null; // local YYYY-MM-DD, in memory only (u7 spec)
 }

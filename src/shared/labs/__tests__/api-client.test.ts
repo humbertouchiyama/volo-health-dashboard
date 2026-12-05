@@ -54,6 +54,8 @@ describe('LabsApiClient', () => {
     ['3 actions', JSON.stringify(mutated((r) => ((r.areas as Record<string, unknown>[])[0].actions = ['a', 'b', 'c'])))],
     ['duplicate area id', JSON.stringify(mutated((r) => ((r.areas as Record<string, unknown>[])[1].id = 'longevity')))],
     ['short marker values', JSON.stringify(mutated((r) => ((r.markers as Record<string, unknown>[])[0].values = [1, 2, 3])))],
+    ['marker without description', JSON.stringify(mutated((r) => delete (r.markers as Record<string, unknown>[])[0].description))],
+    ['no firstInsight', JSON.stringify(mutated((r) => delete (r.summary as Record<string, unknown>).firstInsight))],
   ])('AC 1 %s gives invalid without the body in the message', async (_, body) => {
     const err = await new LabsApiClient('https://x.test', async () => ({ status: 200, body })).getReport().catch((e: unknown) => e);
     expect((err as LabsError).reason).toBe('invalid');

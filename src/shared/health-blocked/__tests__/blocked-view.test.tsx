@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { AppState, Platform, Text, type AppStateStatus } from 'react-native';
 
+import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import type { HealthAccess } from '@/shared/health/types';
 
-import { BlockedView, HealthGate, sourceName } from '../blocked-view';
+import { BlockedView, HealthGate, sourceName, syncAge } from '../blocked-view';
 import { HEALTH_ACCESS_KEY } from '../use-health-access';
 
 jest.mock('expo-router', () => ({
@@ -104,8 +105,8 @@ describe('AC 10 the gate', () => {
       "Volo can't read your activity",
       'Volo has no access in Health Connect. Allow it to see your activity.',
       'WHAT STILL WORKS',
-      'VOLO™ Scores, VOLO™ Age and lab results',
-      'Weekly plan paused · last data 26 NOV',
+      'VOLO Scores, VOLO Age and lab results',
+      'Weekly plan paused · last data NOV 26',
     );
     expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
     // 'denied' also follows a first refusal, when nothing was ever on.
@@ -121,6 +122,7 @@ describe('AC 10 the gate', () => {
       'HEALTH CONNECT · NOT INSTALLED',
       'On Android 13 and earlier, Health Connect is a separate app from Google Play. It is where Volo reads steps, workouts and sleep from your other apps.',
       'WHAT STILL WORKS',
+      'VOLO Scores, VOLO Age and lab results',
       'Weekly plan paused · last data NONE',
     );
     expect(buttons()).toEqual(['Get it on Google Play', 'Log workouts by hand instead']);
@@ -151,9 +153,9 @@ describe('AC 10 the gate', () => {
 
 describe('AC 15 last data', () => {
   test.each([
-    ['denied', '2026-11-26', 'Weekly plan paused · last data 26 NOV'],
+    ['denied', '2026-11-26', 'Weekly plan paused · last data NOV 26'],
     ['denied', null, 'Weekly plan paused'],
-    ['notInstalled', '2026-11-26', 'Weekly plan paused · last data 26 NOV'],
+    ['notInstalled', '2026-11-26', 'Weekly plan paused · last data NOV 26'],
     ['notInstalled', null, 'Weekly plan paused · last data NONE'],
     ['unsupported', null, 'Weekly plan paused'],
   ] as const)('%s with %s', async (kind, lastData, line) => {
@@ -165,7 +167,7 @@ describe('AC 15 last data', () => {
   test('the fake source gives the design date', async () => {
     await gate(new FakeSource({ scenario: 'permissionDenied' }));
 
-    expect(await screen.findByText('Weekly plan paused · last data 26 NOV')).toBeOnTheScreen();
+    expect(await screen.findByText('Weekly plan paused · last data NOV 26')).toBeOnTheScreen();
   });
 });
 
@@ -289,14 +291,14 @@ describe('AC 10 AC 16 a failed access check', () => {
     expect(screen.queryByText(CONTENT)).toBeNull();
     expect(getAccess).toHaveBeenCalledTimes(1);
 
-    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
+    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'], pastData: 'offered' });
     await press('Try again');
 
     expect(await screen.findByText(CONTENT)).toBeOnTheScreen();
   });
 
   test('a failed re-read keeps a granted screen', async () => {
-    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'granted', types: ['steps'] }));
+    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'granted', types: ['steps'], pastData: 'offered' }));
     const { client } = await gate(repo({ getAccess }));
     await screen.findByText(CONTENT);
 
@@ -317,7 +319,7 @@ describe('AC 12 returning to the app', () => {
     await gate(access({ status: 'denied' }, { getAccess }));
     await screen.findByText('HEALTH CONNECT · ACCESS OFF');
 
-    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'] });
+    getAccess.mockResolvedValue({ status: 'granted', types: ['steps'], pastData: 'offered' });
     await emit('background');
     expect(getAccess).toHaveBeenCalledTimes(1);
     await emit('active');
@@ -348,4 +350,60 @@ describe('AC 12 returning to the app', () => {
 
     expect(appStateHandlers.size).toBe(0);
   });
+});
+
+describe('u11 AC 16 disconnected in Volo', () => {
+  const stopped = () => new FakeSource({ store: memoryConnectionStore({ stopped: true }) });
+  const links = () => screen.queryAllByRole('link').map((link) => link.props.accessibilityLabel);
+
+  test('Android: the source line opens Manage and Reconnect opens Connect', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await gate(stopped(), 'android');
+
+    expect(await screen.findByText('HEALTH CONNECT · DISCONNECTED ›')).toBeOnTheScreen();
+    expectTexts("Volo can't read your activity", 'WHAT STILL WORKS');
+    expect(links()).toEqual(['HEALTH CONNECT · DISCONNECTED ›']);
+    expect(buttons()).toEqual(['Reconnect Health Connect', 'Why Volo asks for this']);
+
+    await fireEvent.press(screen.getByRole('link', { name: 'HEALTH CONNECT · DISCONNECTED ›' }));
+    await press('Reconnect Health Connect');
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage'], ['/connect']]);
+  });
+
+  test('iOS: the source line opens Manage and the primary stays Connect Apple Health', async () => {
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    await gate(stopped(), 'ios');
+
+    expect(await screen.findByText('APPLE HEALTH · DISCONNECTED ›')).toBeOnTheScreen();
+    expect(buttons()).toEqual(['Connect Apple Health', 'Why Volo asks for this']);
+
+    await fireEvent.press(screen.getByRole('link', { name: 'APPLE HEALTH · DISCONNECTED ›' }));
+    await press('Connect Apple Health');
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage'], ['/connect']]);
+  });
+
+  test('a forced iOS gate on Android carries the platform to Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await gate(stopped(), 'ios');
+
+    await fireEvent.press(await screen.findByRole('link', { name: 'APPLE HEALTH · DISCONNECTED ›' }));
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([[{ pathname: '/manage', params: { platform: 'ios' } }]]);
+  });
+
+  test('a plain denied view has no link and keeps Open Health Connect', async () => {
+    await gate(access({ status: 'denied' }), 'android');
+
+    expect(await screen.findByText('HEALTH CONNECT · ACCESS OFF')).toBeOnTheScreen();
+    expect(links()).toEqual([]);
+    expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
+  });
+});
+
+test('u11 syncAge counts minutes, then hours', () => {
+  expect(syncAge(1_000, 1_000 + 30_000)).toBe('JUST NOW');
+  expect(syncAge(1_000, 1_000 + 8 * 60_000)).toBe('8 MIN AGO');
+  expect(syncAge(1_000, 1_000 + 2 * 60 * 60_000)).toBe('2 H AGO');
 });

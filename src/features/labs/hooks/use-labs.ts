@@ -1,16 +1,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { formatDayMonth, parseLocalDate, toLocalDate, weekday } from '@/shared/health/local-date';
+import { formatDayMonth, formatWeekdayDate, monthShort, parseLocalDate, toLocalDate } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import type { LabsReport, LabsSnapshot, Marker } from '@/shared/labs/types';
-import { clockTime } from '@/shared/ui/format';
+import { clockTime, signedChange, wallTime } from '@/shared/ui/format';
 
 export type Flag = 'IN RANGE' | 'HIGH' | 'LOW';
 export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
 export type MarkerView = {
   name: string;
+  description: string;
   value: string;
   unit: string;
   flag: Flag;
@@ -58,7 +59,7 @@ export function barGeometry(value: number, [lo, hi]: Optimal, [from, to]: [numbe
   return { bandLeft, bandWidth: percent(hi) - bandLeft, mark: percent(value) };
 }
 
-// viewBox 350x64; the scale spans every test, so it does not jump between draws.
+// viewBox 350x68; the scale spans every test, so it does not jump between draws.
 export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Optimal, scaleLo: number) {
   const low = Math.min(optLo || scaleLo, ...values);
   const high = Math.max(optHi, ...values);
@@ -74,13 +75,13 @@ export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Op
   };
 }
 
-const monthOf = (date: string) => formatDayMonth(date).split(' ')[1].toUpperCase();
+const monthOf = (date: string) => monthShort(date).toUpperCase();
 
 function changeText(values: number[], draw: number, months: string[]): string {
   if (draw === 0) return 'FIRST TEST';
   const diff = Math.round((values[draw] - values[draw - 1]) * 100) / 100;
   if (diff === 0) return 'NO CHANGE';
-  return `${diff > 0 ? '▲' : '▼'} ${Math.abs(diff)} VS ${months[draw - 1]}`;
+  return `${signedChange(diff)} VS ${months[draw - 1]}`;
 }
 
 function toMarker(marker: Marker, draw: number, months: string[], areas: LabsReport['areas']): MarkerView {
@@ -90,6 +91,7 @@ function toMarker(marker: Marker, draw: number, months: string[], areas: LabsRep
   const history = values.slice(0, draw + 1).join(', ');
   return {
     name,
+    description: marker.description,
     value: String(values[draw]),
     unit,
     flag: flagFor(values[draw], lo, hi),
@@ -128,7 +130,7 @@ function toView(report: LabsReport, draw: number, filter: Filter): LabsView {
       filter === 'out'
         ? `${out.length} of ${panel.markerCount} out of optimal range`
         : `${markers.length} key biomarkers shown of ${panel.markerCount}`,
-    next: { heading: `NEXT DRAW · ${`${weekday(nextDate)} ${formatDayMonth(nextDate)}`.toUpperCase()} · ${nextTime}`, preparation: nextDraw.note },
+    next: { heading: `NEXT DRAW · ${formatWeekdayDate(nextDate).toUpperCase()} · ${wallTime(nextTime)}`, preparation: nextDraw.note },
   };
 }
 

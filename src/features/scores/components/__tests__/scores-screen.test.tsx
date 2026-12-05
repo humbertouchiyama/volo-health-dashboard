@@ -53,13 +53,15 @@ const expectTexts = (...texts: string[]) => {
   for (const text of texts) expect(screen.getByText(text)).toBeOnTheScreen();
 };
 const header = () => screen.getByRole('header', { name: 'Scores' });
-const left = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style).left;
+const style = (id: string) => StyleSheet.flatten(screen.getByTestId(id).props.style);
+const left = (id: string) => style(id).left;
+const textLeft = (text: string) => parseFloat(StyleSheet.flatten(screen.getByText(text).props.style).left);
 
 test('AC 1 score mode shows the subtitle and eight rows, lowest first', async () => {
   await show();
   await loaded();
 
-  expectTexts('8 AREAS · VS MEN 35–39 · 18 NOV', '150', 'AVG 200', '250', 'YOUR SCORE', 'POTENTIAL', 'HEADROOM');
+  expectTexts('8 AREAS · VS MEN 35–39 · NOV 18', '150', 'AVG 200', '250', 'YOUR SCORE', 'POTENTIAL', 'ROOM TO GAIN');
   expect(screen.getByRole('button', { name: 'Share scores' })).toBeOnTheScreen();
   expect(screen.getByRole('tab', { name: 'VOLO™ Score' })).toBeSelected();
   expect(rowNames()).toEqual(ORDER);
@@ -73,11 +75,16 @@ test('AC 1 score mode shows the subtitle and eight rows, lowest first', async ()
     'Brain, 245, Excellent, up 3 since August',
     'Inflammation, 245, Excellent, up 4 since August',
   ]);
-  expectTexts('181', 'POOR', '▼ 11');
-  expect(screen.getAllByText('▲ 3')).toHaveLength(2);
-  expect(screen.getAllByText('— 0')).toHaveLength(2);
-  expect(parseFloat(left('dot-liver'))).toBeCloseTo((41 / 140) * 100);
-  expect(parseFloat(left('potential-liver'))).toBeCloseTo((116 / 140) * 100);
+  expectTexts('181', 'POOR', '−11');
+  expect(screen.getAllByText('+3')).toHaveLength(2);
+  expect(screen.getAllByText('±0')).toHaveLength(2);
+  expect(parseFloat(left('dot-liver'))).toBeCloseTo((51 / 150) * 100);
+  expect(parseFloat(left('potential-liver'))).toBeCloseTo((126 / 150) * 100);
+  expect(textLeft('150')).toBeCloseTo((20 / 150) * 100);
+  expect(textLeft('AVG 200')).toBeCloseTo((70 / 150) * 100);
+  expect(textLeft('250')).toBeCloseTo((120 / 150) * 100);
+  expect(style('span-liver')).toMatchObject({ backgroundColor: '#62656E' });
+  expect(style('legend-ROOM TO GAIN')).toMatchObject({ backgroundColor: '#62656E' });
 });
 
 test('AC 2 age mode shows years, bio ages and the age note', async () => {
@@ -96,7 +103,7 @@ test('AC 2 age mode shows years, bio ages and the age note', async () => {
   expect(screen.getAllByText('YOUNGER')).toHaveLength(7);
   expect(screen.getByText(FIXTURE.summary.ageNote)).toBeOnTheScreen();
   expect(screen.queryByText(FIXTURE.summary.scoresNote)).toBeNull();
-  expect(screen.queryByText('HEADROOM')).toBeNull();
+  expect(screen.queryByText('ROOM TO GAIN')).toBeNull();
   expect(screen.queryByTestId('potential-liver')).toBeNull();
   expect(rowNames()).toEqual(ORDER);
   expect(screen.getByRole('button', { name: 'Liver, VOLO Age 41.8, 4.8 years older' })).toBeOnTheScreen();
@@ -178,7 +185,7 @@ test('AC 9 the test date renders without shifting a day', async () => {
   const report: LabsReport = { ...FIXTURE, tests: [...FIXTURE.tests.slice(0, 3), { ...FIXTURE.tests[3], drawnOn: '2026-11-01' }] };
   await show(answering(report));
 
-  expect(await screen.findByText('8 AREAS · VS MEN 35–39 · 1 NOV')).toBeOnTheScreen();
+  expect(await screen.findByText('8 AREAS · VS MEN 35–39 · NOV 1')).toBeOnTheScreen();
 });
 
 test('AC 7 with a single test there is no delta', async () => {
@@ -190,7 +197,7 @@ test('AC 7 with a single test there is no delta', async () => {
   await show(answering(report));
   await loaded();
 
-  expect(screen.queryByText(/[▲▼—]/)).toBeNull();
+  expect(screen.queryByText(/^[+−±]\d+$/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Liver, 181, Poor' })).toBeOnTheScreen();
 });
 

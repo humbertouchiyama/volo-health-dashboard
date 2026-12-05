@@ -6,12 +6,18 @@ export type FakeHealthScenario =
   | 'ready'
   | 'earlyMorning'
   | 'empty'
+  | 'noSleep'
   | 'permissionDenied'
   | 'notInstalled'
   | 'updateRequired'
   | 'error'
   | 'importing';
-export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario; labs?: 'live' | 'pending' | 'seeded' };
+export type ScenarioFlags = {
+  network: 'online' | 'offline';
+  health?: FakeHealthScenario;
+  labs?: 'live' | 'pending' | 'seeded';
+  history?: 'long';
+};
 export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {
@@ -26,10 +32,22 @@ export const scenarios: Record<string, Scenario> = {
   'connect-android': { route: '/connect', flags: { network: 'online' } },
   'connect-ios': { route: { pathname: '/connect', params: { platform: 'ios' } }, flags: { network: 'online' } },
   'connect-import': { route: '/importing', flags: { network: 'online', health: 'importing' } },
+  'connect-choose': { route: { pathname: '/connect', params: { step: 'choose' } }, flags: { network: 'online' } },
+  'connect-ios-choose': { route: { pathname: '/connect', params: { platform: 'ios', step: 'choose' } }, flags: { network: 'online' } },
+  'connect-declined': { route: { pathname: '/connect', params: { step: 'declined' } }, flags: { network: 'online' } },
+  'connect-ios-declined': { route: { pathname: '/connect', params: { platform: 'ios', step: 'declined' } }, flags: { network: 'online' } },
+  'connect-ios-import': { route: { pathname: '/importing', params: { platform: 'ios' } }, flags: { network: 'online', health: 'importing', history: 'long' } },
+  'connect-done': { route: '/connected', flags: { network: 'online' } },
+  'connect-done-ios': { route: { pathname: '/connected', params: { platform: 'ios' } }, flags: { network: 'online', history: 'long' } },
   activity: { route: '/activity', flags: { network: 'online' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
+  'activity-no-sleep': { route: '/activity', flags: { network: 'online', health: 'noSleep' } },
+  'activity-no-sleep-ios': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'noSleep' } },
+  'activity-ios-nodata': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'empty' } },
   labs: { route: '/labs', flags: { network: 'online' } },
+  'manage-android': { route: '/activity', flags: { network: 'online' } }, // the flow taps the source line
+  'manage-ios': { route: { pathname: '/manage', params: { platform: 'ios' } }, flags: { network: 'online' } },
 };
 
 let active: Scenario | null = null;

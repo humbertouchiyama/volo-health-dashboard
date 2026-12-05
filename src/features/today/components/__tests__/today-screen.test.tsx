@@ -14,6 +14,8 @@ import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
 import { toActivity, useToday, type TodayModel, type TodayState } from '../../hooks/use-today';
+import { radius } from '../score-map';
+import { savedTime } from '../format';
 import { TodayView } from '../today-screen';
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
@@ -23,7 +25,7 @@ const ACTIVITY = { steps: 6482, zone2Today: 22, zone2Week: 95, sleepMinutes: 432
 const NONE = { steps: null, zone2Today: null, zone2Week: null, sleepMinutes: null, restingBpm: null };
 const model = (over: Partial<TodayModel> = {}): TodayModel => ({ date: '2026-12-03', report: FIXTURE, activity: ACTIVITY, ...over });
 const ready = (over: Partial<TodayModel> = {}): TodayState => ({ status: 'ready', model: model(over) });
-const REASON = "It's the habit most tied to lowering ALT before your 12 Jan draw.";
+const REASON = "It's the habit most linked to lower ALT, and your next draw is Jan 12.";
 const DISCLAIMER = 'Estimates from models in development. Not a diagnosis; review results with your doctor.';
 const SAVED = new Date(2026, 11, 3, 7, 40).toISOString();
 
@@ -53,16 +55,17 @@ describe('AC 4 ready view', () => {
   test('AC 4 shows the header, intro, panel, legend, stats, coaching and disclaimer', async () => {
     await render(<TodayView state={ready()} />);
 
-    expectTexts('VOLO', 'LM', 'Thu 3 Dec · Test of 18 Nov', 'Welcome back, Luke.', FIXTURE.summary.headline);
+    expectTexts('VOLO', 'LM', 'Thu, Dec 3 · Test of Nov 18', 'Welcome back, Luke.', FIXTURE.summary.headline);
     expect(screen.getByRole('button', { name: 'Profile and settings' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'VOLO Age 34.6, 2.4 years younger than your age. Open VOLO Age' })).toBeOnTheScreen();
     expect(tree()).toContain('"34.6"');
     expect(tree()).toContain('"−2.4 Y"');
     for (const text of ['Liver', '181', 'POOR']) expect(panel().getByText(text)).toBeOnTheScreen();
-    expect(panel().getByText('▼ 11 SINCE AUG · 19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
+    expect(panel().getByText('−11 SINCE AUG · 19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
     expect(screen.getByRole('link', { name: 'Open' })).toBeOnTheScreen();
-    expectTexts('18 NOV', '12 AUG', 'PEER AVG', 'Moved since last test', 'Today', 'Activity');
-    expectTexts('STEPS', '6,482', 'of 8,000', 'ZONE 2', '22 min', '95 / 150 wk', 'SLEEP', '7:12', 'RHR 56 bpm');
+    expectTexts('NOV 18', 'AUG 12', 'TAP AN AREA TO INSPECT', 'Biggest changes since August', 'Today', 'All activity');
+    expect(screen.queryByText('PEER AVG')).toBeNull();
+    expectTexts('STEPS', '6,482', 'of 8,000', 'ZONE 2', '22 min', '95 of 150 this week', 'SLEEP', '7:12', 'RHR 56 bpm');
     expectTexts('LIVER', `55 min of Zone 2 left this week. ${REASON}`, DISCLAIMER);
     expect(screen.queryByText('Sharpen your scores')).toBeNull();
   });
@@ -72,8 +75,8 @@ describe('AC 4 ready view', () => {
 
     const rows = screen.getAllByTestId(/^mover-/);
     expect(rows.map((row) => row.props.testID)).toEqual(['mover-liver', 'mover-kidney']);
-    for (const text of ['Liver', 'ALT and triglycerides up', '181', '▼ 11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
-    for (const text of ['Kidney', 'eGFR improving, 3rd test in a row', '190', '▲ 4'])
+    for (const text of ['Liver', 'ALT and triglycerides rose', '181', '−11']) expect(within(rows[0]).getByText(text)).toBeOnTheScreen();
+    for (const text of ['Kidney', 'eGFR up for the third test in a row', '190', '+4'])
       expect(within(rows[1]).getByText(text)).toBeOnTheScreen();
   });
 
@@ -92,7 +95,7 @@ describe('AC 4 ready view', () => {
     const report: LabsReport = { ...FIXTURE, summary: { ...FIXTURE.summary, moved: [] } };
     await render(<TodayView state={ready({ report })} />);
 
-    expect(screen.queryByText('Moved since last test')).toBeNull();
+    expect(screen.queryByText(/Biggest changes/)).toBeNull();
   });
 
   test('AC 4 with one test there is no delta, previous legend or mover list', async () => {
@@ -104,11 +107,102 @@ describe('AC 4 ready view', () => {
     await render(<TodayView state={ready({ report })} />);
 
     expect(panel().getByText('19TH PERCENTILE FOR AGE')).toBeOnTheScreen();
-    expect(screen.queryByText('12 AUG')).toBeNull();
+    expect(screen.queryByText('AUG 12')).toBeNull();
     expect(screen.queryByText(/SINCE/)).toBeNull();
-    expect(screen.queryByText('Moved since last test')).toBeNull();
+    expect(screen.queryByText(/Biggest changes/)).toBeNull();
+    expectTexts('NOV 18', 'TAP AN AREA TO INSPECT');
     expect(screen.getByRole('button', { name: 'Liver, 181, Poor' })).toBeOnTheScreen();
     expect(tree()).not.toContain('NaN');
+  });
+});
+
+type Node = { type: string; props: Record<string, any>; children: (Node | string)[] | null };
+const nodes = (type: string) => {
+  const found: Node[] = [];
+  const walk = (node: Node | string) => {
+    if (typeof node === 'string') return;
+    if (node.type === type) found.push(node);
+    node.children?.forEach(walk);
+  };
+  ([screen.toJSON()].flat() as unknown as Node[]).forEach(walk);
+  return found;
+};
+const ringRadii = (disc: number) =>
+  nodes('RNSVGCircle')
+    .filter((c) => c.props.cx === 180 && c.props.cy === 180 && c.props.r !== disc)
+    .map((c) => c.props.r);
+const ringsFor = (scores: number[]) => scores.map((s) => 18 + ((s - 130) / 150) * 122);
+const range = (from: number, to: number, step: number) => Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
+const svgTexts = () =>
+  nodes('RNSVGText').map((text) => ({
+    content: (text.children?.[0] as Node).props.content as string,
+    x: text.props.x[0] as number,
+    y: text.props.y[0] as number,
+    opacity: text.props.opacity as number | undefined,
+  }));
+
+describe('u3 radar', () => {
+  test('u3 AC 1 radius runs from 18 at 130 to 140 at 280', () => {
+    expect(radius(130)).toBe(18);
+    expect(radius(280)).toBe(140);
+    expect(radius(200)).toBeCloseTo(74.93, 2);
+  });
+
+  test('u3 AC 1 the map rings are 140 to 280 step 10', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const expected = ringsFor(range(140, 280, 10));
+    expect(expected).toHaveLength(15);
+    expect(ringRadii(44)).toEqual(expected);
+  });
+
+  test('u3 AC 1 the skeleton rings are 140 to 260 step 20', async () => {
+    await render(<TodayView state={{ status: 'loading' }} />);
+
+    const expected = ringsFor(range(140, 260, 20));
+    expect(expected).toHaveLength(7);
+    expect(ringRadii(34)).toEqual(expected);
+  });
+
+  test('u3 AC 2 unselected nodes and scores sit at 0.7, the selected one at 1', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const areaNodes = nodes('RNSVGCircle').filter((c) => c.props.r === 4 || c.props.r === 6);
+    expect(areaNodes.map((c) => c.props.opacity).sort()).toEqual([0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 1]);
+    const scores = svgTexts().filter((t) => FIXTURE.areas.some((a) => String(a.scores.at(-1)) === t.content));
+    expect(scores.map((t) => t.opacity).sort()).toEqual([0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 1]);
+    const names = svgTexts().filter((t) => FIXTURE.areas.some((a) => a.shortName === t.content));
+    expect(names.map((t) => t.opacity)).toEqual(Array(8).fill(undefined));
+  });
+
+  test('u3 AC 2 the current polygon is filled with the radar violet', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const filled = nodes('RNSVGPath').filter((p) => p.props.fillOpacity === 0.14);
+    expect(filled).toHaveLength(1);
+    expect(filled[0].props.fill.payload).toBe(0xff7b6cf6);
+  });
+
+  test('u3 AC 9 labels and the average caption sit where the artboard puts them', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const texts = svgTexts();
+    const after = (name: string) => texts[texts.findIndex((t) => t.content === name) + 1];
+    expect(texts.find((t) => t.content === 'LONGEVITY')?.y).toBe(22);
+    expect(after('LONGEVITY').y).toBe(43);
+    expect(after('LIVER').content).toBe('181');
+    expect(after('LIVER').y).toBeCloseTo(88.93, 2);
+    expect(texts.find((t) => t.content === 'AVG 200')).toMatchObject({ x: 212, y: 108 });
+  });
+});
+
+describe('u3 AC 5 the activity link', () => {
+  test('is 44 dp tall without growing the heading', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const link = screen.getByRole('link', { name: 'All activity' });
+    expect(StyleSheet.flatten(link.props.style)).toMatchObject({ minHeight: 44, marginVertical: -12 });
+    expect(link.props.hitSlop).toBeUndefined();
   });
 });
 
@@ -141,7 +235,7 @@ describe('AC 6 navigation', () => {
     ['a mover row', () => screen.getByTestId('mover-kidney'), '/area/kidney'],
     ['the stats', () => screen.getByTestId('today-stats'), '/activity'],
     ['coaching', () => screen.getByTestId('today-coaching'), '/activity'],
-    ['Activity', () => screen.getByRole('link', { name: 'Activity' }), '/activity'],
+    ['All activity', () => screen.getByRole('link', { name: 'All activity' }), '/activity'],
   ])('AC 6 %s pushes its route', async (_name, find, route) => {
     await render(<TodayView state={ready()} />);
 
@@ -165,7 +259,7 @@ describe('AC 7 missing values', () => {
   test('AC 7 all-null activity shows dashes, empty bars and the reason alone', async () => {
     await render(<TodayView state={ready({ activity: NONE })} />);
 
-    expectTexts('— min', '— / 150 wk', 'RHR —', REASON);
+    expectTexts('— min', '— of 150 this week', 'RHR —', REASON);
     expect(screen.getAllByText('—')).toHaveLength(2);
     for (const id of ['bar-steps', 'bar-zone2', 'bar-sleep']) expect(barWidth(id)).toBe('0%');
     expect(tree()).not.toContain('NaN');
@@ -174,7 +268,7 @@ describe('AC 7 missing values', () => {
   test('AC 7 zero is a value', async () => {
     await render(<TodayView state={ready({ activity: { ...ACTIVITY, steps: 0, zone2Today: 0, zone2Week: 0 } })} />);
 
-    expectTexts('0', '0 min', '0 / 150 wk', `150 min of Zone 2 left this week. ${REASON}`);
+    expectTexts('0', '0 min', '0 of 150 this week', `150 min of Zone 2 left this week. ${REASON}`);
     expect(screen.queryByText('—')).toBeNull();
   });
 
@@ -232,14 +326,20 @@ const offline = (over: Partial<Extract<TodayState, { status: 'offline' }>> = {})
     ...over,
   }) as Extract<TodayState, { status: 'offline' }>;
 
+const inSaoPaulo = process.env.TZ === 'America/Sao_Paulo' ? test : test.skip;
+
+inSaoPaulo('AC 9 the earlier-day split uses device-local time', () => {
+  expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+});
+
 describe('AC 12 offline view', () => {
   test('AC 12 shows the saved time, the stale stats and the offline list', async () => {
     const state = offline();
     await render(<TodayView state={state} />);
 
     expectTexts(
-      'Offline · showing what was saved at 07:40',
-      'Thu 3 Dec · Test of 18 Nov',
+      "You're offline. Showing data from 7:40 AM.",
+      'Thu, Dec 3 · Test of Nov 18',
       'Welcome back, Luke.',
       FIXTURE.summary.headline,
       "Scores come from your last test, so they're current. Today's activity may be behind.",
@@ -247,11 +347,11 @@ describe('AC 12 offline view', () => {
       '0 min',
       '7:12',
       'AVAILABLE OFFLINE',
-      'All scores, VOLO™ Age and lab results',
+      'All scores, VOLO Age and lab results',
       'Your weekly plan',
       'Booking and sharing need a connection',
     );
-    expect(screen.getAllByText('AS OF 07:40')).toHaveLength(3);
+    expect(screen.getAllByText('AS OF 7:40 AM')).toHaveLength(3);
     expect(screen.queryByText(DISCLAIMER)).toBeNull();
     expect(screen.queryByRole('button', { name: /Open VOLO Age/ })).toBeNull();
 
@@ -266,12 +366,26 @@ describe('AC 12 offline view', () => {
       const state = offline({ savedAt: new Date(2026, 11, 2, 7, 40).toISOString() });
       const view = await render(<TodayView state={state} />);
 
-      expect(screen.getByText('Offline · showing what was saved at 2 Dec 07:40')).toBeOnTheScreen();
+      expect(screen.getByText("You're offline. Showing data from Dec 2, 7:40 AM.")).toBeOnTheScreen();
       jest.setSystemTime(new Date(2040, 0, 1));
       await view.rerender(<TodayView state={{ ...state }} />);
-      expect(screen.getByText('Offline · showing what was saved at 2 Dec 07:40')).toBeOnTheScreen();
+      expect(screen.getByText("You're offline. Showing data from Dec 2, 7:40 AM.")).toBeOnTheScreen();
     },
   );
+
+  test('u3 AC 6 a late-evening save keeps its local day', async () => {
+    await render(<TodayView state={offline({ savedAt: new Date(2026, 11, 2, 23, 30).toISOString() })} />);
+
+    expect(screen.getByText("You're offline. Showing data from Dec 2, 11:30 PM.")).toBeOnTheScreen();
+  });
+
+  test('u3 AC 7 Retry is 44 dp tall with no hit slop', async () => {
+    await render(<TodayView state={offline()} />);
+
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(StyleSheet.flatten(retry.props.style)).toMatchObject({ height: 44, paddingHorizontal: 12 });
+    expect(retry.props.hitSlop).toBeUndefined();
+  });
 
   test('AC 12 without an activity read there is no AS OF line', async () => {
     await render(<TodayView state={offline({ activityReadAt: null, model: model({ activity: NONE }) })} />);
@@ -365,7 +479,7 @@ describe('AC 8 AC 9 health gaps', () => {
     await waitFor(() => expect(modelOf(result).activity.steps).toBe(6482));
     expect(modelOf(result).activity).toEqual({ ...NONE, steps: 6482, sleepMinutes: 432 });
     await render(<TodayView state={result.current} />);
-    expectTexts('6,482', '7:12', '— min', '— / 150 wk', 'RHR —');
+    expectTexts('6,482', '7:12', '— min', '— of 150 this week', 'RHR —');
   });
 
   test.each([

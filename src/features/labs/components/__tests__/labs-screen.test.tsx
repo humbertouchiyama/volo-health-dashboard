@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
@@ -13,6 +13,7 @@ import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/typ
 
 import { barGeometry, chartGeometry, flagFor } from '../../hooks/use-labs';
 import { LabsScreen } from '../labs-screen';
+import { OPTIMAL_BAND } from '../marker-row';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() },
@@ -130,7 +131,7 @@ test('AC 4 each draw recounts, and the history stops at it', async () => {
   await pick('AUG 2026');
   expect(draw('AUG 2026')).toBeSelected();
   counts(35, 7);
-  inRow('ALT', '44', '▲ 8 VS MAY');
+  inRow('ALT', '44', '+8 VS MAY');
   expect(screen.getByLabelText('ALT across tests: 31, 36, 44. Optimal 7 to 35')).toBeOnTheScreen();
   expect(screen.getAllByTestId('labs-dot')).toHaveLength(3);
 
@@ -169,10 +170,10 @@ test('AC 5 a draw with nothing out of range lists no row', async () => {
 
 test('AC 6 rows show value, unit, optimal range, flag and change', async () => {
   await ready();
-  inRow('ALT', '52', 'U/L', /OPTIMAL 7–35/, /HIGH/, '▲ 8 VS AUG');
+  inRow('ALT', '52', 'U/L', /OPTIMAL 7–35/, /HIGH/, '+8 VS AUG');
   inRow('eGFR', /LOW/);
   inRow('Triglycerides', /OPTIMAL <100/);
-  inRow('Creatinine', '▼ 0.02 VS AUG');
+  inRow('Creatinine', '−0.02 VS AUG');
 
   await fireEvent.press(screen.getByRole('tab', { name: 'All results' }));
 
@@ -224,7 +225,7 @@ test('AC 9 the drawn buttons do nothing', async () => {
 
 test('AC 10 AC 16 the next draw card computes the weekday from the date', async () => {
   await ready();
-  expectTexts('NEXT DRAW · TUE 12 JAN · 08:00', FIXTURE.nextDraw.note, 'FEB', 'MAY', 'AUG', 'NOV');
+  expectTexts('NEXT DRAW · TUE, JAN 12 · 8:00 AM', FIXTURE.nextDraw.note, 'FEB', 'MAY', 'AUG', 'NOV');
 });
 
 test('AC 11 loading shows the skeleton', async () => {
@@ -263,14 +264,14 @@ test('AC 11 a failed read shows fixed copy, and Try again reaches fresh rows', a
 });
 
 test.each([
-  ['offline', 'Offline · showing what was saved at 07:40', new Date(2026, 11, 3, 7, 40)],
-  ['server', "Couldn't update · showing what was saved at 07:40", new Date(2026, 11, 3, 7, 40)],
-  ['offline', 'Offline · showing what was saved on 2 Dec', new Date(2026, 11, 2, 7, 40)],
-  ['server', "Couldn't update · showing what was saved on 2 Dec", new Date(2026, 11, 2, 23, 59)],
+  ['offline', 'Offline · showing what was saved at 7:40 AM', new Date(2026, 11, 3, 7, 40)],
+  ['server', "Couldn't update · showing what was saved at 7:40 AM", new Date(2026, 11, 3, 7, 40)],
+  ['offline', 'Offline · showing what was saved on Dec 2', new Date(2026, 11, 2, 7, 40)],
+  ['server', "Couldn't update · showing what was saved on Dec 2", new Date(2026, 11, 2, 23, 59)],
 ] as const)('AC 11 AC 16 a saved copy (%s) says %s, and Retry clears it', async (reason, label, savedAt) => {
   const repository = answering(cached(reason, savedAt), network());
   await ready(repository);
-  expectTexts(label, 'NEXT DRAW · TUE 12 JAN · 08:00');
+  expectTexts(label, 'NEXT DRAW · TUE, JAN 12 · 8:00 AM');
   expect(header()).toBeOnTheScreen();
   expect(rowNames()).toEqual(OUT);
 
@@ -279,6 +280,44 @@ test.each([
   await waitFor(() => expect(screen.queryByText(/showing what was saved/)).toBeNull());
   expect(repository.getReport).toHaveBeenCalledTimes(2);
   expect(rowNames()).toEqual(OUT);
+});
+
+const about = (name: string) => FIXTURE.markers.find((m) => m.name === name)!.description;
+
+test('AC 4 (u5) only the open row describes its marker', async () => {
+  await ready();
+  expect(screen.getByText('An enzyme released when liver cells are stressed.')).toBeOnTheScreen();
+  expect(screen.queryByText(about('GGT'))).toBeNull();
+
+  await fireEvent.press(row('GGT'));
+
+  expect(screen.getByText(about('GGT'))).toBeOnTheScreen();
+  expect(screen.queryByText(about('ALT'))).toBeNull();
+});
+
+test('AC 4 (u5) the description is the report text', async () => {
+  const markers = FIXTURE.markers.map((marker) => ({ ...marker, description: `Changed text for ${marker.name}.` }));
+  await ready(answering(network({ ...FIXTURE, markers })));
+
+  expect(screen.getByText('Changed text for ALT.')).toBeOnTheScreen();
+  expect(screen.queryByText(about('ALT'))).toBeNull();
+});
+
+test('AC 5 (u5) in-range bars are the brighter green and the history band is unchanged', async () => {
+  await ready();
+
+  expect(OPTIMAL_BAND).toBe('#3E7A57');
+  for (const segment of strip().in) expect(StyleSheet.flatten(segment.props.style).backgroundColor).toBe('#3E7A57');
+  expect(StyleSheet.flatten(within(row('ALT')).getByTestId('labs-band').props.style).backgroundColor).toBe('#3E7A57');
+  expect(screen.getByTestId('labs-history-band').props.fill).toEqual({ type: 0, payload: processColor('#2F5A41') });
+});
+
+test('AC 7 (u5) the area chips are 38 tall', async () => {
+  await ready();
+
+  for (const name of ['LIVER · STRENGTH 9/10', 'METABOLIC · STRENGTH 5/10']) {
+    expect(StyleSheet.flatten(screen.getByRole('link', { name }).props.style).minHeight).toBe(38);
+  }
 });
 
 test('AC 12 the ALT bar geometry', () => {

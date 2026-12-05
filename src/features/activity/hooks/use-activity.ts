@@ -25,21 +25,34 @@ export type Metric = { kicker: string; big: string; unit: string; link: string; 
 export type SleepRow = 'awake' | 'rem' | 'light' | 'deep';
 export type ActivityView = {
   letters: string[];
-  plan: { id: string; name: string; forLabel: string; tone: Tone; filled: boolean[]; done: string; goal: string }[] | null;
+  plan: { id: string; name: string; hint: string; forLabel: string; tone: Tone; filled: boolean[]; done: string; goal: string }[] | null;
   steps: Metric & { values: (number | null)[]; goal: number | null };
   heart: Metric & { days: { low: number | null; high: number | null; resting: number | null }[]; reference: number | null };
   sleep: Metric & { segments: { row: SleepRow; from: number; to: number }[]; axis: [string, string, string] | null };
   sessions: { id: string; day: string; name: string; meta: string; tag: string | null; tone: Tone }[];
+  noSleep: { types: number; detail: string } | null; // steps arrive, no sleep all week
 };
 export type ActivityState =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry(): void }
-  | { status: 'empty' | 'ready'; view: ActivityView; syncedAt: number };
+  | {
+      status: 'empty' | 'ready';
+      view: ActivityView;
+      syncedAt: number;
+      nothingSeen: boolean; // the week read came back empty
+      refresh(): void;
+      refreshing: boolean;
+    };
 
 const GRANTED_KEY = ['health', 'granted'] as const;
 const READ_FAILED_COPY = 'Something went wrong while reading your data. Nothing was changed. Try again.';
 const MINUTE_MS = 60_000;
 const ZONE2_DAY_MINUTES = 10;
+const PLAN_HINTS: Record<PlanId, string> = {
+  zone2: 'Easy pace, you can still talk',
+  strength: 'Any full-body session',
+  intervals: 'Short hard efforts with rests',
+};
 const KIND_NAMES: Record<WorkoutKind, string> = {
   run: 'Run',
   ride: 'Ride',
@@ -59,7 +72,7 @@ function planRows({ week, granted, targets }: ActivityInput): ActivityView['plan
   if (!targets) return null;
   return targets.plan.map(({ id, name, goal, areas }) => {
     const tone: Tone = areas.some((a) => a.tone === 'poor') ? 'poor' : areas.some((a) => a.tone === 'marginal') ? 'marginal' : 'muted';
-    const row = { id, name, tone, forLabel: `FOR ${areas.map((a) => a.name.toUpperCase()).join(' · ')}` };
+    const row = { id, name, hint: PLAN_HINTS[id], tone, forLabel: `FOR ${areas.map((a) => a.name.toUpperCase()).join(' · ')}` };
     if (id === 'zone2') {
       const minutes = present(week.days.map((day) => day.zone2Minutes));
       return {
@@ -72,14 +85,14 @@ function planRows({ week, granted, targets }: ActivityInput): ActivityView['plan
     const kind: WorkoutKind = id === 'strength' ? 'strength' : 'interval';
     const known = granted.includes('workouts');
     const perDay = week.days.map((day) => (known ? week.workouts.filter((w) => w.kind === kind && w.date === day.date).length : 0));
-    return { ...row, filled: perDay.map((count) => count > 0), done: known ? String(sum(perDay)) : DASH, goal: String(goal) };
+    return { ...row, filled: perDay.map((count) => count > 0), done: known ? String(sum(perDay)) : DASH, goal: `${goal} ${goal === 1 ? 'session' : 'sessions'}` };
   });
 }
 
 function metricLink(targets: PlanTargets | null, metric: keyof PlanTargets['metricLinks']): { link: string; linked: boolean } {
   if (!targets) return { link: '', linked: false };
   const areas = targets.metricLinks[metric];
-  if (areas.length === 0) return { link: 'NOT YET TIED TO A SCORE', linked: false };
+  if (areas.length === 0) return { link: 'NOT USED IN YOUR SCORES', linked: false };
   return { link: `LINKED TO ${areas.map((name) => name.toUpperCase()).join(' · ')}`, linked: true };
 }
 
@@ -154,7 +167,7 @@ function sessionMeta(w: Workout): string {
     `${w.minutes} min`,
     w.exerciseCount === null ? null : `${w.exerciseCount} ${w.exerciseCount === 1 ? 'exercise' : 'exercises'}`,
     w.avgBpm === null ? null : `avg ${Math.round(w.avgBpm)} bpm`,
-    w.zone2Minutes !== null && w.zone2Minutes > 0 ? `${w.zone2Minutes} min in zone` : null,
+    w.zone2Minutes !== null && w.zone2Minutes > 0 ? `${w.zone2Minutes} min in Zone 2` : null,
   ];
   return parts.filter((part) => part !== null).slice(0, 3).join(' · ');
 }
@@ -178,6 +191,19 @@ function sessionRows({ week, targets }: ActivityInput): ActivityView['sessions']
     }));
 }
 
+function noSleepState({ week, granted, targets }: ActivityInput): ActivityView['noSleep'] {
+  if (week.sleepNights > 0 || week.days.every((day) => day.steps === null)) return null;
+  const syncing = [
+    'Steps',
+    ...(granted.includes('workouts') ? ['workouts'] : []),
+    ...(granted.includes('heartRate') && week.days.some((day) => day.heart !== null) ? ['heart rate'] : []),
+  ];
+  const listed = syncing.length === 1 ? syncing[0] : `${syncing.slice(0, -1).join(', ')} and ${syncing.at(-1)}`;
+  const areas = targets?.metricLinks.sleep ?? [];
+  const until = areas.length ? `Until then, ${areas.join(' and ')} insights use blood markers only. ` : '';
+  return { types: syncing.length, detail: `${until}${listed} are still syncing.` };
+}
+
 export function buildActivityView(input: ActivityInput): ActivityView {
   return {
     letters: input.week.days.map((day) => weekday(day.date).charAt(0)),
@@ -186,6 +212,7 @@ export function buildActivityView(input: ActivityInput): ActivityView {
     heart: heartMetric(input),
     sleep: sleepMetric(input),
     sessions: sessionRows(input),
+    noSleep: noSleepState(input),
   };
 }
 
@@ -239,6 +266,9 @@ export function useActivity(): ActivityState {
       status: result.status === 'empty' ? 'empty' : 'ready',
       view: buildActivityView({ week: result.data, granted: granted.data, targets: labs.data?.targets ?? null }),
       syncedAt: week.dataUpdatedAt || Date.parse(result.data.readAt), // 0 while another age's week stands in
+      nothingSeen: result.status === 'empty',
+      refresh: () => void client.refetchQueries({ queryKey: ['health'] }),
+      refreshing: week.isFetching,
     };
   }
   const failure = (!result && week.error) || (!granted.data && granted.error);

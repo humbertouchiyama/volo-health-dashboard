@@ -64,11 +64,11 @@ test('AC 1 ready shows the VOLO Age, the difference and the disclaimer', async (
   await show();
 
   expect(await loaded()).toHaveTextContent('34.6');
-  for (const text of ['VOLO™ AGE', 'biological years', '2.4 YOUNGER THAN 37', DISCLAIMER]) {
+  for (const text of ['VOLO™ AGE', 'biological years', '2.4 YEARS YOUNGER THAN YOUR AGE', DISCLAIMER]) {
     expect(screen.getByText(text)).toBeOnTheScreen();
   }
   expect(DISCLAIMER).toBe('Estimates from models in development. Not a diagnosis; review results with your doctor.');
-  expect(colorOf('2.4 YOUNGER THAN 37')).toBe(AGE_COLOR.younger);
+  expect(colorOf('2.4 YEARS YOUNGER THAN YOUR AGE')).toBe(AGE_COLOR.younger);
   expect(screen.getByTestId('bio-age-ready')).toBeOnTheScreen();
 });
 
@@ -76,7 +76,7 @@ test('AC 2 pace shows both changes and the charts read their numbers out', async
   await show();
   await loaded();
 
-  expect(screen.getByText('PACE OF AGEING · SINCE FEB')).toBeOnTheScreen();
+  expect(screen.getByText('PACE OF AGING · SINCE FEB')).toBeOnTheScreen();
   expect(screen.getByText('+0.8 yrs')).toBeOnTheScreen();
   expect(screen.getByText('−1.3 yrs')).toBeOnTheScreen();
   expect(colorOf('−1.3 yrs')).toBe(AGE_COLOR.younger);
@@ -124,7 +124,7 @@ test('AC 4 a row and the lever open the area, back dismisses to Today', async ()
   await fireEvent.press(screen.getByRole('button', { name: /^Kidney, VOLO Age / }));
   expect(router.push).toHaveBeenLastCalledWith({ pathname: '/area/[id]', params: { id: 'kidney' } });
 
-  expect(screen.getByText('BIGGEST LEVER')).toBeOnTheScreen();
+  expect(screen.getByText('BIGGEST OPPORTUNITY')).toBeOnTheScreen();
   await fireEvent.press(screen.getByText(FIXTURE.summary.biggestLever));
   expect(router.push).toHaveBeenLastCalledWith({ pathname: '/area/[id]', params: { id: 'liver' } });
   expect(router.push).toHaveBeenCalledTimes(2);
@@ -134,8 +134,8 @@ test('AC 4 a row and the lever open the area, back dismisses to Today', async ()
 });
 
 test.each([
-  [39, '2.0 OLDER THAN 37', AGE_COLOR.older, 'Age ruler from 25 to 50. VOLO Age 39.0, your age 37'],
-  [37, 'SAME AS 37', '#8B8D94', 'Age ruler from 25 to 50. VOLO Age 37.0, your age 37'],
+  [39, '2.0 YEARS OLDER THAN YOUR AGE', AGE_COLOR.older, 'Age ruler from 25 to 50. VOLO Age 39.0, your age 37'],
+  [37, 'SAME AS YOUR AGE', '#8B8D94', 'Age ruler from 25 to 50. VOLO Age 37.0, your age 37'],
 ])('AC 5 a VOLO Age of %s reads %s', async (bioAge, text, color, ruler) => {
   await show(answering(aged(bioAge)));
   await loaded();
@@ -151,7 +151,7 @@ test.each([
   await show(answering({ ...FIXTURE, pace: { ...FIXTURE.pace, sinceTestId } }));
   await loaded();
 
-  expect(screen.queryByText(/PACE OF AGEING/)).toBeNull();
+  expect(screen.queryByText(/PACE OF AGING/)).toBeNull();
   expect(screen.queryByRole('image', { name: /^Calendar age/ })).toBeNull();
   expect(areaRows()).toHaveLength(8);
 });
@@ -219,6 +219,16 @@ test('AC 6 a server error from the labs client is an error', async () => {
   await show({ getReport: () => Promise.reject(new LabsError('server')) });
 
   expect(await screen.findByText('Could not load your results')).toBeOnTheScreen();
+});
+
+test('AC 3 (u5) the ruler centres every number on its tick, 25 and 50 included', async () => {
+  await show();
+  await loaded();
+
+  expect(screen.getByTestId('bio-age-ruler').props).toMatchObject({ minX: -4, minY: 0, vbWidth: 358, vbHeight: 70 });
+  const xs = screen.getAllByTestId('bio-age-ruler-number').map((node) => Number(node.props.x[0]));
+  expect(xs).toHaveLength(6);
+  [4, 72.4, 140.8, 209.2, 277.6, 346].forEach((x, i) => expect(xs[i]).toBeCloseTo(x));
 });
 
 test('AC 7 the ruler places ages and clamps them', () => {

@@ -1,0 +1,12 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/connect-ios-choose
+- extendedWaitUntil:
+    visible: "What Volo will ask for"
+    timeout: 180000
+- extendedWaitUntil:
+    visible: "Continue to Apple Health"
+    timeout: 30000
+- waitForAnimationToEnd
