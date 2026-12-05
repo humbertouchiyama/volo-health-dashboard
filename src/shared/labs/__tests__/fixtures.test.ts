@@ -1,4 +1,5 @@
 import { parseLabsReport } from '../api-client';
+import { DEMO_ACTIONS, DEMO_MODEL, isDemoModel, neutralAction } from '../demo-claims';
 import { FIXTURE } from '../fixtures';
 
 const d = (marker: string, value: number, unit: string, points: number) => ({ marker, value, unit, points });
@@ -186,4 +187,18 @@ test('AC 8 scoresNote and ageNote agree with the data', () => {
   expect(oldest.id).toBe('liver');
   expect(Math.round((oldest.bioAge - FIXTURE.profile.chronologicalAge) * 10) / 10).toBe(4.8);
   expect(FIXTURE.summary.ageNote).toContain('4.8 years older');
+});
+
+test('u2 AC 6 every demo claim sits once in FIXTURE and has a neutral text', () => {
+  const actions: string[] = FIXTURE.areas.flatMap((a) => a.actions);
+  for (const claim of Object.values(DEMO_ACTIONS)) {
+    expect(actions.filter((a) => a === claim)).toHaveLength(1);
+    expect(neutralAction(claim)).not.toBe(claim);
+  }
+  for (const action of actions.map(neutralAction)) {
+    expect(action).not.toMatch(/this week|rising cardio|your daily walks|your eGFR gains/i);
+  }
+  expect(neutralAction('Server text.')).toBe('Server text.');
+  expect(isDemoModel(FIXTURE.model)).toBe(true);
+  expect(isDemoModel({ ...DEMO_MODEL, version: '1.3' })).toBe(false);
 });
