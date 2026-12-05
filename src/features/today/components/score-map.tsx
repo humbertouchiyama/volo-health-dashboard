@@ -19,10 +19,10 @@ const WIDTH = 380;
 const HEIGHT = 360;
 const LEFT = -10;
 const C = 180;
-const RINGS = Array.from({ length: 15 }, (_, i) => 130 + i * 10);
+const RINGS = Array.from({ length: 15 }, (_, i) => 140 + i * 10);
 const LINES = { ring: '#17181B', peer: '#5C5F68', spoke: '#1C1D21', previous: '#6E7078' };
 
-const radius = (score: number) => 18 + ((score - 120) / 160) * 122;
+export const radius = (score: number) => 18 + ((score - 130) / 150) * 122;
 const angle = (i: number) => -Math.PI / 2 + (i * Math.PI) / 4;
 const point = (i: number, r: number) => ({ x: C + Math.cos(angle(i)) * r, y: C + Math.sin(angle(i)) * r });
 const polygon = (scores: number[]) =>
@@ -125,7 +125,7 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
         )}
         <Polygon
           points={polygon(areas.map(latest))}
-          fill={colors.accentLight}
+          fill={colors.radarFill}
           fillOpacity={0.14}
           stroke={colors.fg}
           strokeWidth={1.5}
@@ -145,12 +145,12 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
               fill={on ? color : colors.surface}
               stroke={color}
               strokeWidth={2}
-              opacity={on ? 1 : 0.55}
+              opacity={on ? 1 : 0.7}
             />,
             <SvgText
               key={`${area.id}-name`}
               x={label.x}
-              y={label.y}
+              y={label.y + 2}
               textAnchor={label.anchor}
               fill={on ? colors.fg : colors.muted}
               fontFamily={Fonts.mono}
@@ -160,17 +160,17 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
             <SvgText
               key={`${area.id}-score`}
               x={label.x}
-              y={label.y + 17}
+              y={label.y + (on ? 25 : 23)}
               textAnchor={label.anchor}
               fill={color}
               fontFamily={Fonts.regular}
               fontSize={on ? 18 : 16}
-              opacity={on ? 1 : 0.55}>
+              opacity={on ? 1 : 0.7}>
               {String(latest(area))}
             </SvgText>,
           ];
         })}
-        <SvgText x={214} y={100} fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
+        <SvgText x={212} y={108} fill={colors.muted} fontFamily={Fonts.mono} fontSize={11}>
           AVG 200
         </SvgText>
         <Circle cx={C} cy={C} r={44} fill={colors.surface} stroke={colors.lineStrong} />

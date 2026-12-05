@@ -30,8 +30,8 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
     <View style={styles.block}>
       <View style={[styles.heading, { borderBottomColor: colors.line }]}>
         <Text style={[styles.section, { color: colors.muted }]}>Today</Text>
-        <Pressable accessibilityRole="link" onPress={onOpen} hitSlop={12} style={styles.link}>
-          <Text style={[styles.linkLabel, { color: colors.accent }]}>Activity</Text>
+        <Pressable accessibilityRole="link" onPress={onOpen} style={styles.link}>
+          <Text style={[styles.linkLabel, { color: colors.accent }]}>All activity</Text>
         </Pressable>
       </View>
       <Pressable testID="today-stats" accessibilityRole="link" onPress={onOpen} style={[styles.stats, { borderBottomColor: colors.line }]}>
@@ -49,7 +49,7 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
           unit=" min"
           bar={barWidth(activity.zone2Week, goal)}
           barColor={STATUS_COLOR.poor}
-          note={`${orDash(activity.zone2Week)} / ${goal ?? DASH} wk`}
+          note={`${orDash(activity.zone2Week)} of ${goal ?? DASH} this week`}
         />
         <Stat
           id="sleep"
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   block: { paddingHorizontal: 20, paddingTop: 28 },
   heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: 1 },
   section: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, textTransform: 'uppercase' },
-  link: { paddingVertical: 4 },
+  link: { minHeight: 44, justifyContent: 'center', marginVertical: -12 },
   linkLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
   stats: { flexDirection: 'row', paddingVertical: 16, borderBottomWidth: 1 },
   stat: { flex: 1, paddingRight: 12 },

@@ -25,7 +25,6 @@ export function SavedBanner({ text, onRetry }: { text: string; onRetry(): void }
         accessibilityRole="button"
         accessibilityLabel="Retry"
         onPress={onRetry}
-        hitSlop={6}
         style={({ pressed }) => [styles.retry, pressed && styles.pressed]}>
         <Text style={[styles.retryLabel, { color: colors.warn }]}>Retry</Text>
       </Pressable>
@@ -45,7 +44,7 @@ const styles = StyleSheet.create({
     borderBottomColor: BANNER.line,
   },
   text: { flex: 1, fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5, color: BANNER.text },
-  retry: { height: 32, paddingHorizontal: 10, borderRadius: 4, borderWidth: 1, borderColor: BANNER.button, justifyContent: 'center' },
+  retry: { height: 44, paddingHorizontal: 12, borderRadius: 4, borderWidth: 1, borderColor: BANNER.button, justifyContent: 'center' },
   retryLabel: { fontFamily: Fonts.medium, fontSize: 12 },
   pressed: { opacity: 0.8 },
 });
