@@ -7,7 +7,8 @@ import { STATUS_COLOR } from '@/shared/scores/score-status';
 import type { TodayActivity } from '../hooks/use-today';
 import { DASH, hoursMinutes, orDash, thousands } from './format';
 
-type Props = { activity: TodayActivity; report: LabsReport; onOpen(): void };
+type Metric = 'steps' | 'heart' | 'sleep';
+type Props = { activity: TodayActivity; report: LabsReport; onOpen(): void; onOpenMetric(metric: Metric): void };
 
 const barWidth = (value: number | null, target: number | undefined) =>
   `${value === null || !target ? 0 : Math.min(100, Math.round((value / target) * 100))}%` as const;
@@ -19,7 +20,7 @@ function coachingText(activity: TodayActivity, report: LabsReport, goal: number 
   return left === 0 ? `Zone 2 target met this week. ${reason}` : `${left} min of Zone 2 left this week. ${reason}`;
 }
 
-export function TodayActivityBlock({ activity, report, onOpen }: Props) {
+export function TodayActivityBlock({ activity, report, onOpen, onOpenMetric }: Props) {
   const colors = useColors();
   const { plan, summary } = report;
   const goal = plan.items.find((item) => item.id === 'zone2')?.goal;
@@ -34,9 +35,10 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
           <Text style={[styles.linkLabel, { color: colors.accent }]}>All activity</Text>
         </Pressable>
       </View>
-      <Pressable testID="today-stats" accessibilityRole="link" onPress={onOpen} style={[styles.stats, { borderBottomColor: colors.line }]}>
+      <View style={[styles.stats, { borderBottomColor: colors.line }]}>
         <Stat
           id="steps"
+          onPress={() => onOpenMetric('steps')}
           name="STEPS"
           value={orDash(activity.steps, thousands)}
           bar={barWidth(activity.steps, plan.stepGoal)}
@@ -44,6 +46,7 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
         />
         <Stat
           id="zone2"
+          onPress={() => onOpenMetric('heart')}
           name="ZONE 2"
           value={orDash(activity.zone2Today)}
           unit=" min"
@@ -53,12 +56,13 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
         />
         <Stat
           id="sleep"
+          onPress={() => onOpenMetric('sleep')}
           name="SLEEP"
           value={orDash(activity.sleepMinutes, hoursMinutes)}
           bar={barWidth(activity.sleepMinutes, plan.sleepGoalMinutes)}
           note={activity.restingBpm === null ? `RHR ${DASH}` : `RHR ${activity.restingBpm} bpm`}
         />
-      </Pressable>
+      </View>
       <Pressable
         testID="today-coaching"
         accessibilityRole="link"
@@ -71,12 +75,17 @@ export function TodayActivityBlock({ activity, report, onOpen }: Props) {
   );
 }
 
-type StatProps = { id: string; name: string; value: string; unit?: string; bar: `${number}%`; barColor?: string; note: string };
+type StatProps = { id: string; name: string; value: string; unit?: string; bar: `${number}%`; barColor?: string; note: string; onPress(): void };
 
-function Stat({ id, name, value, unit, bar, barColor, note }: StatProps) {
+function Stat({ id, name, value, unit, bar, barColor, note, onPress }: StatProps) {
   const colors = useColors();
   return (
-    <View style={[styles.stat, id !== 'steps' && [styles.divided, { borderLeftColor: colors.line }], id === 'sleep' && styles.last]}>
+    <Pressable
+      testID={`today-stat-${id}`}
+      accessibilityRole="link"
+      onPress={onPress}
+      hitSlop={{ top: 16, bottom: 16 }}
+      style={[styles.stat, id !== 'steps' && [styles.divided, { borderLeftColor: colors.line }], id === 'sleep' && styles.last]}>
       <Text style={[styles.name, { color: colors.muted }]}>{name}</Text>
       <Text style={[styles.value, { color: colors.fg }]}>
         {value}
@@ -86,7 +95,7 @@ function Stat({ id, name, value, unit, bar, barColor, note }: StatProps) {
         <View testID={`bar-${id}`} style={[styles.fill, { width: bar, backgroundColor: barColor ?? colors.fg }]} />
       </View>
       <Text style={[styles.note, { color: colors.muted }]}>{note}</Text>
-    </View>
+    </Pressable>
   );
 }
 

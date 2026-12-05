@@ -16,7 +16,8 @@ const ROW_LINE = '#16171A';
 const LEVER_BORDER = '#3A2F1E';
 const FINE_PRINT = '#7A7C84';
 
-const goBack = () => router.dismissTo('/');
+// Back to the caller; Today when there is no history (u3 spec).
+const goBack = () => (router.canGoBack() ? router.back() : router.dismissTo('/'));
 const openArea = (id: string) => router.push({ pathname: '/area/[id]', params: { id } });
 
 export function BioAgeScreen() {
@@ -27,7 +28,7 @@ export function BioAgeScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back to today" onPress={goBack} style={styles.back}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.back}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
           </Svg>

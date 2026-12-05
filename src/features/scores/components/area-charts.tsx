@@ -88,8 +88,8 @@ export function DistributionCurve({ score, potential, color, label }: CurveProps
 
 const signed = (points: number) => `${points > 0 ? '+' : points < 0 ? '−' : ''}${Math.abs(points)}`;
 
-// One link per driver; the bar grows from the centre, 24 points fill a half.
-export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers']; onPress(): void }) {
+// One button per driver; the bar grows from the centre, 24 points fill a half.
+export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers']; onPress(name: string): void }) {
   const colors = useColors();
   return drivers.map(({ name, value, points }, i) => {
     const color = points < 0 ? colors.crit : '#3DBE7A';
@@ -98,9 +98,9 @@ export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers'];
     return (
       <Pressable
         key={`${i}-${name}`}
-        accessibilityRole="link"
+        accessibilityRole="button"
         accessibilityLabel={`${name}, ${value}, ${points < 0 ? 'lowers' : 'raises'} your score by ${size}`}
-        onPress={onPress}
+        onPress={() => onPress(name)}
         style={({ pressed }) => [styles.driver, { borderBottomColor: colors.surface2 }, pressed && styles.pressed]}>
         <View style={styles.driverName}>
           <Text style={[styles.name, { color: colors.fg }]}>{name}</Text>

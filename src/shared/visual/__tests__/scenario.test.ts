@@ -133,3 +133,18 @@ test('u11 the Manage states', () => {
     flags: { network: 'online' },
   });
 });
+
+test('u5 AC 10 the panel and focused Labs states, each with a flow', () => {
+  const flags = { network: 'online' };
+  expect(resolveScenario('area-marker', true)).toEqual({ route: '/area/lung', flags });
+  expect(resolveScenario('area-marker-out', true)).toEqual({ route: '/area/heart', flags });
+  expect(resolveScenario('labs-focus', true)).toEqual({
+    route: { pathname: '/labs-focus', params: { marker: 'hemoglobin', from: 'lung' } },
+    flags,
+  });
+  const fs = jest.requireActual('fs'); // no node types in tsconfig
+  const flow = (state: string) => `${process.cwd()}/.maestro/visual/${state}.yaml`;
+  for (const state of ['area-marker', 'area-marker-out', 'labs-focus']) expect(fs.existsSync(flow(state))).toBe(true);
+  expect(fs.readFileSync(flow('area-marker'), 'utf8')).toMatch(/tapOn: "Hemoglobin, \.\*"/);
+  expect(fs.readFileSync(flow('area-marker-out'), 'utf8')).toMatch(/tapOn: "ApoB, \.\*"/);
+});
