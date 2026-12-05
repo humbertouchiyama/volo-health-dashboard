@@ -14,6 +14,8 @@ OVERLAY=com.android.internal.display.cutout.emulation.noCutout
 DEVICE_OVERLAY_PREFIX=com.android.internal.emulation.
 # The AVD the render size and cutout handling were calibrated on; any other one runs smoke first.
 CALIBRATED_AVD=Pixel_8
+# The app smoke runner boots this AVD read-only (build.md §21), so a render never boots it.
+SMOKE_AVD=Small_Phone
 ANIMS=(window_animation_scale transition_animation_scale animator_duration_scale)
 # Own Metro port: the owner's Metro keeps 8081 (run decision).
 PORT="${VISUAL_PORT:-8082}"
@@ -116,6 +118,12 @@ release() {
   HELD=()
 }
 
+release_last() {
+  local last=$((${#HELD[@]} - 1))
+  rm -rf "${HELD[$last]}"
+  unset "HELD[$last]"
+}
+
 wait_boot() {
   local avd="$1" i
   for ((i = 0; i < 120; i++)); do
@@ -142,8 +150,7 @@ avds_by_preference() {
   } | awk 'NF && !seen[$0]++'
 }
 
-# Picks a free running emulator, else boots a stopped AVD. "render" accepts only one with the app
-# (a current build first); "any" prefers one with the app and takes any.
+# Takes a free running emulator, else boots a stopped AVD; "render" accepts only one with the app.
 boot() {
   local need="$1" want s avd without_app=0
   for want in current app any; do
@@ -166,6 +173,7 @@ boot() {
     done
   done
   for avd in $(avds_by_preference); do
+    [ "$avd" = "$SMOKE_AVD" ] && continue
     if ! find_serial "$avd" >/dev/null && ! has_process "$avd" && lock "$avd"; then
       nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
       S=""
@@ -176,7 +184,7 @@ boot() {
       fi
       # This run started it, so this run stops it.
       adb -s "$S" emu kill >/dev/null 2>&1
-      release
+      release_last
       without_app=1
     fi
   done
@@ -193,7 +201,7 @@ free_without_app() {
   for s in $(running); do
     avd="$(avd_of "$s")"
     if [ -n "$avd" ] && ! has_app "$s" && is_free "$s" && lock "$avd"; then
-      release
+      release_last
       return 0
     fi
   done
@@ -314,6 +322,12 @@ for state in "$@"; do
   fi
 done
 
+# Port first: a render that cannot have Metro must not boot an emulator.
+if ! lock "port-$PORT" || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
+  exit 7
+fi
+
 boot render
 
 if ! stamp_current "$AVD"; then
@@ -328,10 +342,6 @@ fi
 mkdir -p "$OUT"
 trap restore EXIT
 
-if ! lock "port-$PORT" || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
-  exit 7
-fi
 CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port "$PORT" --clear >"$OUT/metro.log" 2>&1 &
 MPID=$!
 ready=0
