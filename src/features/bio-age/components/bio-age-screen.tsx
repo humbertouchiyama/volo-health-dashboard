@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { CountUp } from '@/shared/motion/count-up';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 import { AGE_COLOR, ageDelta, signedTenth } from '@/shared/scores/age-delta';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
@@ -19,6 +21,7 @@ const FINE_PRINT = '#7A7C84';
 // Back to the caller; Today when there is no history (u3 spec).
 const goBack = () => (router.canGoBack() ? router.back() : router.dismissTo('/'));
 const openArea = (id: string) => router.push({ pathname: '/area/[id]', params: { id } });
+const oneDecimal = (value: number) => value.toFixed(1);
 
 export function BioAgeScreen() {
   const state = useBioAge();
@@ -28,11 +31,11 @@ export function BioAgeScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
       <View style={styles.bar}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.back}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.back}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
           </Svg>
-        </Pressable>
+        </PressFeedback>
         <Text style={[styles.eyebrow, { color: colors.muted }]}>VOLO™ AGE</Text>
       </View>
       <Body state={state} bottom={insets.bottom} />
@@ -78,9 +81,19 @@ function Hero({ years, age }: { years: number; age: number }) {
   const color = diff === 0 ? colors.muted : diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
   return (
     <View style={styles.hero}>
-      <Text testID="bio-age-years" style={[styles.years, { color: colors.fg }]}>
-        {years.toFixed(1)}
-      </Text>
+      <View style={styles.yearsBox}>
+        {/* Sizes the box, so the counting number never shifts its neighbour. */}
+        <Text aria-hidden style={[styles.years, styles.sizer]}>
+          {oneDecimal(years)}
+        </Text>
+        <CountUp
+          testID="bio-age-years"
+          value={years}
+          format={oneDecimal}
+          numberOfLines={1}
+          style={[styles.years, styles.counter, { color: colors.fg }]}
+        />
+      </View>
       <View style={styles.heroSide}>
         <Text style={[styles.unit, { color: colors.textBody }]}>biological years</Text>
         <Text style={[styles.compared, { color }]}>{compared}</Text>
@@ -137,31 +150,31 @@ function AreaRow({ area, age }: { area: BioAgeView['areas'][number]; age: number
   const value = area.bioAge.toFixed(1);
   const compared = diff === 0 ? 'same as your age' : `${Math.abs(diff).toFixed(1)} years ${diff > 0 ? 'older' : 'younger'}`;
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
       accessibilityLabel={`${area.name}, VOLO Age ${value}, ${compared}`}
       onPress={() => openArea(area.id)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      style={styles.row}>
       <Text style={[styles.name, { color: colors.fg }]}>{area.name}</Text>
       <AreaTrack bioAge={area.bioAge} age={age} />
       <View style={styles.values}>
         <Text style={[styles.value, { color: colors.fg }]}>{value}</Text>
         <Text style={[styles.small, { color: diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger }]}>{signedTenth(diff)}</Text>
       </View>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
 function Lever({ lever }: { lever: BioAgeView['lever'] }) {
   const colors = useColors();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
       onPress={() => openArea(lever.areaId)}
-      style={({ pressed }) => [styles.lever, pressed && styles.pressed]}>
+      style={styles.lever}>
       <Text style={styles.leverTitle}>BIGGEST OPPORTUNITY</Text>
       <Text style={[styles.leverText, { color: colors.textSoft }]}>{lever.text}</Text>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -173,7 +186,11 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   content: { paddingTop: 12, paddingHorizontal: 20 },
   hero: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  years: { fontFamily: Fonts.extraLight, fontSize: 92, lineHeight: 83, letterSpacing: -3.68, marginLeft: 1.5, marginRight: -1.5 },
+  yearsBox: { marginLeft: 1.5, marginRight: -1.5 },
+  years: { fontFamily: Fonts.extraLight, fontSize: 92, lineHeight: 83, letterSpacing: -3.68 },
+  sizer: { opacity: 0 },
+  // Extra room on the right for wider digits mid-count.
+  counter: { position: 'absolute', top: 0, left: 0, right: -24 },
   heroSide: { flex: 1, paddingBottom: 8 },
   unit: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   compared: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
@@ -208,5 +225,4 @@ const styles = StyleSheet.create({
   leverTitle: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, color: AGE_COLOR.older },
   leverText: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 22.5, marginTop: 8 },
   disclaimer: { fontFamily: Fonts.regular, fontSize: 12, lineHeight: 18, color: FINE_PRINT, marginTop: 18 },
-  pressed: { opacity: 0.7 },
 });

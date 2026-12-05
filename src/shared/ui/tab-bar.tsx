@@ -1,9 +1,12 @@
 import { router, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type LayoutRectangle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { haptics } from '@/shared/motion/haptics';
+import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 
 import { TabIcons } from './tab-icons';
 
@@ -43,6 +46,13 @@ export function StackTabBar({ current }: { current: 'labs' }) {
 
 function Bar({ items, bottom }: { items: Item[]; bottom: number }) {
   const colors = useColors();
+  const [boxes, setBoxes] = useState<Record<string, LayoutRectangle>>({});
+  const measure = (key: string) => (e: LayoutChangeEvent) => {
+    const box = e.nativeEvent.layout;
+    setBoxes((all) => (all[key]?.x === box.x && all[key]?.width === box.width ? all : { ...all, [key]: box }));
+  };
+  const selected = items.find((item) => item.focused);
+  const box = selected && boxes[selected.key];
   return (
     <View
       accessibilityRole="tablist"
@@ -55,14 +65,18 @@ function Bar({ items, bottom }: { items: Item[]; bottom: number }) {
             accessibilityRole="tab"
             accessibilityLabel={title}
             accessibilityState={{ selected: focused }}
-            onPress={onPress}
+            onLayout={measure(key)}
+            onPress={() => {
+              haptics.tab();
+              onPress();
+            }}
             style={styles.item}>
-            {focused && <View style={[styles.marker, { backgroundColor: colors.accent }]} />}
             {TabIcons[name]?.(color)}
             <Text style={[styles.label, { color }]}>{title}</Text>
           </Pressable>
         );
       })}
+      {box && <SlidingUnderline x={box.x} y={0} width={box.width} color={colors.accent} />}
     </View>
   );
 }
@@ -71,6 +85,5 @@ function Bar({ items, bottom }: { items: Item[]; bottom: number }) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1, paddingHorizontal: 8 },
   item: { flex: 1, alignItems: 'center', gap: 5, paddingTop: 10, paddingBottom: 6 },
-  marker: { position: 'absolute', top: 0, left: 0, right: 0, height: 2 },
   label: { fontFamily: Fonts.regular, fontSize: 11, lineHeight: 14 },
 });
