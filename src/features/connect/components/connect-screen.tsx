@@ -6,6 +6,7 @@ import { sourceName } from '@/shared/health-blocked/blocked-view';
 
 import { useConnect } from '../hooks/use-connect';
 import { ChooseDataScreen } from './choose-data-screen';
+import { DeclinedScreen } from './declined-screen';
 import { IntroRings } from './intro-rings';
 import { StepHeader } from './step-header';
 
@@ -25,6 +26,14 @@ export function ConnectScreen() {
           phase={connect.phase}
           onToggle={connect.toggle}
           onContinue={connect.connect}
+        />
+      )}
+      {step === 'declined' && (
+        <DeclinedScreen
+          os={os}
+          onRetry={connect.retry}
+          onOpenSettings={connect.openSettings}
+          onContinue={connect.continueWithout}
         />
       )}
     </View>
