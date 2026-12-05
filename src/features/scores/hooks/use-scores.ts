@@ -4,6 +4,7 @@ import { FakeSource } from '@/shared/health/fake-source';
 import { useHealthRepository } from '@/shared/health/repository-context';
 import { isDemoModel, neutralAction } from '@/shared/labs/demo-claims';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import { findMarker, markerSummary, type MarkerSummary } from '@/shared/labs/marker-view';
 import type { LabsReport } from '@/shared/labs/types';
 import { signedTenth } from '@/shared/scores/age-delta';
 import type { AreaId, ScoreStatus } from '@/shared/scores/score-status';
@@ -17,7 +18,7 @@ export type AreaView = {
   potential: number;
   bioAge: number;
   history: { date: string; score: number }[]; // oldest first, date is YYYY-MM-DD
-  drivers: { name: string; value: string; points: number }[];
+  drivers: { name: string; value: string; points: number; reading: string; unit: string; marker: MarkerSummary | null }[];
   actions: string[];
 };
 export type ScoresView = {
@@ -53,7 +54,11 @@ function toView(report: LabsReport, demo: boolean): ScoresView {
     potential: area.potential,
     bioAge: area.bioAge,
     history: area.scores.map((score, i) => ({ date: tests[i].drawnOn, score })),
-    drivers: area.drivers.map(({ marker, value, unit, points }) => ({ name: marker, value: `${value} ${unit}`, points })),
+    drivers: area.drivers.map(({ marker, value, unit, points }) => {
+      const found = findMarker(report.markers, marker);
+      const summary = found ? markerSummary(found, tests) : null;
+      return { name: marker, value: `${value} ${unit}`, points, reading: String(value), unit, marker: summary };
+    }),
     actions: demo ? area.actions : area.actions.map(neutralAction),
   }));
   return {
