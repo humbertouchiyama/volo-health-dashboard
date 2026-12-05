@@ -6,6 +6,7 @@ import { Fonts, useColors } from '@/constants/theme';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 
 import type { ActivityView, Metric, SleepRow } from '../hooks/use-activity';
+import { SleepNoData } from './sleep-no-data';
 
 type MetricId = 'steps' | 'heart' | 'sleep';
 const TABS: [MetricId, string][] = [
@@ -34,10 +35,11 @@ const STAGES: Record<SleepRow, { label: string; y: number; color: string }> = {
   deep: { label: 'DEEP', y: 92, color: '#7FB8FF' },
 };
 
-export function MetricSection({ view }: { view: ActivityView }) {
+export function MetricSection({ view, os }: { view: ActivityView; os: string }) {
   const colors = useColors();
   const [selected, setSelected] = useState<MetricId>('steps');
   const metric: Metric = view[selected];
+  const noSleep = selected === 'sleep' ? view.noSleep : null;
   return (
     <View style={styles.block}>
       <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: colors.line }]}>
@@ -53,20 +55,26 @@ export function MetricSection({ view }: { view: ActivityView }) {
           </Pressable>
         ))}
       </View>
-      <View style={styles.headline}>
-        <View>
-          <Text style={[styles.kicker, { color: colors.muted }]}>{metric.kicker}</Text>
-          <View style={styles.value}>
-            <Text style={[styles.big, { color: colors.fg }]}>{metric.big}</Text>
-            {metric.unit !== '' && <Text style={[styles.unit, { color: colors.muted }]}>{metric.unit}</Text>}
+      {noSleep ? (
+        <SleepNoData letters={view.letters} os={os} detail={noSleep.detail} />
+      ) : (
+        <>
+          <View style={styles.headline}>
+            <View>
+              <Text style={[styles.kicker, { color: colors.muted }]}>{metric.kicker}</Text>
+              <View style={styles.value}>
+                <Text style={[styles.big, { color: colors.fg }]}>{metric.big}</Text>
+                {metric.unit !== '' && <Text style={[styles.unit, { color: colors.muted }]}>{metric.unit}</Text>}
+              </View>
+            </View>
+            {metric.link !== '' && <Text style={[styles.link, { color: metric.linked ? colors.accent : colors.muted }]}>{metric.link}</Text>}
           </View>
-        </View>
-        {metric.link !== '' && <Text style={[styles.link, { color: metric.linked ? colors.accent : colors.muted }]}>{metric.link}</Text>}
-      </View>
-      <Text style={[styles.sub, { color: colors.textBody }]}>{metric.sub}</Text>
-      {selected === 'steps' && <StepsChart letters={view.letters} steps={view.steps} />}
-      {selected === 'heart' && <HeartChart letters={view.letters} heart={view.heart} />}
-      {selected === 'sleep' && <SleepChart sleep={view.sleep} />}
+          <Text style={[styles.sub, { color: colors.textBody }]}>{metric.sub}</Text>
+          {selected === 'steps' && <StepsChart letters={view.letters} steps={view.steps} />}
+          {selected === 'heart' && <HeartChart letters={view.letters} heart={view.heart} />}
+          {selected === 'sleep' && <SleepChart sleep={view.sleep} />}
+        </>
+      )}
     </View>
   );
 }

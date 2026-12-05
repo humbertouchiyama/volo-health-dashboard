@@ -15,6 +15,23 @@ export type HealthAccessState =
 
 export const HEALTH_ACCESS_KEY = ['health', 'access'] as const;
 
+// For a view behind a granted gate: a failed open reads access again, so the gate can take over.
+export function useSettingsLink(): { failed: boolean; open(): void } {
+  const repository = useHealthRepository();
+  const queryClient = useQueryClient();
+  const [failed, setFailed] = useState(false);
+  const open = async () => {
+    setFailed(false);
+    try {
+      await repository.openSettings();
+    } catch {
+      setFailed(true);
+      void queryClient.refetchQueries({ queryKey: HEALTH_ACCESS_KEY });
+    }
+  };
+  return { failed, open: () => void open() };
+}
+
 export function useHealthAccess({ enabled = true }: { enabled?: boolean } = {}): HealthAccessState {
   'use no memo'; // getLastDataDate is mutable source state; the compiler would cache it on `repository`
   const repository = useHealthRepository();

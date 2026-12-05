@@ -30,11 +30,19 @@ export type ActivityView = {
   heart: Metric & { days: { low: number | null; high: number | null; resting: number | null }[]; reference: number | null };
   sleep: Metric & { segments: { row: SleepRow; from: number; to: number }[]; axis: [string, string, string] | null };
   sessions: { id: string; day: string; name: string; meta: string; tag: string | null; tone: Tone }[];
+  noSleep: { types: number; detail: string } | null; // steps arrive, no sleep all week
 };
 export type ActivityState =
   | { status: 'loading' }
   | { status: 'error'; message: string; retry(): void }
-  | { status: 'empty' | 'ready'; view: ActivityView; syncedAt: number };
+  | {
+      status: 'empty' | 'ready';
+      view: ActivityView;
+      syncedAt: number;
+      nothingSeen: boolean; // the week read came back empty
+      refresh(): void;
+      refreshing: boolean;
+    };
 
 const GRANTED_KEY = ['health', 'granted'] as const;
 const READ_FAILED_COPY = 'Something went wrong while reading your data. Nothing was changed. Try again.';
@@ -183,6 +191,19 @@ function sessionRows({ week, targets }: ActivityInput): ActivityView['sessions']
     }));
 }
 
+function noSleepState({ week, granted, targets }: ActivityInput): ActivityView['noSleep'] {
+  if (week.sleepNights > 0 || week.days.every((day) => day.steps === null)) return null;
+  const syncing = [
+    'Steps',
+    ...(granted.includes('workouts') ? ['workouts'] : []),
+    ...(granted.includes('heartRate') && week.days.some((day) => day.heart !== null) ? ['heart rate'] : []),
+  ];
+  const listed = syncing.length === 1 ? syncing[0] : `${syncing.slice(0, -1).join(', ')} and ${syncing.at(-1)}`;
+  const areas = targets?.metricLinks.sleep ?? [];
+  const until = areas.length ? `Until then, ${areas.join(' and ')} insights use blood markers only. ` : '';
+  return { types: syncing.length, detail: `${until}${listed} are still syncing.` };
+}
+
 export function buildActivityView(input: ActivityInput): ActivityView {
   return {
     letters: input.week.days.map((day) => weekday(day.date).charAt(0)),
@@ -191,6 +212,7 @@ export function buildActivityView(input: ActivityInput): ActivityView {
     heart: heartMetric(input),
     sleep: sleepMetric(input),
     sessions: sessionRows(input),
+    noSleep: noSleepState(input),
   };
 }
 
@@ -244,6 +266,9 @@ export function useActivity(): ActivityState {
       status: result.status === 'empty' ? 'empty' : 'ready',
       view: buildActivityView({ week: result.data, granted: granted.data, targets: labs.data?.targets ?? null }),
       syncedAt: week.dataUpdatedAt || Date.parse(result.data.readAt), // 0 while another age's week stands in
+      nothingSeen: result.status === 'empty',
+      refresh: () => void client.refetchQueries({ queryKey: ['health'] }),
+      refreshing: week.isFetching,
     };
   }
   const failure = (!result && week.error) || (!granted.data && granted.error);

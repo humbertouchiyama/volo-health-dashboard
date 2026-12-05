@@ -6,6 +6,7 @@ export type FakeHealthScenario =
   | 'ready'
   | 'earlyMorning'
   | 'empty'
+  | 'noSleep'
   | 'permissionDenied'
   | 'notInstalled'
   | 'updateRequired'
@@ -41,6 +42,9 @@ export const scenarios: Record<string, Scenario> = {
   activity: { route: '/activity', flags: { network: 'online' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
+  'activity-no-sleep': { route: '/activity', flags: { network: 'online', health: 'noSleep' } },
+  'activity-no-sleep-ios': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'noSleep' } },
+  'activity-ios-nodata': { route: { pathname: '/activity', params: { platform: 'ios' } }, flags: { network: 'online', health: 'empty' } },
   labs: { route: '/labs', flags: { network: 'online' } },
 };
 

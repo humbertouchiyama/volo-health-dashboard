@@ -118,7 +118,9 @@ export class FakeSource implements HealthRepository {
     if ((await this.flags()).stopped || !this.granted(scenario)) return { status: 'permissionDenied' };
     if (scenario === 'empty') return { status: 'empty', data: emptyWeek(this.now, age) };
     if (scenario === 'error') throw new Error(READ_FAILED);
-    const data = blank(buildWeek(this.now, age, scenario === 'earlyMorning'), new Set(this.types ?? HEALTH_DATA_TYPES));
+    const built = buildWeek(this.now, age, scenario === 'earlyMorning');
+    const week = scenario === 'noSleep' ? { ...built, sleep: null, sleepNights: 0 } : built;
+    const data = blank(week, new Set(this.types ?? HEALTH_DATA_TYPES));
     return { status: hasData(data) ? 'ok' : 'empty', data };
   }
 
@@ -129,7 +131,7 @@ export class FakeSource implements HealthRepository {
     if (this.types && !this.types.includes(type)) return { status: 'permissionDenied' };
     // Holds the import screen mid-read for the visual state.
     if (scenario === 'importing' && (type === 'heartRate' || type === 'sleep')) return new Promise(() => {});
-    if (scenario === 'empty') return { status: 'empty' };
+    if (scenario === 'empty' || (scenario === 'noSleep' && type === 'sleep')) return { status: 'empty' };
     if (scenario === 'error') throw new Error(READ_FAILED);
     const { since } = options;
     if (since !== undefined && new Date(...parseLocalDate(since)) > this.now) return { status: 'empty' };
