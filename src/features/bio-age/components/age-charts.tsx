@@ -1,7 +1,9 @@
 import { StyleSheet, View, type DimensionValue } from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polygon, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { useDrawIn } from '@/shared/motion/draw-in';
 import { AGE_COLOR } from '@/shared/scores/age-delta';
 
 import type { BioAgeView } from '../hooks/use-bio-age';
@@ -28,8 +30,16 @@ export function paceGeometry(points: { bio: number; calendar: number }[]) {
 
 const mono = { fontFamily: Fonts.mono, fontSize: 11 } as const;
 
+// A surface-coloured cover that shrinks to the right as the chart draws in (u3 spec).
+function Wipe({ progress, testID }: { progress: SharedValue<number>; testID: string }) {
+  const colors = useColors();
+  const shrink = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 - progress.get() }] }));
+  return <Animated.View testID={testID} aria-hidden style={[styles.wipe, { backgroundColor: colors.surface }, shrink]} />;
+}
+
 export function AgeRuler({ bio, age }: { bio: number; age: number }) {
   const colors = useColors();
+  const progress = useDrawIn();
   const bioX = rulerX(bio);
   const youX = rulerX(age);
   const older = bio > age;
@@ -72,12 +82,14 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
           {`VOLO ${bio.toFixed(1)}`}
         </SvgText>
       </Svg>
+      <Wipe testID="ruler-wipe" progress={progress} />
     </View>
   );
 }
 
 export function PaceChart({ points }: { points: NonNullable<BioAgeView['pace']>['points'] }) {
   const colors = useColors();
+  const progress = useDrawIn();
   const drawn = paceGeometry(points);
   const first = points[0];
   const last = points[points.length - 1];
@@ -112,6 +124,7 @@ export function PaceChart({ points }: { points: NonNullable<BioAgeView['pace']>[
           </SvgText>
         ))}
       </Svg>
+      <Wipe testID="pace-wipe" progress={progress} />
     </View>
   );
 }
@@ -123,12 +136,23 @@ export function AreaTrack({ bioAge, age }: { bioAge: number; age: number }) {
   const you = trackPercent(age);
   const area = trackPercent(bioAge);
   const color = bioAge > age ? AGE_COLOR.older : AGE_COLOR.younger;
+  const progress = useDrawIn();
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
+  const fade = useAnimatedStyle(() => ({ opacity: progress.get() }));
   return (
     <View style={styles.track}>
       <View style={styles.trackLine} />
       <View style={[styles.you, { left: percent(you) }]} />
-      <View style={[styles.span, { left: percent(Math.min(you, area)), width: percent(Math.abs(area - you)), backgroundColor: color }]} />
-      <View style={[styles.dot, { left: percent(area), backgroundColor: color }]} />
+      <Animated.View
+        testID="track-span"
+        style={[
+          styles.span,
+          { left: percent(Math.min(you, area)), width: percent(Math.abs(area - you)), backgroundColor: color },
+          { transformOrigin: bioAge > age ? 'left' : 'right' },
+          grow,
+        ]}
+      />
+      <Animated.View testID="track-dot" style={[styles.dot, { left: percent(area), backgroundColor: color }, fade]} />
     </View>
   );
 }
@@ -137,6 +161,7 @@ export function AreaTrack({ bioAge, age }: { bioAge: number; age: number }) {
 const styles = StyleSheet.create({
   ruler: { height: 70, marginTop: 22, marginHorizontal: -4 },
   pace: { height: 130, marginTop: 8 },
+  wipe: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: 'right', pointerEvents: 'none' },
   track: { flex: 1, height: 14 },
   trackLine: { position: 'absolute', left: 0, right: 0, top: 6, height: 1, backgroundColor: BASELINE },
   you: { position: 'absolute', top: -4, width: 1, height: 22, backgroundColor: MAJOR_TICK },

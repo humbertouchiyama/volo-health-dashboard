@@ -1,11 +1,25 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type DimensionValue } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type DimensionValue,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+} from 'react-native';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { formatDayMonth, monthName } from '@/shared/health/local-date';
+import { CountUp } from '@/shared/motion/count-up';
+import { useDrawIn } from '@/shared/motion/draw-in';
+import { PressFeedback } from '@/shared/motion/press-feedback';
+import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { AGE_COLOR, ageDelta } from '@/shared/scores/age-delta';
 import { scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
@@ -27,12 +41,30 @@ const scoreAt = (score: number) => clamp((score - 130) / 150) * 100;
 const ageAt = (age: number) => clamp((age - 25) / 25) * 100;
 const percent = (value: number): DimensionValue => `${value}%`;
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+const whole = (value: number) => String(Math.round(value));
 
 export function ScoresScreen() {
   const state = useScores();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const [mode, setMode] = useState<Mode>('score');
+  // Scores count up only before the first mode switch (u3 spec).
+  const [switched, setSwitched] = useState(false);
+  const [boxes, setBoxes] = useState<Partial<Record<Mode, LayoutRectangle>>>({});
+  const select = (next: Mode) => {
+    if (next === mode) return;
+    setSwitched(true);
+    setMode(next);
+  };
+  const measure = (key: Mode) => (e: LayoutChangeEvent) => {
+    const box = e.nativeEvent.layout;
+    setBoxes((all) => {
+      const old = all[key];
+      const same = old?.x === box.x && old.y === box.y && old.width === box.width && old.height === box.height;
+      return same ? all : { ...all, [key]: box };
+    });
+  };
+  const box = boxes[mode];
   const screen = [styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }];
 
   if (state.status !== 'ready') {
@@ -51,12 +83,13 @@ export function ScoresScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header data={data} />
         <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: colors.line }]}>
-          <ModeTab label="VOLO™ Score" selected={mode === 'score'} onPress={() => setMode('score')} />
-          <ModeTab label="VOLO™ Age" selected={mode === 'age'} onPress={() => setMode('age')} />
+          <ModeTab label="VOLO™ Score" selected={mode === 'score'} onPress={() => select('score')} onLayout={measure('score')} />
+          <ModeTab label="VOLO™ Age" selected={mode === 'age'} onPress={() => select('age')} onLayout={measure('age')} />
+          {box && <SlidingUnderline x={box.x} y={box.y + box.height - 2} width={box.width} color={colors.accent} />}
         </View>
         <ColumnHead mode={mode} age={data.age} />
         {data.areas.map((area) => (
-          <AreaRow key={area.id} area={area} mode={mode} age={data.age} />
+          <AreaRow key={area.id} area={area} mode={mode} age={data.age} counts={!switched} />
         ))}
         <Legend mode={mode} />
         <Text style={[styles.note, { color: colors.textBody }]}>{mode === 'score' ? data.scoresNote : data.ageNote}</Text>
@@ -81,16 +114,18 @@ function Header({ data }: { data?: ScoresView }) {
         )}
       </View>
       {/* Drawn as designed, with no action (Q3). */}
-      <Pressable accessibilityRole="button" accessibilityLabel="Share scores" style={styles.share}>
+      <PressFeedback accessibilityRole="button" accessibilityLabel="Share scores" style={styles.share}>
         <Svg width={20} height={20} viewBox="0 0 24 24">
           <Path d={SHARE} fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
         </Svg>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
 
-function ModeTab({ label, selected, onPress }: { label: string; selected: boolean; onPress(): void }) {
+type ModeTabProps = { label: string; selected: boolean; onPress(): void; onLayout(e: LayoutChangeEvent): void };
+
+function ModeTab({ label, selected, onPress, onLayout }: ModeTabProps) {
   const colors = useColors();
   return (
     <Pressable
@@ -98,7 +133,8 @@ function ModeTab({ label, selected, onPress }: { label: string; selected: boolea
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={[styles.tab, { borderBottomColor: selected ? colors.accent : 'transparent' }]}>
+      onLayout={onLayout}
+      style={styles.tab}>
       <Text style={[styles.tabLabel, { color: selected ? colors.fg : colors.muted }]}>{label}</Text>
     </Pressable>
   );
@@ -178,18 +214,21 @@ function ageRow(area: AreaView, age: number) {
   };
 }
 
-function AreaRow({ area, mode, age }: { area: AreaView; mode: Mode; age: number }) {
+function AreaRow({ area, mode, age, counts }: { area: AreaView; mode: Mode; age: number; counts: boolean }) {
   const colors = useColors();
+  const progress = useDrawIn();
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
+  const fade = useAnimatedStyle(() => ({ opacity: progress.get() }));
   const row = mode === 'score' ? scoreRow(area) : ageRow(area, age);
   const open = () =>
     mode === 'score' ? router.push({ pathname: '/area/[id]', params: { id: area.id } }) : router.push('/age');
   return (
-    <Pressable
+    <PressFeedback
       testID={`row-${area.id}`}
       accessibilityRole="button"
       accessibilityLabel={row.label}
       onPress={open}
-      style={({ pressed }) => [styles.row, { borderTopColor: colors.line }, pressed && styles.pressed]}>
+      style={[styles.row, { borderTopColor: colors.line }]}>
       <View style={styles.nameColumn}>
         <Text style={[styles.name, { color: colors.fg }]}>{area.name}</Text>
         <Text style={[styles.status, { color: row.color }]}>{row.status}</Text>
@@ -197,24 +236,37 @@ function AreaRow({ area, mode, age }: { area: AreaView; mode: Mode; age: number 
       <View style={styles.plot}>
         <View style={styles.track} />
         <View style={[styles.average, { left: percent(row.mid) }]} />
-        <View
+        <Animated.View
           testID={`span-${area.id}`}
           style={[
             styles.span,
             { left: percent(Math.min(row.from, row.to)), width: percent(Math.abs(row.to - row.from)), backgroundColor: row.span },
+            { transformOrigin: row.to >= row.from ? 'left' : 'right' },
+            grow,
           ]}
         />
         {row.potential !== null && (
-          <View testID={`potential-${area.id}`} style={[styles.potential, { left: percent(row.potential), backgroundColor: colors.surface }]} />
+          <PotentialRing testID={`potential-${area.id}`} at={row.potential} progress={progress} />
         )}
-        <View testID={`dot-${area.id}`} style={[styles.dot, { left: percent(row.dot), backgroundColor: row.color }]} />
+        <Animated.View testID={`dot-${area.id}`} style={[styles.dot, { left: percent(row.dot), backgroundColor: row.color }, fade]} />
       </View>
       <View style={styles.valueColumn}>
-        <Text style={[styles.value, { color: colors.fg }]}>{row.value}</Text>
+        {counts && mode === 'score' ? (
+          <CountUp value={area.score} format={whole} style={[styles.value, { color: colors.fg }]} />
+        ) : (
+          <Text style={[styles.value, { color: colors.fg }]}>{row.value}</Text>
+        )}
         {row.delta && <Text style={[styles.delta, { color: row.delta.color }]}>{row.delta.text}</Text>}
       </View>
-    </Pressable>
+    </PressFeedback>
   );
+}
+
+// Its own animated style: the ring remounts on a mode switch and must start from the current progress.
+function PotentialRing({ testID, at, progress }: { testID: string; at: number; progress: SharedValue<number> }) {
+  const colors = useColors();
+  const fade = useAnimatedStyle(() => ({ opacity: progress.get() }));
+  return <Animated.View testID={testID} style={[styles.potential, { left: percent(at), backgroundColor: colors.surface }, fade]} />;
 }
 
 function Legend({ mode }: { mode: Mode }) {
@@ -253,7 +305,7 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, marginTop: 6.5 },
   share: { width: 44, height: 44, marginTop: -6, marginRight: -10, alignItems: 'center', justifyContent: 'center' },
   tabs: { flexDirection: 'row', gap: 22, marginTop: 20, borderBottomWidth: 1 },
-  tab: { paddingTop: 12, paddingBottom: 10, borderBottomWidth: 2 },
+  tab: { paddingTop: 12, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: 'transparent' },
   tabLabel: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingTop: 13, paddingBottom: 7 },
   headLabel: { width: 92, fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.88 },
@@ -291,5 +343,4 @@ const styles = StyleSheet.create({
   olderMark: { width: 14, height: 3, backgroundColor: AGE_COLOR.older },
   note: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21.7, marginTop: 23 },
   model: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, color: FINE_PRINT, marginTop: 18 },
-  pressed: { opacity: 0.7 },
 });
