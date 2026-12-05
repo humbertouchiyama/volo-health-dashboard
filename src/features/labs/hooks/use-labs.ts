@@ -11,6 +11,7 @@ export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
 export type MarkerView = {
   name: string;
+  description: string;
   value: string;
   unit: string;
   flag: Flag;
@@ -90,6 +91,7 @@ function toMarker(marker: Marker, draw: number, months: string[], areas: LabsRep
   const history = values.slice(0, draw + 1).join(', ');
   return {
     name,
+    description: marker.description,
     value: String(values[draw]),
     unit,
     flag: flagFor(values[draw], lo, hi),

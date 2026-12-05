@@ -39,9 +39,10 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
   return (
     <View style={styles.ruler}>
       <Svg
+        testID="bio-age-ruler"
         width="100%"
         height={70}
-        viewBox="0 0 350 70"
+        viewBox="-4 0 358 70"
         accessible
         accessibilityRole="image"
         accessibilityLabel={`Age ruler from 25 to 50. VOLO Age ${bio.toFixed(1)}, your age ${age}`}>
@@ -58,8 +59,7 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
           />
         ))}
         {TICKS.filter((tick) => tick % 5 === 0).map((tick) => (
-          // The end numbers move in so their digits stay whole.
-          <SvgText key={tick} x={clamp(rulerX(tick), 7, 343)} y={54} textAnchor="middle" fill={colors.muted} {...mono}>
+          <SvgText key={tick} testID="bio-age-ruler-number" x={rulerX(tick)} y={57} textAnchor="middle" fill={colors.muted} {...mono}>
             {String(tick)}
           </SvgText>
         ))}
@@ -135,7 +135,7 @@ export function AreaTrack({ bioAge, age }: { bioAge: number; age: number }) {
 
 // Sizes from BioAge.dc.html.
 const styles = StyleSheet.create({
-  ruler: { height: 70, marginTop: 22 },
+  ruler: { height: 70, marginTop: 22, marginHorizontal: -4 },
   pace: { height: 130, marginTop: 8 },
   track: { flex: 1, height: 14 },
   trackLine: { position: 'absolute', left: 0, right: 0, top: 6, height: 1, backgroundColor: BASELINE },

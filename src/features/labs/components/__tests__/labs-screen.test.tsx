@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { processColor, StyleSheet } from 'react-native';
 
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
@@ -13,6 +13,7 @@ import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/typ
 
 import { barGeometry, chartGeometry, flagFor } from '../../hooks/use-labs';
 import { LabsScreen } from '../labs-screen';
+import { OPTIMAL_BAND } from '../marker-row';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() },
@@ -279,6 +280,44 @@ test.each([
   await waitFor(() => expect(screen.queryByText(/showing what was saved/)).toBeNull());
   expect(repository.getReport).toHaveBeenCalledTimes(2);
   expect(rowNames()).toEqual(OUT);
+});
+
+const about = (name: string) => FIXTURE.markers.find((m) => m.name === name)!.description;
+
+test('AC 4 (u5) only the open row describes its marker', async () => {
+  await ready();
+  expect(screen.getByText('An enzyme released when liver cells are stressed.')).toBeOnTheScreen();
+  expect(screen.queryByText(about('GGT'))).toBeNull();
+
+  await fireEvent.press(row('GGT'));
+
+  expect(screen.getByText(about('GGT'))).toBeOnTheScreen();
+  expect(screen.queryByText(about('ALT'))).toBeNull();
+});
+
+test('AC 4 (u5) the description is the report text', async () => {
+  const markers = FIXTURE.markers.map((marker) => ({ ...marker, description: `Changed text for ${marker.name}.` }));
+  await ready(answering(network({ ...FIXTURE, markers })));
+
+  expect(screen.getByText('Changed text for ALT.')).toBeOnTheScreen();
+  expect(screen.queryByText(about('ALT'))).toBeNull();
+});
+
+test('AC 5 (u5) in-range bars are the brighter green and the history band is unchanged', async () => {
+  await ready();
+
+  expect(OPTIMAL_BAND).toBe('#3E7A57');
+  for (const segment of strip().in) expect(StyleSheet.flatten(segment.props.style).backgroundColor).toBe('#3E7A57');
+  expect(StyleSheet.flatten(within(row('ALT')).getByTestId('labs-band').props.style).backgroundColor).toBe('#3E7A57');
+  expect(screen.getByTestId('labs-history-band').props.fill).toEqual({ type: 0, payload: processColor('#2F5A41') });
+});
+
+test('AC 7 (u5) the area chips are 38 tall', async () => {
+  await ready();
+
+  for (const name of ['LIVER · STRENGTH 9/10', 'METABOLIC · STRENGTH 5/10']) {
+    expect(StyleSheet.flatten(screen.getByRole('link', { name }).props.style).minHeight).toBe(38);
+  }
 });
 
 test('AC 12 the ALT bar geometry', () => {
