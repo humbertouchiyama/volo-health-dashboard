@@ -476,6 +476,15 @@ describe('entry and errors', () => {
     expect(navigations()).toBe(0);
   });
 
+  test('AC 13 a failed re-read of a cached denied read shows the block and does not leave', async () => {
+    await mount(repo({ getAccess: () => Promise.reject(new Error('MARKER')) }), async (client) => {
+      client.setQueryData([...MANAGE_KEY, 'android'], { access: { status: 'denied' }, seen: null });
+    });
+
+    expectTexts(FAILED);
+    expect(navigations()).toBe(0);
+  });
+
   test('AC 12 stopped shows the stopped view and stays', async () => {
     await mount(stoppedRepo());
 

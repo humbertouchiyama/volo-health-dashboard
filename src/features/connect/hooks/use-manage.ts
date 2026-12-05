@@ -93,8 +93,10 @@ export function useManage(): ManageState {
   const busy = useRef({ past: false, disconnect: false, resume: false }); // one call per press until it settles
   const syncedAt = useLastSync();
   const access = data?.access;
-  // Only a settled read leaves: a cached one may predate a regrant (AC 1).
-  const leave = !query.isFetching && access !== undefined && access.status !== 'granted' && !(access.status === 'denied' && access.stopped);
+  const gone = access !== undefined && access.status !== 'granted' && !(access.status === 'denied' && access.stopped);
+  // Only a successful settled read leaves: a cached one may predate a regrant (AC 1).
+  const leave = gone && query.isSuccess && !query.isFetching;
+  const unread = gone && query.isError && !query.isFetching; // the re-read of a cached "no access" failed (AC 13)
 
   useEffect(() => {
     if (leave) router.dismissTo('/activity');
@@ -123,7 +125,7 @@ export function useManage(): ManageState {
   };
   const sheet = { os, disconnect };
 
-  if (!data) return query.isError ? { ...sheet, status: 'error', retry: () => void query.refetch() } : { ...sheet, status: 'loading' };
+  if (!data || unread) return query.isError ?{ ...sheet, status: 'error', retry: () => void query.refetch() } : { ...sheet, status: 'loading' };
   if (access?.status === 'denied' && access.stopped) {
     const last = repository.getLastDataDate();
     const run = async () => {
