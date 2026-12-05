@@ -9,6 +9,7 @@ import { formatDayMonth, monthName } from '@/shared/health/local-date';
 import type { Area, AreaId } from '@/shared/labs/types';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { ordinal, percentileForAge, scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
+import { SavedBanner } from '@/shared/ui/saved-banner';
 
 import { useToday, type TodayModel, type TodayState } from '../hooks/use-today';
 import { ScoreMap } from './score-map';
@@ -38,19 +39,21 @@ export function TodayView({ state }: { state: TodayState }) {
     case 'error':
       return <TodayMessage text="Could not load your results." retry={state.retry} />;
     case 'offline':
-      return <TodayOffline state={state} />;
+      return <TodayOffline state={state} onOpenActivity={openActivity} />;
     case 'ready':
-      return <TodayReady model={state.model} />;
+      return <TodayReady model={state.model} saved={state.saved} />;
   }
 }
 
 const latest = (area: Area) => area.scores[area.scores.length - 1];
 const previous = (area: Area) => (area.scores.length > 1 ? area.scores[area.scores.length - 2] : null);
 
-function TodayReady({ model }: { model: TodayModel }) {
+type ReadyProps = { model: TodayModel; saved: Extract<TodayState, { status: 'ready' }>['saved'] };
+
+function TodayReady({ model, saved }: ReadyProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { report, activity, date } = model;
+  const { report, activity, gap, date } = model;
   const [picked, setPicked] = useState<AreaId | null>(null);
   const lowest = report.areas.reduce((low, area) => (latest(area) < latest(low) ? area : low));
   const selected = report.areas.find((area) => area.id === picked) ?? lowest;
@@ -65,7 +68,8 @@ function TodayReady({ model }: { model: TodayModel }) {
     : [];
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
+    <View testID="today-ready" style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
+      {saved && <SavedBanner text={saved.label} onRetry={saved.retry} />}
       <TodayHeader initials={report.profile.initials} button />
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.intro}>
@@ -93,7 +97,7 @@ function TodayReady({ model }: { model: TodayModel }) {
             ))}
           </View>
         )}
-        <TodayActivityBlock activity={activity} report={report} onOpen={openActivity} onOpenMetric={openMetric} />
+        <TodayActivityBlock activity={activity} gap={gap} report={report} onOpen={openActivity} onOpenMetric={openMetric} />
         <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
       </ScrollView>
     </View>

@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { monthShort } from '@/shared/health/local-date';
+import { monthShort, toLocalDate } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import { savedCopyLabel } from '@/shared/labs/saved-copy';
 import type { LabsReport } from '@/shared/labs/types';
+import { useRerenderOnReturn } from '@/shared/ui/use-rerender-on-return';
 
 export type BioAgeView = {
   years: number; // bioAge of the latest test
@@ -20,7 +22,7 @@ export type BioAgeState =
   | { status: 'loading' }
   | { status: 'empty'; retry: () => void }
   | { status: 'error'; retry: () => void }
-  | { status: 'ready'; data: BioAgeView };
+  | { status: 'ready'; data: BioAgeView; savedLabel: string | undefined; retry(): void };
 
 const month = (date: string) => monthShort(date).toUpperCase();
 
@@ -48,16 +50,23 @@ export function toBioAgeView(report: LabsReport): BioAgeView | null {
 }
 
 export function useBioAge(): BioAgeState {
+  // The compiler would freeze the device date read below.
+  'use no memo';
   const repository = useLabsRepository();
   // The cache entry holds the raw snapshot, shared with every labs screen.
   const { data, isPending, refetch } = useQuery({
     queryKey: LABS_QUERY_KEY,
     queryFn: () => repository.getReport(),
-    select: (snapshot) => toBioAgeView(snapshot.report),
     retry: false,
   });
-  const retry = () => void refetch();
+  const rerender = useRerenderOnReturn();
+  const retry = () => {
+    rerender();
+    void refetch();
+  };
 
-  if (data !== undefined) return data ? { status: 'ready', data } : { status: 'empty', retry };
-  return isPending ? { status: 'loading' } : { status: 'error', retry };
+  if (!data) return isPending ? { status: 'loading' } : { status: 'error', retry };
+  const view = toBioAgeView(data.report);
+  if (!view) return { status: 'empty', retry };
+  return { status: 'ready', data: view, savedLabel: savedCopyLabel(data, toLocalDate(new Date())), retry };
 }

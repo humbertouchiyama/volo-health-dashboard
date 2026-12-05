@@ -202,26 +202,28 @@ describe('AC 4 AC 8 AC 11 leaving the intro', () => {
 
   test('an answer after Not now never navigates', async () => {
     const answer = deferred<HealthAccess>();
-    await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
+    const { reset } = await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
     await press('Continue with Health Connect');
     await press('Continue to Health Connect');
 
     await press('Not now');
     await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expect(navigations()).toBe(1);
     expect(router.replace).not.toHaveBeenCalled();
   });
 
   test('an answer after unmount never navigates', async () => {
     const answer = deferred<HealthAccess>();
-    const { view } = await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
+    const { reset, view } = await mount(<ConnectRoute />, repo({ requestAccess: () => answer.promise }));
     await press('Continue with Health Connect');
     await press('Continue to Health Connect');
 
     await view.unmount();
-    await act(async () => answer.resolve({ status: 'denied' }));
+    await act(async () => answer.resolve({ status: 'granted', types: ['steps'], pastData: 'offered' }));
 
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expect(navigations()).toBe(0);
   });
 });
@@ -362,7 +364,7 @@ describe('AC 4 AC 8 leaving the import', () => {
     const counts = heldCounts();
     const requestAccess = jest.fn();
     const requestPastData = jest.fn();
-    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess, requestPastData }));
+    const { reset } = await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount, requestAccess, requestPastData }));
     await flush();
 
     await press(name);
@@ -370,6 +372,7 @@ describe('AC 4 AC 8 leaving the import', () => {
 
     for (const type of ['steps', 'workouts', 'heartRate', 'sleep', 'vo2Max'] as const) await counts.answer(type, ok(1));
 
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expect(navigations()).toBe(1);
     expect(requestAccess).not.toHaveBeenCalled();
     expect(requestPastData).not.toHaveBeenCalled();
@@ -406,7 +409,7 @@ describe('u8 AC 12 importing copy by platform', () => {
     await flush();
 
     expect(
-      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'),
+      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster.'),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Continue in background' })).toBeNull();
 
