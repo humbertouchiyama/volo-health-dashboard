@@ -76,7 +76,7 @@ export function BlockedView({ kind, os, lastData, onPrimary }: BlockedProps) {
       <Text style={[styles.body, { color: colors.textBody }]}>{copy.body}</Text>
       <Text style={[styles.section, { color: colors.muted, borderBottomColor: colors.line }]}>WHAT STILL WORKS</Text>
       <Text style={[styles.works, styles.worksFirst, { color: colors.textSoft }]}>
-        VOLO™ Scores, VOLO™ Age and lab results
+        VOLO Scores, VOLO Age and lab results
       </Text>
       <Text style={[styles.works, { color: colors.muted }]}>{pausedLine(kind, lastData)}</Text>
       <View style={styles.spacer} />
