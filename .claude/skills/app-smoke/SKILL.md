@@ -41,6 +41,9 @@ Your cwd is `<run>/walk`. You report only by writing `walk/result.md`.
      `- tapOn: { text: "Open", below: { text: "Open in .*" }, optional: true }` (the iOS alert),
      then `- extendedWaitUntil: { visible: "<text the entry screen shows>", timeout: 180000 }`.
    - Content below the first viewport: `scrollUntilVisible` (Small_Phone is 360x640 dp).
+   - A prose Entry point (a screen and how a user reaches it): open `healthdashboard://visual/today`, or
+     the visual state the case names, then tap to the screen as the prose says. No way there: a `G` row
+     `could not test`.
    - End with the assertions of Expected.
 3. Run `bash <R>/scripts/smoke/smoke.sh step <run> <token> flows/AC-<n>-<token>-<k>.yaml`. It
    prints `flow: pass|fail` and `shot: shots/<stem>.png`. Read the shot and compare it with
