@@ -406,7 +406,7 @@ describe('u8 AC 12 importing copy by platform', () => {
     await flush();
 
     expect(
-      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'),
+      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster.'),
     ).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Continue in background' })).toBeNull();
 
