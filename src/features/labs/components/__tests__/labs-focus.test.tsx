@@ -168,6 +168,20 @@ test('AC 7 a second opening, for another marker, gets its own start', async () =
   expect(offset()).toEqual({ x: 0, y: 1000 });
 });
 
+test('a marker swapped in place gets its own start and open row', async () => {
+  await fromArea();
+  await layout('Homocysteine', 900);
+  await fireEvent.press(row('ALT'));
+
+  await act(() => router.navigate(labsFocusHref('rdw', 'lung')));
+  await screen.findByText(FOOTER);
+
+  expect(expanded().map((node) => node.props.testID)).toEqual(['marker-RDW']);
+  expect(offset()).toBeUndefined();
+  await layout('Hemoglobin', 1000);
+  expect(offset()).toEqual({ x: 0, y: 1000 });
+});
+
 test('AC 8 back returns to the area it was pushed from', async () => {
   const app = await fromArea();
 
