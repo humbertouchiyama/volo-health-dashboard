@@ -13,6 +13,7 @@ import { PressFeedback } from '@/shared/motion/press-feedback';
 import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { percentileForAge, scoreChange, STATUS_COLOR, type AreaId } from '@/shared/scores/score-status';
+import { SavedBanner } from '@/shared/ui/saved-banner';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
 
 import { useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
@@ -36,16 +37,18 @@ export function AreaScreen({ id }: { id: string }) {
   const close = useCallback(() => setOpen(null), [setOpen]);
   if (open && open.area !== id) setOpen(null);
   const selected = area?.drivers.find((d) => d.name === open?.driver);
+  const saved = state.status === 'ready' ? state.savedLabel : undefined;
 
   if (state.status === 'ready' && !area) return <Redirect href="/scores" />;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
+    <View testID="area-root" style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
       <View
         testID="area-content"
         accessibilityElementsHidden={!!selected}
         importantForAccessibility={selected ? 'no-hide-descendants' : 'auto'}
         style={styles.screen}>
+        {saved !== undefined && state.status === 'ready' && <SavedBanner text={saved} onRetry={state.retry} />}
         <View style={styles.bar}>
           <PressFeedback accessibilityRole="button" accessibilityLabel="Back to scores" onPress={goBack} style={styles.back}>
             <Svg width={20} height={20} viewBox="0 0 24 24">

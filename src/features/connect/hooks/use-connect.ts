@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useHealthAccess } from '@/shared/health-blocked/use-health-access';
 import { FakeSource } from '@/shared/health/fake-source';
@@ -103,6 +103,26 @@ export function useConnect(): {
     else if (access === null || access.status === 'denied') setStep('declined');
     else exit(() => router.dismissTo('/activity'));
   };
+
+  // Access may be turned on in Health Connect while Declined is up.
+  const watching = os === 'android' && step === 'declined';
+  useEffect(() => {
+    if (!watching) return;
+    let current = true;
+    const recheck = async () => {
+      const access = await repository.getAccess().catch(() => null);
+      if (access?.status !== 'granted') return;
+      void queryClient.resetQueries({ queryKey: ['health'] });
+      if (current) exit(() => router.replace('/importing'));
+    };
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') void recheck();
+    });
+    return () => {
+      current = false;
+      subscription.remove();
+    };
+  }, [watching, repository, queryClient, exit]);
 
   const toggle = (id: ConnectTypeId) =>
     setSelected((current) => {

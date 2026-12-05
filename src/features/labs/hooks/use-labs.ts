@@ -1,11 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { formatDayMonth, formatWeekdayDate, parseLocalDate, toLocalDate } from '@/shared/health/local-date';
+import { formatWeekdayDate, parseLocalDate, toLocalDate } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import { flagFor, markerSummary, monthOf, type MarkerSummary, type Optimal } from '@/shared/labs/marker-view';
-import type { LabsReport, LabsSnapshot, Marker } from '@/shared/labs/types';
-import { clockTime, wallTime } from '@/shared/ui/format';
+import { savedCopyLabel } from '@/shared/labs/saved-copy';
+import type { LabsReport, Marker } from '@/shared/labs/types';
+import { wallTime } from '@/shared/ui/format';
+import { useRerenderOnReturn } from '@/shared/ui/use-rerender-on-return';
 
 export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
@@ -98,13 +100,6 @@ function toView(report: LabsReport, draw: number, filter: Filter): LabsView {
   };
 }
 
-function savedCopyLabel(snapshot: LabsSnapshot, today: string): string | undefined {
-  if (snapshot.source !== 'cache') return undefined;
-  const day = toLocalDate(new Date(snapshot.savedAt));
-  const when = day < today ? `on ${formatDayMonth(day)}` : `at ${clockTime(snapshot.savedAt)}`;
-  return `${snapshot.reason === 'offline' ? 'Offline' : "Couldn't update"} · showing what was saved ${when}`;
-}
-
 export function useLabs(focus?: { marker: string; from?: string }): LabsState {
   // The compiler would freeze the device date read below.
   'use no memo';
@@ -115,7 +110,11 @@ export function useLabs(focus?: { marker: string; from?: string }): LabsState {
   const [picked, setPicked] = useState<number | null>(null); // null = latest draw
   const [filter, setFilter] = useState<Filter>(focus ? 'all' : 'out');
   const [opened, setOpened] = useState<string | null>(); // undefined = the default row
-  const retry = () => void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  const rerender = useRerenderOnReturn();
+  const retry = () => {
+    rerender();
+    void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  };
 
   if (!labs.data) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
   const { report } = labs.data;

@@ -3,14 +3,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, AppState, StyleSheet, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, Animated, AppState, Dimensions, StyleSheet, type AppStateStatus } from 'react-native';
 
+import { Colors } from '@/constants/theme';
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
-import type { HealthWeekResult } from '@/shared/health/types';
+import { READ_FAILED, type HealthWeekResult } from '@/shared/health/types';
+import { HEALTH_WEEK_KEY, useHealthWeek } from '@/shared/health/use-health-week';
 import { FIXTURE } from '@/shared/labs/fixtures';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
@@ -26,7 +28,7 @@ jest.mock('react-native-safe-area-context', () => jest.requireActual('react-nati
 
 const ACTIVITY = { steps: 6482, zone2Today: 22, zone2Week: 95, sleepMinutes: 432, restingBpm: 56 };
 const NONE = { steps: null, zone2Today: null, zone2Week: null, sleepMinutes: null, restingBpm: null };
-const model = (over: Partial<TodayModel> = {}): TodayModel => ({ date: '2026-12-03', report: FIXTURE, activity: ACTIVITY, ...over });
+const model = (over: Partial<TodayModel> = {}): TodayModel => ({ date: '2026-12-03', report: FIXTURE, activity: ACTIVITY, gap: null, ...over });
 const ready = (over: Partial<TodayModel> = {}): TodayState => ({ status: 'ready', model: model(over) });
 const REASON = "It's the habit most linked to lower ALT, and your next draw is Jan 12.";
 const DISCLAIMER = 'Estimates from models in development. Not a diagnosis; review results with your doctor.';
@@ -448,7 +450,9 @@ const health = (read?: HealthRepository['getWeek']) => {
   return { source, getWeek, requestAccess: jest.spyOn(source, 'requestAccess') };
 };
 
-async function hook(getReport: LabsRepository['getReport'], repository: HealthRepository = health().source) {
+const useNothing = () => {};
+
+async function hook(getReport: LabsRepository['getReport'], repository: HealthRepository = health().source, useExtra: () => unknown = useNothing) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -458,7 +462,14 @@ async function hook(getReport: LabsRepository['getReport'], repository: HealthRe
       </LabsRepositoryProvider>
     </QueryClientProvider>
   );
-  return renderHook(() => useToday(), { wrapper });
+  const view = await renderHook(
+    () => {
+      useExtra();
+      return useToday();
+    },
+    { wrapper },
+  );
+  return { ...view, client };
 }
 
 type Hooked = Awaited<ReturnType<typeof hook>>;
@@ -467,6 +478,31 @@ const modelOf = (result: Hooked['result']) => {
   if (state.status !== 'ready' && state.status !== 'offline') throw new Error(`no model in ${state.status}`);
   return state.model;
 };
+
+const appState = () => {
+  const handlers = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    handlers.add(handler as (state: AppStateStatus) => void);
+    return { remove: () => void handlers.delete(handler as (state: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+  });
+  return handlers;
+};
+const comeBack = (handlers: ReturnType<typeof appState>) => act(async () => handlers.forEach((handler) => handler('active')));
+const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+// Loads a good read, then rejects or replaces the next one on a return to the app.
+async function reread(view: Hooked, handlers: ReturnType<typeof appState>, getWeek: jest.SpyInstance, next: HealthRepository['getWeek']) {
+  await waitFor(() => expect(modelOf(view.result).activity).toEqual(ACTIVITY));
+  const reads = getWeek.mock.calls.length;
+  getWeek.mockImplementation(next);
+  await comeBack(handlers);
+  await waitFor(() => expect(getWeek).toHaveBeenCalledTimes(reads + 1));
+  await waitFor(() => expect(view.client.getQueryState([...HEALTH_WEEK_KEY, 37])?.fetchStatus).toBe('idle'));
+  await flush();
+}
+const rejected = () => Promise.reject(new Error('x'));
+const refused = async (): Promise<HealthWeekResult> => ({ status: 'permissionDenied' });
+const READ_AT = new Date(2026, 11, 3, 18, 30).toISOString();
 
 describe('AC 3 reads', () => {
   test('AC 3 health waits for labs, then reads with the report age', async () => {
@@ -511,10 +547,12 @@ describe('AC 8 AC 9 health gaps', () => {
   });
 
   test.each([
-    ['permissionDenied', async (): Promise<HealthWeekResult> => ({ status: 'permissionDenied' })],
-    ['a HealthSourceError', () => Promise.reject(new HealthSourceError('notInstalled'))],
-    ['another error', () => Promise.reject(new Error('MARKER'))],
-  ])('AC 9 %s keeps Today ready with no activity', async (_name, read) => {
+    ['permissionDenied', refused, 'denied'],
+    ['a HealthSourceError', () => Promise.reject(new HealthSourceError('notInstalled')), 'notInstalled'],
+    ['an update required', () => Promise.reject(new HealthSourceError('updateRequired')), 'notInstalled'],
+    ['an unsupported device', () => Promise.reject(new HealthSourceError('unsupported')), 'unsupported'],
+    ['another error', () => Promise.reject(new Error('MARKER')), 'failed'],
+  ] as const)('AC 9 %s keeps Today ready with no activity', async (_name, read, gap) => {
     const repository = health(read);
     const { result } = await hook(async () => snapshot(), repository.source);
 
@@ -522,7 +560,37 @@ describe('AC 8 AC 9 health gaps', () => {
     await act(async () => {});
     expect(result.current.status).toBe('ready');
     expect(modelOf(result).activity).toEqual(NONE);
+    await waitFor(() => expect(modelOf(result).gap).toBe(gap));
+    expect(result.current.status).toBe('ready');
     expect(repository.requestAccess).not.toHaveBeenCalled();
+  });
+
+  test('AC 4 an empty week has no gap', async () => {
+    const source = new FakeSource({ scenario: 'empty' });
+    const view = await hook(async () => snapshot(), source);
+
+    await waitFor(() => expect(view.client.getQueryState([...HEALTH_WEEK_KEY, 37])?.status).toBe('success'));
+    await flush();
+    expect(modelOf(view.result)).toMatchObject({ activity: NONE, gap: null });
+  });
+
+  test('AC 4 a read still loading has no gap', async () => {
+    const repository = health(() => new Promise(() => {}));
+    const { result } = await hook(async () => snapshot(), repository.source);
+
+    await waitFor(() => expect(repository.getWeek).toHaveBeenCalledWith({ age: 37 }));
+    expect(modelOf(result)).toMatchObject({ activity: NONE, gap: null });
+  });
+
+  test('AC 3 a re-read answering permissionDenied clears the values', async () => {
+    const handlers = appState();
+    const repository = health();
+    const view = await hook(async () => snapshot(), repository.source);
+
+    await reread(view, handlers, repository.getWeek, refused);
+
+    await waitFor(() => expect(modelOf(view.result).gap).toBe('denied'));
+    expect(modelOf(view.result).activity).toEqual(NONE);
   });
 
   test('AC 9 toActivity maps an empty week to nulls', async () => {
@@ -585,8 +653,9 @@ describe('retry and focus', () => {
   test('retry reads labs and health again, and kept data wins over a refetch error', async () => {
     const getReport = jest.fn(async () => cached('offline'));
     const repository = health();
-    const { result } = await hook(getReport, repository.source);
+    const { result, client } = await hook(getReport, repository.source);
     await waitFor(() => expect(modelOf(result).activity.steps).toBe(6482));
+    const report = modelOf(result).report;
     const labs = getReport.mock.calls.length;
     const weeks = repository.getWeek.mock.calls.length;
     getReport.mockRejectedValue(new LabsError('offline'));
@@ -598,7 +667,10 @@ describe('retry and focus', () => {
 
     await waitFor(() => expect(getReport).toHaveBeenCalledTimes(labs + 1));
     await waitFor(() => expect(repository.getWeek).toHaveBeenCalledTimes(weeks + 1));
+    await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.error).toBeInstanceOf(LabsError));
+    await flush();
     expect(result.current.status).toBe('offline');
+    expect(modelOf(result).report).toBe(report);
   });
 
   test('retry from error loads the report', async () => {
@@ -684,5 +756,276 @@ describe('retry and focus', () => {
 
     expect(getReport).toHaveBeenCalledTimes(1);
     expect(repository.getWeek).not.toHaveBeenCalled();
+  });
+});
+
+describe('H1 a failed re-read keeps the last read', () => {
+  test.each([
+    ['AC 1', 'ready', snapshot()],
+    ['AC 2', 'offline', cached('offline')],
+  ] as const)('%s the %s view keeps every activity value', async (_ac, status, labs) => {
+    const handlers = appState();
+    const repository = health();
+    const view = await hook(async () => labs, repository.source);
+
+    await reread(view, handlers, repository.getWeek, rejected);
+
+    expect(view.client.getQueryState([...HEALTH_WEEK_KEY, 37])?.status).toBe('error');
+    expect(view.result.current.status).toBe(status);
+    expect(modelOf(view.result)).toMatchObject({ date: '2026-12-03', activity: ACTIVITY, gap: null });
+    if (status === 'offline') expect(view.result.current).toMatchObject({ activityReadAt: READ_AT });
+  });
+
+  test('AC 19 after midnight the kept read still speaks of its own day', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 3, 23), advanceTimers: true });
+    const handlers = appState();
+    const repository = health();
+    const view = await hook(async () => cached('offline'), repository.source);
+    await waitFor(() => expect(modelOf(view.result).activity).toEqual(ACTIVITY));
+    jest.setSystemTime(new Date(2026, 11, 4, 7));
+
+    await reread(view, handlers, repository.getWeek, rejected);
+
+    expect(view.client.getQueryState([...HEALTH_WEEK_KEY, 37])?.status).toBe('error');
+    expect(modelOf(view.result)).toMatchObject({ date: '2026-12-03', activity: ACTIVITY, gap: null });
+    expect(view.result.current).toMatchObject({ status: 'offline', activityReadAt: READ_AT });
+    await render(<TodayView state={view.result.current} />);
+    expectTexts('Thu, Dec 3 · Test of Nov 18', '6,482', '22 min', '7:12', "You're offline. Showing data from 7:40 AM.");
+    expect(screen.getAllByText('AS OF 6:30 PM')).toHaveLength(3);
+  });
+});
+
+describe('M1 the health gap line', () => {
+  const GAPS = [
+    ['denied', "Volo can't read your activity"],
+    ['notInstalled', 'Health Connect needs installing'],
+    ['unsupported', "Apple Health isn't available"],
+    ['failed', READ_FAILED],
+  ] as const;
+  const views = {
+    ready: (gap: TodayModel['gap']) => ready({ activity: NONE, gap }),
+    offline: (gap: TodayModel['gap']) => offline({ activityReadAt: null, model: model({ activity: NONE, gap }) }),
+  };
+
+  describe.each(['ready', 'offline'] as const)('%s view', (name) => {
+    test.each(GAPS)('AC 5 the %s gap shows its line and opens Activity', async (gap, line) => {
+      await render(<TodayView state={views[name](gap)} />);
+
+      const link = screen.getByTestId('today-health-gap');
+      expect(link.props.accessibilityRole).toBe('link');
+      expect(StyleSheet.flatten(link.props.style)).toMatchObject({ minHeight: 44 });
+      expect(StyleSheet.flatten(within(link).getByText(line).props.style).color).toBe(Colors.dark.warn);
+      await fireEvent.press(link);
+
+      expect(router.push).toHaveBeenCalledTimes(1);
+      expect(router.push).toHaveBeenCalledWith('/activity');
+    });
+
+    test('AC 5 without a gap there is no line', async () => {
+      await render(<TodayView state={views[name](null)} />);
+
+      expect(screen.queryByTestId('today-health-gap')).toBeNull();
+    });
+  });
+
+  test.each([
+    ['ready', '"All activity"', '"STEPS"'],
+    ['offline', "Today's activity may be behind.", '"STEPS"'],
+  ] as const)('AC 5 the %s view puts the line above the stats', async (name, above, below) => {
+    await render(<TodayView state={views[name]('failed')} />);
+
+    const [first, line, last] = [above, READ_FAILED, below].map((text) => tree().indexOf(text));
+    expect(first).toBeGreaterThan(-1);
+    expect(line).toBeGreaterThan(first);
+    expect(last).toBeGreaterThan(line);
+  });
+});
+
+const savedOf = (result: Hooked['result']) => (result.current.status === 'ready' ? result.current.saved : undefined);
+
+describe('M2 a saved report', () => {
+  test.each([
+    ['the day after', new Date(2026, 11, 4, 12), SAVED, "Couldn't update · showing what was saved on Dec 3"],
+    ['just after midnight', new Date(2026, 11, 3, 0, 30), new Date(2026, 11, 2, 23, 59).toISOString(), "Couldn't update · showing what was saved on Dec 2"],
+  ])('AC 6 a server cache is labelled by the device date, %s', async (_name, device, savedAt, label) => {
+    jest.useFakeTimers({ now: device, advanceTimers: true });
+    const { result } = await hook(async () => ({ ...cached('server'), savedAt }));
+
+    await waitFor(() => expect(modelOf(result).date).toBe('2026-12-03'));
+    await waitFor(() => expect(modelOf(result).activity).toEqual(ACTIVITY));
+    expect(result.current.status).toBe('ready');
+    expect(savedOf(result)?.label).toBe(label);
+  });
+
+  test('AC 6 a network report has no saved mark', async () => {
+    const { result } = await hook(async () => snapshot());
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(savedOf(result)).toBeUndefined();
+  });
+
+  test('AC 6 an offline cache is still offline', async () => {
+    const { result } = await hook(async () => cached('offline'));
+
+    await waitFor(() => expect(result.current.status).toBe('offline'));
+    expect(result.current).not.toHaveProperty('saved');
+  });
+
+  test('AC 8 retry followed by a network answer removes the mark', async () => {
+    const getReport = jest.fn<Promise<LabsSnapshot>, []>(async () => cached('server'));
+    const { result } = await hook(getReport);
+    await waitFor(() => expect(savedOf(result)).toBeDefined());
+    getReport.mockImplementation(async () => snapshot());
+
+    await act(async () => savedOf(result)?.retry());
+
+    await waitFor(() => expect(savedOf(result)).toBeUndefined());
+    expect(result.current.status).toBe('ready');
+  });
+
+  const LABEL = "Couldn't update · showing what was saved on Dec 3";
+  const inset = () =>
+    jest.spyOn(jest.requireMock('react-native-safe-area-context'), 'useSafeAreaInsets').mockReturnValue({ top: 47, bottom: 0, left: 0, right: 0 });
+  const topPadding = () => StyleSheet.flatten(screen.getByTestId('today-ready').props.style).paddingTop;
+
+  test('AC 7 the banner shows the label, retries, keeps the map and takes the top inset', async () => {
+    inset();
+    const retry = jest.fn();
+    await render(<TodayView state={{ status: 'ready', model: model(), saved: { label: LABEL, retry } }} />);
+
+    expectTexts(LABEL, 'Welcome back, Luke.');
+    expect(screen.getByRole('button', { name: /Open VOLO Age$/ })).toBeOnTheScreen();
+    expect(areaButtons()).toHaveLength(8);
+    expect(topPadding()).toBe(0);
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  test('AC 7 without a saved copy the screen keeps the inset and has no Retry', async () => {
+    inset();
+    await render(<TodayView state={ready()} />);
+
+    expect(topPadding()).toBe(47);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('M5 the score map', () => {
+  // The artboard geometry: eight spokes from the top, 45 degrees apart, around (180, 180).
+  const spoke = (i: number, r: number) => {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 4;
+    return [180 + Math.cos(angle) * r, 180 + Math.sin(angle) * r];
+  };
+  const outline = (at: number) => FIXTURE.areas.flatMap((area, i) => spoke(i, 18 + ((area.scores.at(at)! - 130) / 150) * 122));
+
+  test('M5 the map draws the previous and the current outline from the scores', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const outlines = nodes('RNSVGPath').filter((p) => /z$/i.test(p.props.d));
+    expect(outlines).toHaveLength(2);
+    outlines.forEach((path, n) => {
+      const drawn = (path.props.d.match(/-?\d+(\.\d+)?/g) as string[]).map(Number);
+      const expected = outline(n === 0 ? -2 : -1);
+      expect(drawn).toHaveLength(16);
+      drawn.forEach((value, i) => expect(value).toBeCloseTo(expected[i], 1));
+    });
+    expect(outlines[0].props.strokeDasharray).toEqual([3, 3]);
+    expect(outlines[1].props.strokeDasharray ?? null).toBeNull();
+  });
+
+  test('M5 each tap target sits on its own spoke', async () => {
+    await render(<TodayView state={ready()} />);
+
+    const scale = Math.min(1, (Dimensions.get('window').width - 10) / 380);
+    expect(FIXTURE.areas).toHaveLength(8);
+    FIXTURE.areas.forEach((area, i) => {
+      const button = screen.getByRole('button', { name: new RegExp(`^${area.name}, \\d+, `) });
+      const style = StyleSheet.flatten(button.props.style);
+      const [x, y] = spoke(i, 122);
+      expect((style.left as number) + (style.width as number) / 2).toBeCloseTo((x + 10) * scale, 5);
+      expect((style.top as number) + (style.height as number) / 2).toBeCloseTo(y * scale, 5);
+    });
+  });
+
+  test('M5 the lowest area is selected, wherever it sits', async () => {
+    const areas = FIXTURE.areas.map((area) => (area.id === 'brain' ? { ...area, scores: [...area.scores.slice(0, -1), 150] } : area));
+    await render(<TodayView state={ready({ report: { ...FIXTURE, areas } })} />);
+
+    for (const text of ['Brain', '150']) expect(panel().getByText(text)).toBeOnTheScreen();
+    const selected = areaButtons().filter((b) => b.props.accessibilityState.selected);
+    expect(selected).toHaveLength(1);
+    expect(selected[0].props.accessibilityLabel).toMatch(/^Brain, 150, /);
+  });
+});
+
+describe('M6 VOLO Age against the calendar age', () => {
+  const aged = (years: number): LabsReport => ({
+    ...FIXTURE,
+    tests: FIXTURE.tests.map((t) => ({ ...t, bioAge: t.calendarAge + years })),
+  });
+  const fillOf = (content: string) =>
+    nodes('RNSVGText').find((text) => (text.children?.[0] as Node).props.content === content)?.props.fill.payload;
+
+  test.each([
+    ['M6 an older age', 2, '+2.0 Y', 0xffff8a73, 'VOLO Age 39.0, 2.0 years older than your age. Open VOLO Age'],
+    ['M6 the same age', 0, '0.0 Y', 0xff8b8d94, 'VOLO Age 37.0, the same as your age. Open VOLO Age'],
+  ])('%s', async (_name, years, short, fill, label) => {
+    await render(<TodayView state={ready({ report: aged(years) })} />);
+
+    expect(fillOf(short)).toBe(fill);
+    expect(screen.getByRole('button', { name: label })).toBeOnTheScreen();
+  });
+});
+
+describe('L5 reads and listeners', () => {
+  const never = () => new Promise<never>(() => {});
+
+  test('L5 unmount removes the app state listener', async () => {
+    const handlers = appState();
+    const view = await hook(async () => snapshot());
+    await waitFor(() => expect(modelOf(view.result).activity).toEqual(ACTIVITY));
+    expect(handlers.size).toBe(1);
+
+    await view.unmount();
+
+    expect(handlers.size).toBe(0);
+  });
+
+  test('L5 retry restarts reads already in flight', async () => {
+    const getReport = jest.fn<Promise<LabsSnapshot>, []>(async () => cached('offline'));
+    const repository = health();
+    const { result } = await hook(getReport, repository.source);
+    await waitFor(() => expect(modelOf(result).activity).toEqual(ACTIVITY));
+    getReport.mockImplementation(never);
+    repository.getWeek.mockImplementation(never);
+    const calls = () => [getReport.mock.calls.length, repository.getWeek.mock.calls.length];
+    expect(calls()).toEqual([1, 1]);
+    const retry = async () => {
+      await act(async () => {
+        const state = result.current;
+        if (state.status === 'offline') state.retry();
+      });
+      await flush();
+    };
+
+    await retry();
+    expect(calls()).toEqual([2, 2]);
+    await retry();
+    expect(calls()).toEqual([3, 3]);
+  });
+
+  test('L5 a focus while labs is pending refetches no health week', async () => {
+    let focus!: () => void;
+    jest.mocked(useFocusEffect).mockImplementation((effect) => void (focus = effect as () => void));
+    const repository = health();
+    // Another reader keeps an active week, so only the guard stops a refetch.
+    const view = await hook(never, repository.source, () => useHealthWeek(50));
+    await waitFor(() => expect(view.client.getQueryState([...HEALTH_WEEK_KEY, 50])?.status).toBe('success'));
+    expect(repository.getWeek).toHaveBeenCalledTimes(1);
+
+    await act(async () => focus());
+    await flush();
+
+    expect(repository.getWeek).toHaveBeenCalledTimes(1);
   });
 });

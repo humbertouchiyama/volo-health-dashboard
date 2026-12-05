@@ -67,8 +67,8 @@ async function show() {
       </HealthRepositoryProvider>
     </QueryClientProvider>,
   );
-  return async () => {
-    await act(async () => answer({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' }));
+  return async (snapshot: LabsSnapshot = { source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' }) => {
+    await act(async () => answer(snapshot));
     await advance(0);
   };
 }
@@ -204,4 +204,22 @@ test('AC 4 share and rows have press feedback, mode tabs do not', async () => {
   expect(rows).toHaveLength(8);
   for (const row of rows) expect(row.props.accessibilityHint).toBe('press-feedback');
   for (const item of screen.getAllByRole('tab')) expect(item.props.accessibilityHint).toBeUndefined();
+});
+
+// Merge of volo-v3-fixes (#49): a saved copy, its Retry and the network answer keep what was drawn.
+test('merge Retry from a saved copy to a network answer replays no draw and no count', async () => {
+  setMotionReduced(false);
+  const arrive = await show();
+  await arrive({ source: 'cache', reason: 'server', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' });
+  expect(screen.getByText(/^Couldn't update · showing what was saved /)).toBeOnTheScreen();
+  await advance(800);
+  expectDrawn(1);
+  expectValues(SCORES);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  await arrive();
+
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expectDrawn(1);
+  expectValues(SCORES);
 });

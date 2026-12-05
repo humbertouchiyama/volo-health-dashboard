@@ -22,6 +22,7 @@ import { PressFeedback } from '@/shared/motion/press-feedback';
 import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { AGE_COLOR, ageDelta } from '@/shared/scores/age-delta';
 import { scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
+import { SavedBanner } from '@/shared/ui/saved-banner';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
 
 import { ageDiffLabel, useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
@@ -65,7 +66,8 @@ export function ScoresScreen() {
     });
   };
   const box = boxes[mode];
-  const screen = [styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }];
+  const saved = state.status === 'ready' ? state.savedLabel : undefined;
+  const screen = [styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }];
 
   if (state.status !== 'ready') {
     return (
@@ -79,7 +81,8 @@ export function ScoresScreen() {
   }
   const { data } = state;
   return (
-    <View style={screen}>
+    <View testID="scores-root" style={screen}>
+      {saved !== undefined && <SavedBanner text={saved} onRetry={state.retry} />}
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header data={data} />
         <View accessibilityRole="tablist" style={[styles.tabs, { borderBottomColor: colors.line }]}>
@@ -193,14 +196,14 @@ function scoreRow(area: AreaView) {
   };
 }
 
-function ageRow(area: AreaView, age: number) {
+function ageRow(area: AreaView, age: number, muted: string) {
   const years = ageDelta(area.bioAge, age);
   const older = years > 0;
-  const color = older ? AGE_COLOR.older : AGE_COLOR.younger;
+  const color = years === 0 ? muted : older ? AGE_COLOR.older : AGE_COLOR.younger;
   const value = area.bioAge.toFixed(1);
   const compared = years === 0 ? 'the same as your age' : `${Math.abs(years).toFixed(1)} years ${older ? 'older' : 'younger'}`;
   return {
-    status: older ? 'OLDER' : 'YOUNGER',
+    status: years === 0 ? 'SAME' : older ? 'OLDER' : 'YOUNGER',
     color,
     mid: ageAt(age),
     from: ageAt(age),
@@ -219,7 +222,7 @@ function AreaRow({ area, mode, age, counts }: { area: AreaView; mode: Mode; age:
   const progress = useDrawIn();
   const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
   const fade = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const row = mode === 'score' ? scoreRow(area) : ageRow(area, age);
+  const row = mode === 'score' ? scoreRow(area) : ageRow(area, age, colors.muted);
   const open = () =>
     mode === 'score' ? router.push({ pathname: '/area/[id]', params: { id: area.id } }) : router.push('/age');
   return (

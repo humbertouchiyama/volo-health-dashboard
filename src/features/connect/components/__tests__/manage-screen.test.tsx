@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import ManageRoute from '@/app/manage';
+import { DisconnectSheet } from '@/features/connect/components/manage-screen';
 import { MANAGE_KEY } from '@/features/connect/hooks/use-manage';
 import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
@@ -119,6 +120,17 @@ describe('connected, Android', () => {
 
     expectTexts('VOLO READS · 5 OF 6 TYPES · READ ONLY');
     expect(statuses()).toEqual(['ALLOWED', 'OFF', 'ALLOWED', 'ALLOWED', 'ALLOWED', 'ALLOWED']);
+  });
+
+  test('a reset keeps the connected view while it reads again', async () => {
+    const getAccess = jest.fn(async () => granted());
+    const { client } = await mount(repo({ getAccess }));
+    getAccess.mockImplementation(() => new Promise(() => {}));
+
+    await act(async () => void client.resetQueries({ queryKey: ['health'] }));
+    await flush();
+
+    expectTexts('VOLO READS · 6 OF 6 TYPES · READ ONLY');
   });
 });
 
@@ -253,6 +265,20 @@ describe('AC 7 settings', () => {
     expect(navigations()).toBe(0);
   });
 
+  test('a new settings press drops the last error', async () => {
+    const openSettings = jest.fn(async () => {});
+    openSettings.mockImplementationOnce(() => Promise.reject(new Error('MARKER')));
+    await mount(repo({ openSettings }));
+    await press('Change data types in Health Connect');
+    await flush();
+    expectTexts("Couldn't open Health Connect. Try again.");
+
+    await press('Change data types in Health Connect');
+    await flush();
+
+    expect(screen.queryByText("Couldn't open Health Connect. Try again.")).toBeNull();
+  });
+
   test('returning to the app forgets a failed open', async () => {
     await mount(repo({ openSettings: () => Promise.reject(new Error('MARKER')) }));
 
@@ -366,6 +392,31 @@ describe('AC 8 AC 9 the disconnect sheet', () => {
     expect(screen.getByText(STOPPED_TITLE)).toBeOnTheScreen();
   });
 
+  test('Cancel drops the disconnect error', async () => {
+    await mount(repo({ disconnect: () => Promise.reject(new Error(DISCONNECT_FAILED)) }));
+    await press('Disconnect');
+    await pressInSheet('Disconnect');
+    await flush();
+    expect(sheet().getByText(DISCONNECT_FAILED)).toBeOnTheScreen();
+
+    await pressInSheet('Cancel');
+    await press('Disconnect');
+
+    expect(screen.queryByText(DISCONNECT_FAILED)).toBeNull();
+  });
+
+  test('an answer after the sheet unmounted never calls onClose', async () => {
+    const answer = deferred<void>();
+    const onClose = jest.fn();
+    const view = await render(<DisconnectSheet os="android" visible onConfirm={() => answer.promise} onClose={onClose} />);
+    await pressInSheet('Disconnect');
+
+    await view.unmount();
+    await act(async () => answer.resolve());
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   test.each(['resolve', 'reject'] as const)('AC 9 Manage unmounted before the answer (%s): reset still runs, nothing else', async (outcome) => {
     const answer = deferred<void>();
     const errors = jest.spyOn(console, 'error');
@@ -406,7 +457,9 @@ describe('the stopped view', () => {
     );
     expect(screen.queryByText(IOS_PATH)).toBeNull();
     expect(screen.queryByText(/already imported/)).toBeNull();
-    expect(screen.queryByText('Weekly plan paused · you can log sessions by hand')).not.toHaveProp('onPress');
+    await fireEvent.press(screen.getByText('Weekly plan paused · you can log sessions by hand'));
+    expect(navigations()).toBe(0);
+    for (const role of ['button', 'link'] as const) expect(screen.queryByRole(role, { name: /Weekly plan paused/ })).toBeNull();
 
     await press('Reconnect Health Connect');
     expect(jest.mocked(router.push).mock.calls).toEqual([['/connect']]);
@@ -444,11 +497,12 @@ describe('the stopped view', () => {
     ['a rejection', () => Promise.reject(new Error('MARKER'))],
   ])('AC 11 iOS %s keeps the stopped view with its line', async (_name, requestAccess) => {
     jest.replaceProperty(Platform, 'OS', 'ios');
-    await mount(stoppedRepo({ requestAccess }));
+    const { reset } = await mount(stoppedRepo({ requestAccess }));
 
     await press('Start reading again');
     await flush();
 
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
     expectTexts(STOPPED_TITLE, "Couldn't start reading. Try again.");
     expect(button('Start reading again')).toBeEnabled();
   });
@@ -506,6 +560,15 @@ describe('entry and errors', () => {
     expect(getAccess).toHaveBeenCalledTimes(2);
     expectTexts('VOLO READS · 6 OF 6 TYPES · READ ONLY');
     expect(navigations()).toBe(0);
+  });
+
+  test('unmounting Manage removes its AppState listener', async () => {
+    const { view } = await mount();
+    expect(appStateHandlers.size).toBeGreaterThan(0);
+
+    await view.unmount();
+
+    expect(appStateHandlers.size).toBe(0);
   });
 
   test('AC 14 returning to active refetches health queries', async () => {

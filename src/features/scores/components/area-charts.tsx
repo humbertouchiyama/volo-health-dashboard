@@ -72,7 +72,7 @@ export function DistributionCurve({ score, potential, color, label }: CurveProps
     <View style={styles.curve}>
       <Svg width="100%" height="100%" viewBox="0 0 350 150" accessible accessibilityRole="image" accessibilityLabel={label}>
         <Path d={area} fill={color} fillOpacity={0.16} />
-        <Path d={curve} fill="none" stroke={CURVE} strokeWidth={1.2} />
+        <Path testID="area-curve" d={curve} fill="none" stroke={CURVE} strokeWidth={1.2} />
         <Line x1={0} x2={350} y1={124} y2={124} stroke={BASELINE} />
         {TICKS.map((tick) => {
           const average = tick === 200;
@@ -87,7 +87,7 @@ export function DistributionCurve({ score, potential, color, label }: CurveProps
         <SvgText x={potentialLabelX(youX, potX)} y={22} fill={colors.muted} {...text}>
           POTENTIAL
         </SvgText>
-        <Line x1={youX} x2={youX} y1={12} y2={124} stroke={color} strokeWidth={1.5} />
+        <Line testID="area-curve-you" x1={youX} x2={youX} y1={12} y2={124} stroke={color} strokeWidth={1.5} />
         <Circle cx={youX} cy={youY} r={4.5} fill={colors.surface} stroke={color} strokeWidth={2} />
         <SvgText x={youLabelX(youX)} y={8} fill={color} {...text}>
           YOU
@@ -150,6 +150,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
           200
         </SvgText>
         <Polyline
+          testID="area-history-line"
           points={points.map(({ x, y }) => `${x},${y.toFixed(1)}`).join(' ')}
           fill="none"
           stroke={color}

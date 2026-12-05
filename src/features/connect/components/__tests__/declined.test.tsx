@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ReactElement } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { AppState, Platform, StyleSheet, type AppStateStatus } from 'react-native';
 
 import ConnectRoute from '@/app/connect';
 import { useColors } from '@/constants/theme';
@@ -19,15 +19,22 @@ jest.mock('expo-router', () => ({
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
 
 const clients: QueryClient[] = [];
+const appStateHandlers = new Set<(state: AppStateStatus) => void>();
 
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useLocalSearchParams).mockReturnValue({});
   jest.replaceProperty(Platform, 'OS', 'android');
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    const listener = handler as (state: AppStateStatus) => void;
+    appStateHandlers.add(listener);
+    return { remove: () => void appStateHandlers.delete(listener) } as ReturnType<typeof AppState.addEventListener>;
+  });
 });
 
 afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
+  appStateHandlers.clear();
   jest.restoreAllMocks();
 });
 
@@ -62,6 +69,8 @@ const button = (name: string) => screen.getByRole('button', { name });
 const press = (name: string) => fireEvent.press(button(name));
 const navigations = () =>
   [router.push, router.replace, router.dismissTo].reduce((sum, fn) => sum + jest.mocked(fn).mock.calls.length, 0);
+
+const emit = (state: AppStateStatus) => act(async () => appStateHandlers.forEach((handler) => handler(state)));
 
 async function decline(repository: HealthRepository, source = 'Health Connect') {
   const mounted = await mount(<ConnectRoute />, repository);
@@ -273,6 +282,98 @@ describe('AC 9 late answers', () => {
     await view.unmount();
     await act(async () => answer.resolve(granted));
 
+    expect(navigations()).toBe(0);
+  });
+});
+
+describe('L3 returning to Declined', () => {
+  const returning = (getAccess: HealthRepository['getAccess']) => repo({ requestAccess: jest.fn(async () => denied), getAccess });
+
+  test('granted resets health and goes to importing once', async () => {
+    const { reset } = await decline(returning(jest.fn(async () => granted)));
+    reset.mockClear();
+
+    await emit('active');
+    await emit('active');
+
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
+    expect(router.replace).toHaveBeenCalledWith('/importing');
+    expect(navigations()).toBe(1);
+  });
+
+  test.each<[string, () => Promise<HealthAccess>]>([
+    ['denied', async () => denied],
+    ['a failed read', rejected],
+    ['stopped by Disconnect', async () => ({ status: 'denied' as const, stopped: true as const })],
+  ])('%s stays on Declined', async (_name, answer) => {
+    const getAccess = jest.fn(answer);
+    const { reset } = await decline(returning(getAccess));
+    reset.mockClear();
+
+    await emit('active');
+
+    expect(getAccess).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('NOT CONNECTED')).toBeOnTheScreen();
+    expect(screen.queryByText(/MARKER/)).toBeNull();
+    expect(reset).not.toHaveBeenCalled();
+    expect(navigations()).toBe(0);
+  });
+
+  test('background reads nothing', async () => {
+    const getAccess = jest.fn(async () => granted);
+    await decline(returning(getAccess));
+
+    await emit('background');
+
+    expect(getAccess).not.toHaveBeenCalled();
+    expect(navigations()).toBe(0);
+  });
+
+  test.each<[string, number]>([
+    ['Try again', 0],
+    ['Continue without it', 1],
+    ['Not now', 1],
+  ])('an answer after %s never reaches importing', async (name, expected) => {
+    const answer = deferred<HealthAccess>();
+    const { reset } = await decline(returning(() => answer.promise));
+    await emit('active');
+
+    await press(name);
+    reset.mockClear();
+    await act(async () => answer.resolve(granted));
+
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(navigations()).toBe(expected);
+  });
+
+  test('an answer after unmount never navigates', async () => {
+    const answer = deferred<HealthAccess>();
+    const { reset, view } = await decline(returning(() => answer.promise));
+    await emit('active');
+
+    await view.unmount();
+    reset.mockClear();
+    expect(appStateHandlers.size).toBe(0);
+    await act(async () => answer.resolve(granted));
+
+    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
+    expect(navigations()).toBe(0);
+  });
+
+  test('iOS and the earlier steps do not listen', async () => {
+    const getAccess = jest.fn(async () => granted);
+    const { view } = await mount(<ConnectRoute />, returning(getAccess));
+    await emit('active');
+    await press('Continue with Health Connect');
+    await emit('active');
+    await view.unmount();
+
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    await decline(returning(getAccess), 'Apple Health');
+    await emit('active');
+
+    expect(getAccess).not.toHaveBeenCalled();
     expect(navigations()).toBe(0);
   });
 });

@@ -10,6 +10,7 @@ import type { Area, AreaId } from '@/shared/labs/types';
 import { PressFeedback } from '@/shared/motion/press-feedback';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { ordinal, percentileForAge, scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
+import { SavedBanner } from '@/shared/ui/saved-banner';
 
 import { useToday, type TodayModel, type TodayState } from '../hooks/use-today';
 import { createDrawMemory, type DrawMemory, ScoreMap } from './score-map';
@@ -40,19 +41,21 @@ export function TodayView({ state }: { state: TodayState }) {
     case 'error':
       return <TodayMessage text="Could not load your results." retry={state.retry} />;
     case 'offline':
-      return <TodayOffline state={state} />;
+      return <TodayOffline state={state} onOpenActivity={openActivity} />;
     case 'ready':
-      return <TodayReady model={state.model} memory={memory} />;
+      return <TodayReady model={state.model} saved={state.saved} memory={memory} />;
   }
 }
 
 const latest = (area: Area) => area.scores[area.scores.length - 1];
 const previous = (area: Area) => (area.scores.length > 1 ? area.scores[area.scores.length - 2] : null);
 
-function TodayReady({ model, memory }: { model: TodayModel; memory: DrawMemory }) {
+type ReadyProps = { model: TodayModel; saved: Extract<TodayState, { status: 'ready' }>['saved']; memory: DrawMemory };
+
+function TodayReady({ model, saved, memory }: ReadyProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { report, activity, date } = model;
+  const { report, activity, gap, date } = model;
   const [picked, setPicked] = useState<AreaId | null>(null);
   const [seen, setSeen] = useState(false);
   const place = useRef<{ offset: number; height?: number; top?: number }>({ offset: 0 });
@@ -74,7 +77,8 @@ function TodayReady({ model, memory }: { model: TodayModel; memory: DrawMemory }
     : [];
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
+    <View testID="today-ready" style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
+      {saved && <SavedBanner text={saved.label} onRetry={saved.retry} />}
       <TodayHeader initials={report.profile.initials} button />
       <ScrollView
         testID="today-scroll"
@@ -111,6 +115,7 @@ function TodayReady({ model, memory }: { model: TodayModel; memory: DrawMemory }
         <View testID="today-activity" onLayout={(event) => look({ top: event.nativeEvent.layout.y })}>
           <TodayActivityBlock
             activity={activity}
+            gap={gap}
             report={report}
             onOpen={openActivity}
             onOpenMetric={openMetric}

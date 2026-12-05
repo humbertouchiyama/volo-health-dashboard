@@ -8,6 +8,7 @@ import { CountUp } from '@/shared/motion/count-up';
 import { PressFeedback } from '@/shared/motion/press-feedback';
 import { AGE_COLOR, ageDelta, signedTenth } from '@/shared/scores/age-delta';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
+import { SavedBanner } from '@/shared/ui/saved-banner';
 import { ScoreStateView } from '@/shared/ui/score-state-view';
 
 import { useBioAge, type BioAgeState, type BioAgeView } from '../hooks/use-bio-age';
@@ -27,9 +28,11 @@ export function BioAgeScreen() {
   const state = useBioAge();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const saved = state.status === 'ready' ? state.savedLabel : undefined;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: insets.top }]}>
+    <View testID="bio-age-root" style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
+      {saved !== undefined && state.status === 'ready' && <SavedBanner text={saved} onRetry={state.retry} />}
       <View style={styles.bar}>
         <PressFeedback accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} style={styles.back}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
@@ -159,7 +162,7 @@ function AreaRow({ area, age }: { area: BioAgeView['areas'][number]; age: number
       <AreaTrack bioAge={area.bioAge} age={age} />
       <View style={styles.values}>
         <Text style={[styles.value, { color: colors.fg }]}>{value}</Text>
-        <Text style={[styles.small, { color: diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger }]}>{signedTenth(diff)}</Text>
+        <Text style={[styles.small, { color: diff === 0 ? colors.muted : diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger }]}>{signedTenth(diff)}</Text>
       </View>
     </PressFeedback>
   );

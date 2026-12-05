@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Platform, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { READ_FAILED } from '@/shared/health/types';
+import { blockedTitle } from '@/shared/health-blocked/blocked-view';
 import type { LabsReport } from '@/shared/labs/types';
 import { useDrawIn } from '@/shared/motion/draw-in';
 import { PressFeedback } from '@/shared/motion/press-feedback';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 
-import type { TodayActivity } from '../hooks/use-today';
+import type { ActivityGap, TodayActivity } from '../hooks/use-today';
 import { DASH, hoursMinutes, orDash, thousands } from './format';
 import { type DrawMemory, useAlreadyDrawn } from './score-map';
 
 type Metric = 'steps' | 'heart' | 'sleep';
 type Props = {
   activity: TodayActivity;
+  gap: ActivityGap | null;
   report: LabsReport;
   onOpen(): void;
   onOpenMetric(metric: Metric): void;
@@ -32,7 +35,17 @@ function coachingText(activity: TodayActivity, report: LabsReport, goal: number 
   return left === 0 ? `Zone 2 target met this week. ${reason}` : `${left} min of Zone 2 left this week. ${reason}`;
 }
 
-export function TodayActivityBlock({ activity, report, onOpen, onOpenMetric, memory, seen }: Props) {
+// Why the activity values are missing; Activity owns the way out.
+export function HealthGapLine({ gap, onPress }: { gap: ActivityGap; onPress(): void }) {
+  const colors = useColors();
+  return (
+    <PressFeedback testID="today-health-gap" accessibilityRole="link" onPress={onPress} style={styles.gap}>
+      <Text style={[styles.gapLabel, { color: colors.warn }]}>{gap === 'failed' ? READ_FAILED : blockedTitle(gap, Platform.OS)}</Text>
+    </PressFeedback>
+  );
+}
+
+export function TodayActivityBlock({ activity, gap, report, onOpen, onOpenMetric, memory, seen }: Props) {
   const colors = useColors();
   const { plan, summary } = report;
   const goal = plan.items.find((item) => item.id === 'zone2')?.goal;
@@ -47,6 +60,7 @@ export function TodayActivityBlock({ activity, report, onOpen, onOpenMetric, mem
           <Text style={[styles.linkLabel, { color: colors.accent }]}>All activity</Text>
         </PressFeedback>
       </View>
+      {gap && <HealthGapLine gap={gap} onPress={onOpen} />}
       <View style={[styles.stats, { borderBottomColor: colors.line }]}>
         <Stat
           id="steps"
@@ -146,6 +160,8 @@ const styles = StyleSheet.create({
   section: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1, textTransform: 'uppercase' },
   link: { minHeight: 44, justifyContent: 'center', marginVertical: -12 },
   linkLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
+  gap: { minHeight: 44, justifyContent: 'center' },
+  gapLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
   stats: { flexDirection: 'row', paddingVertical: 16, borderBottomWidth: 1 },
   stat: { flex: 1, paddingRight: 12 },
   divided: { paddingLeft: 12, borderLeftWidth: 1 },

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
 import { FIXTURE } from '@/shared/labs/fixtures';
@@ -33,8 +33,9 @@ afterEach(() => {
 const advance = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
 
 // Answers at once on request, so the first frame with data can be read before any animation.
-async function loaded(report: LabsReport = FIXTURE) {
-  let answer: (snapshot: LabsSnapshot) => void = () => {};
+let answer: (snapshot: LabsSnapshot) => void = () => {};
+
+async function loaded(report: LabsReport = FIXTURE, snapshot: Partial<LabsSnapshot> = { source: 'network' }) {
   const repository: LabsRepository = { getReport: () => new Promise<LabsSnapshot>((resolve) => (answer = resolve)) };
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
@@ -46,7 +47,7 @@ async function loaded(report: LabsReport = FIXTURE) {
     </QueryClientProvider>,
   );
   await advance(1000);
-  await act(async () => answer({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z' }));
+  await act(async () => answer({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z', ...snapshot } as LabsSnapshot));
   await advance(0);
 }
 
@@ -98,7 +99,7 @@ test('AC 9 area tracks grow from your age', async () => {
   setMotionReduced(false);
   await loaded();
 
-  const spans = all('track-span');
+  const spans = all('area-track-span');
   expect(spans).toHaveLength(8);
   const origins = spans.map((span) => StyleSheet.flatten(span.props.style).transformOrigin);
   // Youngest first: Brain is first, Liver last.
@@ -107,11 +108,11 @@ test('AC 9 area tracks grow from your age', async () => {
   const ages = FIXTURE.areas.map((area) => area.bioAge).sort((a, b) => a - b);
   expect(origins).toEqual(ages.map((bioAge) => (bioAge > 37 ? 'left' : 'right')));
   for (const span of spans) expect(span).toHaveAnimatedStyle({ transform: [{ scaleX: 0 }] });
-  for (const dot of all('track-dot')) expect(dot).toHaveAnimatedStyle({ opacity: 0 });
+  for (const dot of all('area-track-dot')) expect(dot).toHaveAnimatedStyle({ opacity: 0 });
 
   await advance(800);
-  for (const span of all('track-span')) expect(span).toHaveAnimatedStyle({ transform: [{ scaleX: 1 }] });
-  for (const dot of all('track-dot')) expect(dot).toHaveAnimatedStyle({ opacity: 1 });
+  for (const span of all('area-track-span')) expect(span).toHaveAnimatedStyle({ transform: [{ scaleX: 1 }] });
+  for (const dot of all('area-track-dot')) expect(dot).toHaveAnimatedStyle({ opacity: 1 });
 });
 
 test('AC 9 without pace there is no pace wipe', async () => {
@@ -119,4 +120,24 @@ test('AC 9 without pace there is no pace wipe', async () => {
 
   expect(one('ruler-wipe')).toBeTruthy();
   expect(screen.queryByTestId('pace-wipe', { includeHiddenElements: true })).toBeNull();
+});
+
+// Merge of volo-v3-fixes (#49): a saved copy, its Retry and the network answer keep what was drawn.
+test('merge Retry from a saved copy to a network answer replays no draw and no count', async () => {
+  setMotionReduced(false);
+  await loaded(FIXTURE, { source: 'cache', reason: 'offline' });
+  expect(screen.getByText(/^Offline · showing what was saved /)).toBeOnTheScreen();
+  await advance(800);
+  expect(years().props.children).toBe('34.6');
+  for (const span of all('area-track-span')) expect(span).toHaveAnimatedStyle({ transform: [{ scaleX: 1 }] });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  await act(async () => answer({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' }));
+  await advance(0);
+
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(years().props.children).toBe('34.6');
+  for (const span of all('area-track-span')) expect(span).toHaveAnimatedStyle({ transform: [{ scaleX: 1 }] });
+  for (const dot of all('area-track-dot')) expect(dot).toHaveAnimatedStyle({ opacity: 1 });
+  for (const id of ['ruler-wipe', 'pace-wipe']) expect(one(id)).toHaveAnimatedStyle({ transform: [{ scaleX: 0 }] });
 });

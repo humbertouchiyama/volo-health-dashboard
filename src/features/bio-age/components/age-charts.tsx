@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Polygon, Polyline, Rect, Text as SvgText } from 'rea
 
 import { Fonts, useColors } from '@/constants/theme';
 import { useDrawIn } from '@/shared/motion/draw-in';
-import { AGE_COLOR } from '@/shared/scores/age-delta';
+import { AGE_COLOR, ageDelta } from '@/shared/scores/age-delta';
 
 import type { BioAgeView } from '../hooks/use-bio-age';
 
@@ -42,8 +42,9 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
   const progress = useDrawIn();
   const bioX = rulerX(bio);
   const youX = rulerX(age);
-  const older = bio > age;
-  const color = older ? AGE_COLOR.older : AGE_COLOR.younger;
+  const diff = ageDelta(bio, age);
+  const older = diff > 0;
+  const color = diff === 0 ? colors.muted : older ? AGE_COLOR.older : AGE_COLOR.younger;
   // Each label sits on the outer side of its marker.
   const side = older ? 1 : -1;
   return (
@@ -56,7 +57,7 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
         accessible
         accessibilityRole="image"
         accessibilityLabel={`Age ruler from 25 to 50. VOLO Age ${bio.toFixed(1)}, your age ${age}`}>
-        <Rect x={Math.min(bioX, youX)} y={22} width={Math.abs(youX - bioX)} height={16} fill={color} fillOpacity={0.16} />
+        <Rect testID="bio-age-ruler-band" x={Math.min(bioX, youX)} y={22} width={Math.abs(youX - bioX)} height={16} fill={color} fillOpacity={0.16} />
         {TICKS.map((tick) => (
           <Line
             key={tick}
@@ -73,12 +74,12 @@ export function AgeRuler({ bio, age }: { bio: number; age: number }) {
             {String(tick)}
           </SvgText>
         ))}
-        <Line x1={youX} x2={youX} y1={10} y2={40} stroke={colors.fg} strokeWidth={1.5} />
+        <Line testID="bio-age-ruler-you" x1={youX} x2={youX} y1={10} y2={40} stroke={colors.fg} strokeWidth={1.5} />
         <SvgText x={youX - side * 4} y={8} textAnchor={older ? 'end' : 'start'} fill={colors.fg} {...mono}>
           {`YOU ${age}`}
         </SvgText>
-        <Line x1={bioX} x2={bioX} y1={10} y2={40} stroke={color} strokeWidth={2} />
-        <SvgText x={bioX + side * 4} y={8} textAnchor={older ? 'start' : 'end'} fill={color} {...mono}>
+        <Line testID="bio-age-ruler-volo" x1={bioX} x2={bioX} y1={10} y2={40} stroke={color} strokeWidth={2} />
+        <SvgText testID="bio-age-ruler-label" x={bioX + side * 4} y={8} textAnchor={older ? 'start' : 'end'} fill={color} {...mono}>
           {`VOLO ${bio.toFixed(1)}`}
         </SvgText>
       </Svg>
@@ -103,12 +104,12 @@ export function PaceChart({ points }: { points: NonNullable<BioAgeView['pace']>[
     <View style={styles.pace}>
       <Svg width="100%" height={130} viewBox="0 0 350 130" accessible accessibilityRole="image" accessibilityLabel={label}>
         <Line x1={0} x2={350} y1={112} y2={112} stroke={BASELINE} />
-        <Polyline points={calendar.join(' ')} fill="none" stroke={CALENDAR} strokeWidth={1.2} strokeDasharray={[4, 3]} />
+        <Polyline testID="bio-age-pace-calendar" points={calendar.join(' ')} fill="none" stroke={CALENDAR} strokeWidth={1.2} strokeDasharray={[4, 3]} />
         <SvgText x={end.x} y={end.calendarY - 6} textAnchor="end" fill={colors.muted} {...mono}>
           {`CALENDAR ${last.calendar.toFixed(1)}`}
         </SvgText>
         <Polygon points={[...calendar, ...[...volo].reverse()].join(' ')} fill={AGE_COLOR.younger} fillOpacity={0.08} />
-        <Polyline points={volo.join(' ')} fill="none" stroke={AGE_COLOR.younger} strokeWidth={2} strokeLinejoin="round" />
+        <Polyline testID="bio-age-pace-volo" points={volo.join(' ')} fill="none" stroke={AGE_COLOR.younger} strokeWidth={2} strokeLinejoin="round" />
         {drawn.map((p, i) => (
           <Circle key={i} cx={p.x} cy={p.bioY} r={i === drawn.length - 1 ? 4 : 3} fill={AGE_COLOR.younger} />
         ))}
@@ -133,18 +134,20 @@ const percent = (value: number): DimensionValue => `${value}%`;
 
 // One area against your age: a tick at your age, a bar and a dot to the area's age.
 export function AreaTrack({ bioAge, age }: { bioAge: number; age: number }) {
+  const colors = useColors();
+  const diff = ageDelta(bioAge, age);
   const you = trackPercent(age);
   const area = trackPercent(bioAge);
-  const color = bioAge > age ? AGE_COLOR.older : AGE_COLOR.younger;
+  const color = diff === 0 ? colors.muted : diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
   const progress = useDrawIn();
   const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
   const fade = useAnimatedStyle(() => ({ opacity: progress.get() }));
   return (
     <View style={styles.track}>
       <View style={styles.trackLine} />
-      <View style={[styles.you, { left: percent(you) }]} />
+      <View testID="area-track-you" style={[styles.you, { left: percent(you) }]} />
       <Animated.View
-        testID="track-span"
+        testID="area-track-span"
         style={[
           styles.span,
           { left: percent(Math.min(you, area)), width: percent(Math.abs(area - you)), backgroundColor: color },
@@ -152,7 +155,7 @@ export function AreaTrack({ bioAge, age }: { bioAge: number; age: number }) {
           grow,
         ]}
       />
-      <Animated.View testID="track-dot" style={[styles.dot, { left: percent(area), backgroundColor: color }, fade]} />
+      <Animated.View testID="area-track-dot" style={[styles.dot, { left: percent(area), backgroundColor: color }, fade]} />
     </View>
   );
 }

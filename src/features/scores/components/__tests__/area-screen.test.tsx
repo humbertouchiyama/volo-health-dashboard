@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -71,7 +71,7 @@ async function show(
     </GestureHandlerRootView>
   );
   const view = await render(wrap(node));
-  return { rerender: (child: React.ReactNode) => view.rerender(wrap(child)) };
+  return { client, rerender: (child: React.ReactNode) => view.rerender(wrap(child)) };
 }
 const loaded = () => screen.findByText("WHAT'S DRIVING IT · POINTS");
 const expectTexts = (...texts: string[]) => {
@@ -466,4 +466,86 @@ test.each([
     expect(x).toBeLessThanOrEqual(350);
   }
   if (scores.length === 1) expect(points[0].x).toBe(175);
+});
+
+const showArea = (repository: LabsRepository) => show(undefined, repository);
+const OLD_COPY = new Date(2026, 0, 2, 12).toISOString();
+const copy = (reason: 'offline' | 'server', savedAt = OLD_COPY): LabsSnapshot => ({ source: 'cache', report: FIXTURE, savedAt, reason });
+const saved = (reason: 'offline' | 'server', savedAt?: string): LabsRepository => ({ getReport: async () => copy(reason, savedAt) });
+const retryButton = () => screen.queryByRole('button', { name: 'Retry' });
+
+test.each([
+  ['offline', /^Offline · showing what was saved on /],
+  ['server', /^Couldn't update · showing what was saved on /],
+] as const)('u3 AC 1 a saved copy (%s) says so over the report', async (reason, line) => {
+  await showArea(saved(reason));
+  await loaded();
+
+  expect(within(screen.getByTestId('area-content')).getByText(line)).toBeOnTheScreen();
+  expect(retryButton()).toBeOnTheScreen();
+});
+
+test('u3 AC 2 Retry reads again and a network answer removes the banner', async () => {
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockResolvedValueOnce(copy('offline'))
+    .mockResolvedValue({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' });
+  await showArea({ getReport });
+  await loaded();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+
+  await waitFor(() => expect(retryButton()).toBeNull());
+  expect(getReport).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/showing what was saved/)).toBeNull();
+});
+
+test('u3 AC 3 a network report has no banner and no Retry', async () => {
+  await showArea(answering(FIXTURE));
+  await loaded();
+
+  expect(screen.queryByText(/showing what was saved/)).toBeNull();
+  expect(retryButton()).toBeNull();
+});
+
+test.each([
+  ['a saved copy', 0, saved('offline')],
+  ['a network report', 47, answering(FIXTURE)],
+] as const)('u3 AC 4 with %s the root pads %i at the top', async (_name, paddingTop, repository) => {
+  // Already a jest.fn in the library mock: mockRestore would leave it returning nothing.
+  const insets: jest.Mock = jest.requireMock('react-native-safe-area-context').useSafeAreaInsets;
+  const original = insets.getMockImplementation()!;
+  insets.mockImplementation(() => ({ top: 47, bottom: 0, left: 0, right: 0 }));
+  try {
+    await showArea(repository);
+    await loaded();
+
+    expect(StyleSheet.flatten(screen.getByTestId('area-root').props.style).paddingTop).toBe(paddingTop);
+  } finally {
+    insets.mockImplementation(original);
+  }
+});
+
+const drawn = (id: string) => screen.getByTestId(id).props;
+
+test('u3 AC 10 the curve is drawn', async () => {
+  await show();
+  await loaded();
+
+  // Liver: score 181, potential 256. The bell itself is fixed, not data.
+  expect(drawn('area-curve').d).toBe(curveGeometry(181, 256).curve);
+});
+
+test('u3 AC 10 the YOU line sits at the score', async () => {
+  await show();
+  await loaded();
+
+  expect(Number(drawn('area-curve-you').x1)).toBeCloseTo(119);
+});
+
+test('u3 AC 10 the history line follows the scores', async () => {
+  await show();
+  await loaded();
+
+  expect(drawn('area-history-line').d).toBe('M16 34.4 122 43.3 228 52.2 334 68.6');
 });

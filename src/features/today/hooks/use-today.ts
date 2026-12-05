@@ -3,10 +3,13 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AppState } from 'react-native';
 
+import { HealthSourceError } from '@/shared/health/health-repository';
 import { toLocalDate } from '@/shared/health/local-date';
 import type { HealthWeekResult } from '@/shared/health/types';
 import { HEALTH_WEEK_KEY, useHealthWeek } from '@/shared/health/use-health-week';
+import type { BlockedKind } from '@/shared/health-blocked/use-health-access';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import { savedCopyLabel } from '@/shared/labs/saved-copy';
 import type { LabsReport } from '@/shared/labs/types';
 
 export type TodayActivity = {
@@ -17,13 +20,14 @@ export type TodayActivity = {
   sleepMinutes: number | null;
   restingBpm: number | null;
 };
-export type TodayModel = { date: string; report: LabsReport; activity: TodayActivity };
+export type ActivityGap = BlockedKind | 'failed'; // why there are no activity values
+export type TodayModel = { date: string; report: LabsReport; activity: TodayActivity; gap: ActivityGap | null };
 export type TodayState =
   | { status: 'loading' }
   | { status: 'empty'; retry(): void }
   | { status: 'error'; retry(): void }
   | { status: 'offline'; model: TodayModel; savedAt: string; activityReadAt: string | null; retry(): void } // ISO instants
-  | { status: 'ready'; model: TodayModel };
+  | { status: 'ready'; model: TodayModel; saved?: { label: string; retry(): void } }; // saved: the labs server failed
 
 export function toActivity(result: HealthWeekResult | undefined): TodayActivity {
   const data = result && result.status !== 'permissionDenied' ? result.data : null;
@@ -36,6 +40,14 @@ export function toActivity(result: HealthWeekResult | undefined): TodayActivity 
     sleepMinutes: data?.sleep?.minutes ?? null,
     restingBpm: day?.heart?.restingBpm ?? null,
   };
+}
+
+// An answer wins over a later error: the kept read stays on screen.
+function activityGap(result: HealthWeekResult | undefined, error: Error | null): ActivityGap | null {
+  if (result) return result.status === 'permissionDenied' ? 'denied' : null;
+  if (!error) return null;
+  if (!(error instanceof HealthSourceError)) return 'failed';
+  return error.reason === 'unsupported' ? 'unsupported' : 'notInstalled';
 }
 
 export function useToday(): TodayState {
@@ -65,11 +77,15 @@ export function useToday(): TodayState {
   if (!snapshot) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
   if (snapshot.report.tests.length === 0) return { status: 'empty', retry };
 
-  const result = health.isError ? undefined : health.data;
+  const result = health.data;
   const data = result && result.status !== 'permissionDenied' ? result.data : null;
   const activity = toActivity(result);
-  const model = { date: data?.today ?? toLocalDate(new Date()), report: snapshot.report, activity };
-  if (snapshot.source !== 'cache' || snapshot.reason !== 'offline') return { status: 'ready', model };
+  const gap = activityGap(result, health.error);
+  const model = { date: data?.today ?? toLocalDate(new Date()), report: snapshot.report, activity, gap };
+  if (snapshot.source !== 'cache' || snapshot.reason !== 'offline') {
+    const label = savedCopyLabel(snapshot, toLocalDate(new Date()));
+    return { status: 'ready', model, ...(label && { saved: { label, retry } }) };
+  }
   const read = Object.values(activity).some((value) => value !== null);
   return { status: 'offline', model, savedAt: snapshot.savedAt, activityReadAt: read ? (data?.readAt ?? null) : null, retry };
 }

@@ -32,7 +32,7 @@ jest.mock('@/shared/motion/press-feedback', () => {
 
 const ACTIVITY: TodayActivity = { steps: 6482, zone2Today: 22, zone2Week: 95, sleepMinutes: 432, restingBpm: 56 };
 const NONE: TodayActivity = { steps: null, zone2Today: null, zone2Week: null, sleepMinutes: null, restingBpm: null };
-const model = (activity: TodayActivity) => ({ date: '2026-12-03', report: FIXTURE, activity });
+const model = (activity: TodayActivity) => ({ date: '2026-12-03', report: FIXTURE, activity, gap: null });
 const ready = (activity: TodayActivity = ACTIVITY): TodayState => ({ status: 'ready', model: model(activity) });
 const offline: TodayState = {
   status: 'offline',
@@ -302,5 +302,54 @@ test('AC 11 a later layout is checked again', async () => {
   expect(scales()).toEqual(UNSEEN);
   await blockTop(500);
 
+  expect(scales()).toEqual([0, 0, 0]);
+});
+
+// Merge of volo-v3-fixes (#49) into volo-c1-f1: its gap line and saved banner meet the motion work.
+test.each([
+  ['ready', { status: 'ready', model: { ...model(NONE), gap: 'denied' } } as TodayState],
+  ['offline', { ...offline, model: { ...model(ACTIVITY), gap: 'failed' } } as TodayState],
+])('merge the %s health gap line has press feedback and opens Activity once', async (_name, state) => {
+  await show(state);
+
+  const line = screen.getByTestId('today-health-gap');
+  expect(line.props.accessibilityHint).toBe('press-feedback');
+  expect(line.props.accessibilityRole).toBe('link');
+  expect(StyleSheet.flatten(line.props.style)).toMatchObject({ minHeight: 44 });
+  await fireEvent.press(line);
+  expect(router.push).toHaveBeenCalledTimes(1);
+  expect(router.push).toHaveBeenCalledWith('/activity');
+  expect(haptics.tab).not.toHaveBeenCalled();
+  expect(haptics.marker).not.toHaveBeenCalled();
+});
+
+test('merge a saved banner going away after Retry starts no further draw', async () => {
+  const retry = jest.fn();
+  const saved: TodayState = { status: 'ready', model: model(ACTIVITY), saved: { label: 'Couldn\'t update · showing what was saved on Dec 3', retry } };
+  const { rerender } = await show(saved);
+  await see();
+  expect(mockDraws).toBe(4);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  expect(retry).toHaveBeenCalledTimes(1);
+  await rerender(view(ready()));
+  await see();
+
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(mockDraws).toBe(4);
+});
+
+test('merge a gap line that appears and goes starts no further draw', async () => {
+  const { rerender } = await show();
+  await see();
+  expect(mockDraws).toBe(4);
+
+  await rerender(view({ status: 'ready', model: { ...model(ACTIVITY), gap: 'failed' } }));
+  expect(screen.getByTestId('today-health-gap')).toBeOnTheScreen();
+  await rerender(view(ready()));
+  await see();
+
+  expect(screen.queryByTestId('today-health-gap')).toBeNull();
+  expect(mockDraws).toBe(4);
   expect(scales()).toEqual([0, 0, 0]);
 });
