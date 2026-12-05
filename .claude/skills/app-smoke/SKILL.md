@@ -22,6 +22,7 @@ Your cwd is `<run>/walk`. You report only by writing `walk/result.md`.
 - `in/cases.md`: the `### AC-<n>` cases (Device, Entry point, Preconditions, Steps, Expected).
 - `in/devices.txt`: the walked tokens. Device words map: `Android` → `android-small`; `iOS`,
   `iPhone` → `iphone-smoke`; `phone`, `all` or no `Device` line → every walked token.
+  A word `android-small` or `iphone-smoke` → itself; one line may join words with `,`, `/` or `and`.
 - `in/screens.md`: `- SCREEN-<n> · <title> · <token>, <token>` rows, or nothing.
 - `in/blocked.txt`: case ids no walked device runs. `in/spec-AC-<n>.md`: what the case checks.
 
