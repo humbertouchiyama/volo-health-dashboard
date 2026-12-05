@@ -4,7 +4,7 @@ appId: dev.practice.healthdashboard
 # render.sh clears app data and sets the Metro host before this flow.
 - openLink: healthdashboard://visual/manage-android
 - extendedWaitUntil:
-    visible: "SESSIONS"
+    visible: "STEPS TODAY"
     timeout: 180000
 - tapOn: "HEALTH CONNECT · SYNCED.*"
 - extendedWaitUntil:

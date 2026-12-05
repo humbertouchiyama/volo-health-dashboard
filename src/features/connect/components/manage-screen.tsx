@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   typesHead: { marginTop: 28 },
   historyHead: { marginTop: 30 },
   worksHead: { marginTop: 26 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderBottomWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 73, paddingVertical: 8, borderBottomWidth: 1 }, // CSS min-height 56 is content-box
   rowText: { flex: 1 },
   rowLabel: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   rowUse: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.55, marginTop: 3 },
@@ -306,7 +306,7 @@ const styles = StyleSheet.create({
   outline: { marginTop: 12, height: 48, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   outlineLabel: { fontFamily: Fonts.regular, fontSize: 15 },
   error: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19.5, marginTop: 10 },
-  history: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, borderBottomWidth: 1 },
+  history: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 77, paddingVertical: 8, borderBottomWidth: 1 },
   historySub: { fontFamily: Fonts.regular, fontSize: 12, lineHeight: 16, marginTop: 2 },
   allow: { fontFamily: Fonts.regular, fontSize: 14 },
   card: { marginTop: 30, padding: 16, borderWidth: 1, borderRadius: 8 },
