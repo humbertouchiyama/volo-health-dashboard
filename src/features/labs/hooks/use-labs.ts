@@ -11,6 +11,7 @@ export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
 export type MarkerView = {
   name: string;
+  description: string;
   value: string;
   unit: string;
   flag: Flag;
@@ -58,7 +59,7 @@ export function barGeometry(value: number, [lo, hi]: Optimal, [from, to]: [numbe
   return { bandLeft, bandWidth: percent(hi) - bandLeft, mark: percent(value) };
 }
 
-// viewBox 350x64; the scale spans every test, so it does not jump between draws.
+// viewBox 350x68; the scale spans every test, so it does not jump between draws.
 export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Optimal, scaleLo: number) {
   const low = Math.min(optLo || scaleLo, ...values);
   const high = Math.max(optHi, ...values);
@@ -90,6 +91,7 @@ function toMarker(marker: Marker, draw: number, months: string[], areas: LabsRep
   const history = values.slice(0, draw + 1).join(', ');
   return {
     name,
+    description: marker.description,
     value: String(values[draw]),
     unit,
     flag: flagFor(values[draw], lo, hi),

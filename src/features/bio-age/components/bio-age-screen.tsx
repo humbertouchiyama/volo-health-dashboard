@@ -73,7 +73,7 @@ function Ready({ data, bottom }: { data: BioAgeView; bottom: number }) {
 function Hero({ years, age }: { years: number; age: number }) {
   const colors = useColors();
   const diff = ageDelta(years, age);
-  const compared = diff === 0 ? `SAME AS ${age}` : `${Math.abs(diff).toFixed(1)} ${diff > 0 ? 'OLDER' : 'YOUNGER'} THAN ${age}`;
+  const compared = diff === 0 ? 'SAME AS YOUR AGE' : `${Math.abs(diff).toFixed(1)} YEARS ${diff > 0 ? 'OLDER' : 'YOUNGER'} THAN YOUR AGE`;
   const color = diff === 0 ? colors.muted : diff > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
   return (
     <View style={styles.hero}>
@@ -94,7 +94,7 @@ function Pace({ pace }: { pace: NonNullable<BioAgeView['pace']> }) {
   const color = biology === 0 ? colors.fg : biology > 0 ? AGE_COLOR.older : AGE_COLOR.younger;
   return (
     <>
-      <Heading>{`PACE OF AGEING · SINCE ${pace.sinceMonth}`}</Heading>
+      <Heading>{`PACE OF AGING · SINCE ${pace.sinceMonth}`}</Heading>
       <View style={styles.columns}>
         <View style={styles.column}>
           <Change label="CALENDAR" years={pace.calendarYears} color={colors.fg} />
@@ -158,7 +158,7 @@ function Lever({ lever }: { lever: BioAgeView['lever'] }) {
       accessibilityRole="button"
       onPress={() => openArea(lever.areaId)}
       style={({ pressed }) => [styles.lever, pressed && styles.pressed]}>
-      <Text style={styles.leverTitle}>BIGGEST LEVER</Text>
+      <Text style={styles.leverTitle}>BIGGEST OPPORTUNITY</Text>
       <Text style={[styles.leverText, { color: colors.textSoft }]}>{lever.text}</Text>
     </Pressable>
   );
@@ -172,8 +172,8 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
   content: { paddingTop: 12, paddingHorizontal: 20 },
   hero: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
-  years: { fontFamily: Fonts.extraLight, fontSize: 92, lineHeight: 83, letterSpacing: -3.68, marginTop: -1, marginBottom: 1 },
-  heroSide: { paddingBottom: 8 },
+  years: { fontFamily: Fonts.extraLight, fontSize: 92, lineHeight: 83, letterSpacing: -3.68, marginLeft: 1.5, marginRight: -1.5 },
+  heroSide: { flex: 1, paddingBottom: 8 },
   unit: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   compared: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
   heading: {
