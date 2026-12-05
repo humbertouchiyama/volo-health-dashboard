@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Svg, { Circle, Line, Polygon, Text as SvgText } from 'react-native-svg';
+import Animated, { type SharedValue, useAnimatedProps } from 'react-native-reanimated';
+import Svg, { Circle, type CircleProps, Line, Path, type PathProps, Polygon, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import type { Area, AreaId } from '@/shared/labs/types';
+import { useDrawIn } from '@/shared/motion/draw-in';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 
 type Props = {
@@ -12,7 +15,26 @@ type Props = {
   bioAge: { value: number; delta: number }; // delta: years above (+) or below (−) calendar age
   previousMonth: string | null; // null with a single test
   onOpenAge(): void;
+  memory: DrawMemory;
 };
+
+type DrawId = 'map' | 'steps' | 'zone2' | 'sleep';
+export type DrawMemory = ReturnType<typeof createDrawMemory>;
+
+// What this screen mount has drawn: a surface swapped out and back stays final (u4 spec).
+export function createDrawMemory() {
+  const drawn = new Set<DrawId>();
+  return { has: (id: DrawId) => drawn.has(id), mark: (id: DrawId) => void drawn.add(id) };
+}
+
+export function useAlreadyDrawn(memory: DrawMemory, id: DrawId): boolean {
+  const [already] = useState(() => memory.has(id));
+  useEffect(() => memory.mark(id), [memory, id]);
+  return already;
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 // Geometry and drawing colors from Today.dc.html; the viewBox is -10 0 380 360.
 const WIDTH = 380;
@@ -25,13 +47,8 @@ const LINES = { ring: '#17181B', peer: '#5C5F68', spoke: '#1C1D21', previous: '#
 export const radius = (score: number) => 18 + ((score - 130) / 150) * 122;
 const angle = (i: number) => -Math.PI / 2 + (i * Math.PI) / 4;
 const point = (i: number, r: number) => ({ x: C + Math.cos(angle(i)) * r, y: C + Math.sin(angle(i)) * r });
-const polygon = (scores: number[]) =>
-  scores
-    .map((score, i) => {
-      const { x, y } = point(i, radius(score));
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(' ');
+const corner = ({ x, y }: { x: number; y: number }) => `${x.toFixed(1)},${y.toFixed(1)}`;
+const polygon = (scores: number[]) => scores.map((score, i) => corner(point(i, radius(score)))).join(' ');
 
 function labelPlace(i: number) {
   const { x, y } = point(i, 150);
@@ -60,8 +77,30 @@ function ageTexts({ value, delta }: Props['bioAge']) {
   return { age, years, short: `${sign}${size} Y`, label: `VOLO Age ${age}, ${compared}. Open VOLO Age` };
 }
 
-export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onOpenAge }: Props) {
+type Drawing = { draw: SharedValue<number>; still: boolean };
+
+// The current test grows from the centre; the static values are the final ones (u4 spec).
+function GrowingShape({ scores, draw, still, ...props }: Drawing & { scores: number[] } & PathProps) {
+  const ends = scores.map((score, i) => point(i, radius(score)));
+  const grow = useAnimatedProps(() => {
+    const p = still ? 1 : draw.get();
+    return { d: `M${ends.map(({ x, y }) => `${(C + (x - C) * p).toFixed(1)},${(C + (y - C) * p).toFixed(1)}`).join(' ')}z` };
+  });
+  return <AnimatedPath {...props} d={`M${polygon(scores)}z`} animatedProps={grow} />;
+}
+
+function GrowingNode({ x, y, draw, still, ...props }: Drawing & { x: number; y: number } & CircleProps) {
+  const grow = useAnimatedProps(() => {
+    const p = still ? 1 : draw.get();
+    return { cx: C + (x - C) * p, cy: C + (y - C) * p };
+  });
+  return <AnimatedCircle {...props} cx={x} cy={y} animatedProps={grow} />;
+}
+
+export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onOpenAge, memory }: Props) {
   const colors = useColors();
+  const draw = useDrawIn();
+  const still = useAlreadyDrawn(memory, 'map');
   const window = useWindowDimensions();
   const scale = Math.min(1, (window.width - 10) / WIDTH);
   const age = ageTexts(bioAge);
@@ -123,8 +162,10 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
             strokeDasharray={[3, 3]}
           />
         )}
-        <Polygon
-          points={polygon(areas.map(latest))}
+        <GrowingShape
+          scores={areas.map(latest)}
+          draw={draw}
+          still={still}
           fill={colors.radarFill}
           fillOpacity={0.14}
           stroke={colors.fg}
@@ -137,10 +178,12 @@ export function ScoreMap({ areas, selected, onSelect, bioAge, previousMonth, onO
           const node = point(i, radius(latest(area)));
           const label = labelPlace(i);
           return [
-            <Circle
+            <GrowingNode
               key={`${area.id}-node`}
-              cx={node.x}
-              cy={node.y}
+              x={node.x}
+              y={node.y}
+              draw={draw}
+              still={still}
               r={on ? 6 : 4}
               fill={on ? color : colors.surface}
               stroke={color}
