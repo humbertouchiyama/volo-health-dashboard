@@ -16,10 +16,16 @@ export type HealthAccessState =
 export const HEALTH_ACCESS_KEY = ['health', 'access'] as const;
 
 // For a view behind a granted gate: a failed open reads access again, so the gate can take over.
-export function useSettingsLink(): { failed: boolean; open(): void } {
+export function useSettingsLink(): { failed: boolean; open(): void; clear(): void } {
   const repository = useHealthRepository();
   const queryClient = useQueryClient();
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') setFailed(false);
+    });
+    return () => subscription.remove();
+  }, []);
   const open = async () => {
     setFailed(false);
     try {
@@ -29,7 +35,7 @@ export function useSettingsLink(): { failed: boolean; open(): void } {
       void queryClient.refetchQueries({ queryKey: HEALTH_ACCESS_KEY });
     }
   };
-  return { failed, open: () => void open() };
+  return { failed, open: () => void open(), clear: () => setFailed(false) };
 }
 
 export function useHealthAccess({ enabled = true }: { enabled?: boolean } = {}): HealthAccessState {

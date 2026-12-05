@@ -353,6 +353,19 @@ describe('iPhone with no data', () => {
     expect(screen.queryByText(OPEN_FAILED)).toBeNull();
   });
 
+  test.each(['a return to the app', 'Check again'])('a failed open is forgotten on %s', async (how) => {
+    await ios(repo('empty', { openSettings: async () => Promise.reject(new Error('MARKER')) }));
+    await nothingSeen();
+    await press('Open Settings');
+    await screen.findByText(OPEN_FAILED);
+
+    if (how === 'Check again') await press('Check again');
+    else await returnToApp('active');
+
+    expect(screen.queryByText(OPEN_FAILED)).toBeNull();
+    await waitFor(() => expect(button('Check again')).toBeEnabled());
+  });
+
   test('AC 8 Check again reads, waits, keeps the view when still empty, and shows data when found', async () => {
     jest.replaceProperty(Platform, 'OS', 'ios');
     let answer: (result: HealthWeekResult) => void = () => {};

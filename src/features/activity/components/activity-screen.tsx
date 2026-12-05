@@ -71,7 +71,10 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
             os={os}
             lastData={repository.getLastDataDate()}
             onPrimary={settings.open}
-            onSecondary={state.refresh}
+            onSecondary={() => {
+              settings.clear();
+              state.refresh();
+            }}
             secondaryDisabled={state.refreshing}
             onSource={openManage}
             notice={settings.failed ? "Couldn't open Settings. Try again." : undefined}
