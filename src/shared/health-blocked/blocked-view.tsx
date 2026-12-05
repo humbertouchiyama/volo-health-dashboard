@@ -1,11 +1,12 @@
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { formatDayMonth } from '@/shared/health/local-date';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { useHealthAccess, type BlockedKind } from './use-health-access';
 
@@ -117,9 +118,9 @@ export function BlockedView({ kind, os, lastData, stopped, onPrimary, onSecondar
   return (
     <ActivityFrame>
       {onSource ? (
-        <Pressable accessibilityRole="link" accessibilityLabel={copy.source} onPress={onSource} hitSlop={12} style={styles.sourceRow}>
+        <PressFeedback accessibilityRole="link" accessibilityLabel={copy.source} onPress={onSource} hitSlop={12} style={styles.sourceRow}>
           {source}
-        </Pressable>
+        </PressFeedback>
       ) : (
         <View style={styles.sourceRow}>{source}</View>
       )}
@@ -145,15 +146,15 @@ export function BlockedView({ kind, os, lastData, stopped, onPrimary, onSecondar
       {copy.primary && onPrimary && <PrimaryButton label={copy.primary} onPress={onPrimary} />}
       {copy.secondary && (
         // Without onSecondary it is drawn as designed, with no action (Q3).
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={copy.secondary}
           accessibilityState={{ disabled: secondaryDisabled === true }}
           disabled={secondaryDisabled}
           onPress={onSecondary}
-          style={[styles.secondary, secondaryDisabled && styles.pressed]}>
+          style={[styles.secondary, secondaryDisabled && styles.dimmed]}>
           <Text style={[styles.secondaryLabel, { color: colors.accent }]}>{copy.secondary}</Text>
-        </Pressable>
+        </PressFeedback>
       )}
     </ActivityFrame>
   );
@@ -228,13 +229,13 @@ function ActivityFrame({ children }: { children: ReactNode }) {
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = useColors();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.primary, { backgroundColor: colors.accentLight }, pressed && styles.pressed]}>
+      style={[styles.primary, { backgroundColor: colors.accentLight }]}>
       <Text style={[styles.primaryLabel, { color: colors.onAccent }]}>{label}</Text>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -270,5 +271,5 @@ const styles = StyleSheet.create({
   primaryLabel: { fontFamily: Fonts.medium, fontSize: 16 },
   secondary: { height: 48, marginTop: 6, alignItems: 'center', justifyContent: 'center' },
   secondaryLabel: { fontFamily: Fonts.regular, fontSize: 14 },
-  pressed: { opacity: 0.8 },
+  dimmed: { opacity: 0.8 },
 });
