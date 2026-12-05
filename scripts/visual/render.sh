@@ -66,10 +66,11 @@ has_app() {
   [ -n "$(adb -s "$1" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]
 }
 
-# Free: the launcher is in front and no port is forwarded.
+# Free: the launcher is in front and no port is forwarded, except the dev server's, which outlives its use.
 is_free() {
-  local dump front
-  [ -z "$(adb -s "$1" reverse --list 2>/dev/null | tr -d '[:space:]')" ] || return 1
+  local dump front forwards
+  forwards="$(adb -s "$1" reverse --list 2>/dev/null | tr -d '\r' | awk 'NF && !($2 == "tcp:8081" && $3 == "tcp:8081")')"
+  [ -z "$forwards" ] || return 1
   # Captured first: under pipefail, grep closing the pipe early would read as busy.
   dump="$(adb -s "$1" shell dumpsys activity activities 2>/dev/null)"
   front="$(grep -m1 'ResumedActivity' <<<"$dump")"
