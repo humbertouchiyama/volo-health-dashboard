@@ -68,7 +68,7 @@ function copyFor(kind: ViewKind, os: string): Copy {
       secondary: 'Log workouts by hand instead',
     };
   }
-  // iOS 'denied' only means never asked.
+  // iOS 'denied' means never asked, or disconnected in Volo (stoppedCopy then swaps the source line).
   if (os === 'ios') {
     return {
       source: 'APPLE HEALTH · NOT CONNECTED',
