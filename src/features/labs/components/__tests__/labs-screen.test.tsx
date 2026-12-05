@@ -9,11 +9,11 @@ import { FIXTURE } from '@/shared/labs/fixtures';
 import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
 import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
+import { barGeometry, flagFor, OPTIMAL_BAND } from '@/shared/labs/marker-view';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
-import { barGeometry, chartGeometry, flagFor } from '../../hooks/use-labs';
+import { chartGeometry } from '../../hooks/use-labs';
 import { LabsScreen } from '../labs-screen';
-import { OPTIMAL_BAND } from '../marker-row';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), navigate: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() },
@@ -141,8 +141,8 @@ test('AC 4 each draw recounts, and the history stops at it', async () => {
   await pick('FEB 2026');
   counts(35, 7);
   await fireEvent.press(screen.getByRole('tab', { name: 'All results' }));
-  expect(rowNames()).toHaveLength(12);
-  expect(screen.getAllByText('FIRST TEST')).toHaveLength(12);
+  expect(rowNames()).toHaveLength(21);
+  expect(screen.getAllByText('FIRST TEST')).toHaveLength(21);
   expect(screen.getAllByTestId('labs-dot')).toHaveLength(1);
 });
 
@@ -155,8 +155,12 @@ test('AC 5 the filter lists out of range markers or all of them', async () => {
   await fireEvent.press(screen.getByRole('tab', { name: 'All results' }));
 
   expect(screen.getByRole('tab', { name: 'All results' })).toBeSelected();
-  expect(rowNames()).toEqual([...OUT, 'hs-CRP', 'HbA1c', 'Fasting glucose', 'Homocysteine']);
-  expectTexts('12 key biomarkers shown of 42');
+  expect(rowNames()).toEqual([
+    ...OUT,
+    ...['hs-CRP', 'HbA1c', 'Fasting glucose', 'Homocysteine'],
+    ...['Hemoglobin', 'RDW', 'Albumin', 'Cystatin C', 'BUN', 'HDL-C', 'Vitamin B12', 'White cells', 'Ferritin'],
+  ]);
+  expectTexts('21 key biomarkers shown of 42');
 });
 
 test('AC 5 a draw with nothing out of range lists no row', async () => {

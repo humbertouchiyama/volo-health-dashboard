@@ -1,21 +1,33 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
+import { OPTIMAL_BAND } from '@/shared/labs/marker-view';
 
 import type { MarkerView } from '../hooks/use-labs';
 
-export const OPTIMAL_BAND = '#3E7A57';
 const HISTORY_BAND = '#2F5A41';
+const FOCUS_FILL = '#15151B';
 
-type Props = { marker: MarkerView; open: boolean; onToggle(): void; onArea(id: string): void };
+type Props = {
+  marker: MarkerView;
+  open: boolean;
+  onToggle(): void;
+  onArea(id: string): void;
+  bleed?: boolean;
+  filled?: boolean;
+  onLayout?: ViewProps['onLayout'];
+};
 
-export function MarkerRow({ marker, open, onToggle, onArea }: Props) {
+export function MarkerRow({ marker, open, onToggle, onArea, bleed, filled, onLayout }: Props) {
   const colors = useColors();
   const { name, value, unit, flag, rangeText, change, bar } = marker;
   const color = flag === 'IN RANGE' ? StatusColors.excellent : colors.crit;
   return (
-    <View style={[styles.row, { borderBottomColor: colors.line }]}>
+    <View
+      testID={`labs-row-${name}`}
+      onLayout={onLayout}
+      style={[styles.row, { borderBottomColor: colors.line }, bleed && styles.bleed, filled && styles.filled]}>
       <Pressable
         testID={`marker-${name}`}
         accessibilityRole="button"
@@ -104,6 +116,8 @@ function History({ chart, color }: { chart: MarkerView['chart']; color: string }
 // Sizes from Labs.dc.html.
 const styles = StyleSheet.create({
   row: { borderBottomWidth: 1 },
+  bleed: { marginHorizontal: -20, paddingHorizontal: 20 },
+  filled: { backgroundColor: FOCUS_FILL },
   head: { paddingVertical: 14 },
   titleLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 },
   name: { flexShrink: 1, fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
