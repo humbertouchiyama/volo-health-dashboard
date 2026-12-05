@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 // Skeleton pulse: opacity 1 to 0.45 and back over 1.6 s; still under reduce motion.
 export function usePulse(): Animated.Value {
@@ -30,13 +31,13 @@ export function MessageBlock({ text, action, onPress }: { text: string; action: 
   return (
     <View style={styles.message}>
       <Text style={[styles.text, { color: colors.textBody }]}>{text}</Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel={action}
         onPress={onPress}
-        style={({ pressed }) => [styles.primary, { backgroundColor: colors.accentLight }, pressed && styles.pressed]}>
+        style={[styles.primary, { backgroundColor: colors.accentLight }]}>
         <Text style={[styles.label, { color: colors.onAccent }]}>{action}</Text>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -46,5 +47,4 @@ const styles = StyleSheet.create({
   text: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 23.25 },
   primary: { height: 52, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   label: { fontFamily: Fonts.medium, fontSize: 16 },
-  pressed: { opacity: 0.8 },
 });

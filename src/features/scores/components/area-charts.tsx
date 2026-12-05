@@ -1,8 +1,11 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, { type SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Line, Path, Polyline, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { monthShort } from '@/shared/health/local-date';
+import { useDrawIn } from '@/shared/motion/draw-in';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import type { AreaView } from '../hooks/use-scores';
 
@@ -51,10 +54,18 @@ export function historyGeometry(scores: number[]) {
   return { avgY: y(200), points: scores.map((v, i) => ({ x: x(i), y: y(v), value: v })) };
 }
 
+// Reveals the chart left to right without animating SVG props.
+function ChartCover({ progress }: { progress: SharedValue<number> }) {
+  const colors = useColors();
+  const shrink = useAnimatedStyle(() => ({ transform: [{ scaleX: 1 - progress.get() }] }));
+  return <Animated.View testID="chart-cover" pointerEvents="none" style={[styles.cover, { backgroundColor: colors.surface }, shrink]} />;
+}
+
 type CurveProps = { score: number; potential: number; color: string; label: string };
 
 export function DistributionCurve({ score, potential, color, label }: CurveProps) {
   const colors = useColors();
+  const progress = useDrawIn();
   const { curve, area, youX, youY, potX } = curveGeometry(score, potential);
   const text = { textAnchor: 'middle', fontFamily: Fonts.mono, fontSize: 11 } as const;
   return (
@@ -82,6 +93,7 @@ export function DistributionCurve({ score, potential, color, label }: CurveProps
           YOU
         </SvgText>
       </Svg>
+      <ChartCover progress={progress} />
     </View>
   );
 }
@@ -91,33 +103,44 @@ const signed = (points: number) => `${points > 0 ? '+' : points < 0 ? '−' : ''
 // One button per driver; the bar grows from the centre, 24 points fill a half.
 export function DriverBars({ drivers, onPress }: { drivers: AreaView['drivers']; onPress(name: string): void }) {
   const colors = useColors();
+  const progress = useDrawIn();
   return drivers.map(({ name, value, points }, i) => {
     const color = points < 0 ? colors.crit : '#3DBE7A';
     const width = Math.min(Math.abs(points) / 24, 1) * 50;
     const size = `${Math.abs(points)} ${Math.abs(points) === 1 ? 'point' : 'points'}`;
     return (
-      <Pressable
+      <PressFeedback
         key={`${i}-${name}`}
         accessibilityRole="button"
         accessibilityLabel={`${name}, ${value}, ${points < 0 ? 'lowers' : 'raises'} your score by ${size}`}
         onPress={() => onPress(name)}
-        style={({ pressed }) => [styles.driver, { borderBottomColor: colors.surface2 }, pressed && styles.pressed]}>
+        style={[styles.driver, { borderBottomColor: colors.surface2 }]}>
         <View style={styles.driverName}>
           <Text style={[styles.name, { color: colors.fg }]}>{name}</Text>
           <Text style={[styles.value, { color: colors.muted }]}>{value}</Text>
         </View>
         <View style={styles.plot}>
           <View style={styles.centre} />
-          <View style={[styles.bar, { left: `${points < 0 ? 50 - width : 50}%`, width: `${width}%`, backgroundColor: color }]} />
+          <DriverBar progress={progress} lowers={points < 0} width={width} color={color} />
         </View>
         <Text style={[styles.points, { color }]}>{signed(points)}</Text>
-      </Pressable>
+      </PressFeedback>
     );
   });
 }
 
+type BarProps = { progress: SharedValue<number>; lowers: boolean; width: number; color: string };
+
+// Grows out of the centre line.
+function DriverBar({ progress, lowers, width, color }: BarProps) {
+  const grow = useAnimatedStyle(() => ({ transform: [{ scaleX: progress.get() }] }));
+  const place = { left: `${lowers ? 50 - width : 50}%`, width: `${width}%`, backgroundColor: color } as const;
+  return <Animated.View testID="driver-bar" style={[styles.bar, place, { transformOrigin: lowers ? 'right' : 'left' }, grow]} />;
+}
+
 export function HistoryChart({ history, color, label }: { history: AreaView['history']; color: string; label: string }) {
   const colors = useColors();
+  const progress = useDrawIn();
   const { avgY, points } = historyGeometry(history.map((test) => test.score));
   return (
     <View style={styles.history}>
@@ -158,6 +181,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
           </SvgText>,
         ])}
       </Svg>
+      <ChartCover progress={progress} />
     </View>
   );
 }
@@ -166,6 +190,7 @@ export function HistoryChart({ history, color, label }: { history: AreaView['his
 const styles = StyleSheet.create({
   curve: { width: '100%', aspectRatio: 350 / 150, marginTop: 11 },
   history: { width: '100%', aspectRatio: 350 / 96, marginTop: 8 },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, transformOrigin: 'right' },
   driver: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderBottomWidth: 1, boxSizing: 'content-box' },
   driverName: { width: 102 },
   name: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 17.5 },
@@ -174,5 +199,4 @@ const styles = StyleSheet.create({
   centre: { position: 'absolute', left: '50%', top: -6, bottom: -6, width: 1, backgroundColor: AXIS },
   bar: { position: 'absolute', top: 3, height: 8 },
   points: { width: 34, textAlign: 'right', fontFamily: Fonts.monoMedium, fontSize: 12, lineHeight: 16 },
-  pressed: { opacity: 0.7 },
 });

@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { sourceName } from '@/shared/health-blocked/blocked-view';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { CONNECT_TYPES, type ConnectPhase, type ConnectType, type ConnectTypeId } from '../hooks/use-connect';
 
@@ -50,15 +51,15 @@ export function ChooseDataScreen({ os, selected, phase, onToggle, onContinue }: 
       </ScrollView>
       <View style={[styles.footer, { borderTopColor: colors.line, paddingBottom: insets.bottom + 24 }]}>
         <Text style={[styles.count, { color: colors.muted }]}>{count}</Text>
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel={label}
           accessibilityState={{ disabled }}
           disabled={disabled}
           onPress={onContinue}
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight }, (pressed || disabled) && styles.dim]}>
+          style={[styles.button, { backgroundColor: colors.accentLight }, disabled && styles.dim]}>
           <Text style={[styles.buttonLabel, { color: colors.onAccent }]}>{label}</Text>
-        </Pressable>
+        </PressFeedback>
       </View>
     </View>
   );
@@ -78,7 +79,7 @@ function RowText({ type }: { type: ConnectType }) {
 function SwitchRow({ type, on, onToggle }: { type: ConnectType; on: boolean; onToggle(): void }) {
   const colors = useColors();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="switch"
       accessibilityLabel={type.label}
       accessibilityState={{ checked: on }}
@@ -88,7 +89,7 @@ function SwitchRow({ type, on, onToggle }: { type: ConnectType; on: boolean; onT
       <View style={[styles.track, { backgroundColor: on ? colors.accentLight : colors.lineStrong }]}>
         <View style={[styles.knob, { left: on ? 19 : 3, backgroundColor: colors.onAccent }]} />
       </View>
-    </Pressable>
+    </PressFeedback>
   );
 }
 

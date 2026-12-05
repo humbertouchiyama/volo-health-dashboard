@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Share, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import AreaRoute from '@/app/area/[id]';
 import { Fonts, StatusColors } from '@/constants/theme';
@@ -61,11 +62,13 @@ async function show(
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   const wrap = (child: React.ReactNode) => (
-    <QueryClientProvider client={client}>
-      <HealthRepositoryProvider repository={health}>
-        <LabsRepositoryProvider repository={repository}>{child}</LabsRepositoryProvider>
-      </HealthRepositoryProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView>
+      <QueryClientProvider client={client}>
+        <HealthRepositoryProvider repository={health}>
+          <LabsRepositoryProvider repository={repository}>{child}</LabsRepositoryProvider>
+        </HealthRepositoryProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
   const view = await render(wrap(node));
   return { client, rerender: (child: React.ReactNode) => view.rerender(wrap(child)) };

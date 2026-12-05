@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 // Sizes and colors from StateScores.dc.html.
 const BANNER = { fill: '#1E1A12', line: '#3A2F1E', text: '#F5D9A8', button: '#5A4628' };
@@ -21,13 +22,13 @@ export function SavedBanner({ text, onRetry }: { text: string; onRetry(): void }
       <Text accessibilityLiveRegion="polite" style={styles.text}>
         {text}
       </Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel="Retry"
         onPress={onRetry}
-        style={({ pressed }) => [styles.retry, pressed && styles.pressed]}>
+        style={styles.retry}>
         <Text style={[styles.retryLabel, { color: colors.warn }]}>Retry</Text>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -46,5 +47,4 @@ const styles = StyleSheet.create({
   text: { flex: 1, fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5, color: BANNER.text },
   retry: { height: 44, paddingHorizontal: 12, borderRadius: 4, borderWidth: 1, borderColor: BANNER.button, justifyContent: 'center' },
   retryLabel: { fontFamily: Fonts.medium, fontSize: 12 },
-  pressed: { opacity: 0.8 },
 });

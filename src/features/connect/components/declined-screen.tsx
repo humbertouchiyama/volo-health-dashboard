@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { sourceName } from '@/shared/health-blocked/blocked-view';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 type Props = { os: string; onRetry(): void; onOpenSettings(): void; onContinue(): void };
 
@@ -34,22 +35,22 @@ export function DeclinedScreen({ os, onRetry, onOpenSettings, onContinue }: Prop
         <>
           <Text style={[styles.hint, { color: colors.muted }]}>If Android stops asking, turn Volo on in Health Connect settings.</Text>
           <Filled label="Try again" onPress={onRetry} />
-          <Pressable
+          <PressFeedback
             accessibilityRole="button"
             accessibilityLabel="Open Health Connect settings"
             onPress={onOpenSettings}
-            style={({ pressed }) => [styles.outlined, { borderColor: colors.lineStrong }, pressed && styles.dim]}>
+            style={[styles.outlined, { borderColor: colors.lineStrong }]}>
             <Text style={[styles.secondaryLabel, { color: colors.fg }]}>Open Health Connect settings</Text>
-          </Pressable>
+          </PressFeedback>
         </>
       )}
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel="Continue without it"
         onPress={onContinue}
-        style={({ pressed }) => [styles.link, pressed && styles.dim]}>
+        style={styles.link}>
         <Text style={[styles.secondaryLabel, { color: colors.accent }]}>Continue without it</Text>
-      </Pressable>
+      </PressFeedback>
     </ScrollView>
   );
 }
@@ -57,13 +58,13 @@ export function DeclinedScreen({ os, onRetry, onOpenSettings, onContinue }: Prop
 function Filled({ label, onPress }: { label: string; onPress(): void }) {
   const colors = useColors();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.filled, { backgroundColor: colors.accentLight }, pressed && styles.dim]}>
+      style={[styles.filled, { backgroundColor: colors.accentLight }]}>
       <Text style={[styles.filledLabel, { color: colors.onAccent }]}>{label}</Text>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -81,5 +82,4 @@ const styles = StyleSheet.create({
   outlined: { height: 48, marginTop: 8, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   link: { height: 48, marginTop: 8, alignItems: 'center', justifyContent: 'center' },
   secondaryLabel: { fontFamily: Fonts.regular, fontSize: 15 },
-  dim: { opacity: 0.6 },
 });

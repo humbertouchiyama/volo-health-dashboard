@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useEffect } from 'react';
 import { BackHandler, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { StatusColors } from '@/constants/theme';
 import { FakeSource } from '@/shared/health/fake-source';
@@ -60,13 +61,15 @@ async function show(id = 'lung', repository: LabsRepository = fakeRepository()) 
   clients.push(client);
   const health = new FakeSource();
   const wrap = (area: string) => (
-    <QueryClientProvider client={client}>
-      <HealthRepositoryProvider repository={health}>
-        <LabsRepositoryProvider repository={repository}>
-          <AreaScreen id={area} />
-        </LabsRepositoryProvider>
-      </HealthRepositoryProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView>
+      <QueryClientProvider client={client}>
+        <HealthRepositoryProvider repository={health}>
+          <LabsRepositoryProvider repository={repository}>
+            <AreaScreen id={area} />
+          </LabsRepositoryProvider>
+        </HealthRepositoryProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
   const view = await render(wrap(id));
   await screen.findByText("WHAT'S DRIVING IT · POINTS");

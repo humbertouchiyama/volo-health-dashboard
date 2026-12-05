@@ -1,12 +1,13 @@
 import { useLocalSearchParams } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
-import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { BlockedView, openManage, sourceName, syncAge } from '@/shared/health-blocked/blocked-view';
 import { useSettingsLink } from '@/shared/health-blocked/use-health-access';
 import { useHealthRepository } from '@/shared/health/repository-context';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 
@@ -118,10 +119,10 @@ function SyncedLine({ os, syncedAt }: { os: string; syncedAt: number }) {
 
 function SourceLine({ os, text, color, dot = STATUS_COLOR.excellent }: { os: string; text: string; color: string; dot?: string }) {
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={text} onPress={() => openManage(os)} style={styles.source}>
+    <PressFeedback accessibilityRole="link" accessibilityLabel={text} onPress={() => openManage(os)} style={styles.source}>
       <View style={[styles.dot, { backgroundColor: dot }]} />
       <Text style={[styles.sourceText, { color }]}>{text}</Text>
-    </Pressable>
+    </PressFeedback>
   );
 }
 

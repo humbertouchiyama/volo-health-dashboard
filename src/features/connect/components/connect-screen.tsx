@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { sourceName } from '@/shared/health-blocked/blocked-view';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { useConnect } from '../hooks/use-connect';
 import { ChooseDataScreen } from './choose-data-screen';
@@ -63,13 +64,13 @@ function Intro({ os, onContinue }: { os: string; onContinue(): void }) {
         <Note mark="01" text={`Read only. Volo never writes to ${source}.`} />
         <Note mark="02" text="You choose each data type, and can change it any time." />
       </View>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel={label}
         onPress={onContinue}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight }, pressed && styles.dim]}>
+        style={[styles.button, { backgroundColor: colors.accentLight }]}>
         <Text style={[styles.buttonLabel, { color: colors.onAccent }]}>{label}</Text>
-      </Pressable>
+      </PressFeedback>
     </ScrollView>
   );
 }
@@ -98,5 +99,4 @@ const styles = StyleSheet.create({
   noteText: { flexShrink: 1, fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
   button: { height: 52, borderRadius: 6, marginTop: 22, alignItems: 'center', justifyContent: 'center' },
   buttonLabel: { fontFamily: Fonts.medium, fontSize: 16 },
-  dim: { opacity: 0.6 },
 });

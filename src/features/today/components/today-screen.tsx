@@ -1,18 +1,19 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Polyline } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { formatDayMonth, monthName } from '@/shared/health/local-date';
 import type { Area, AreaId } from '@/shared/labs/types';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { ordinal, percentileForAge, scoreChange, STATUS_COLOR } from '@/shared/scores/score-status';
 import { SavedBanner } from '@/shared/ui/saved-banner';
 
 import { useToday, type TodayModel, type TodayState } from '../hooks/use-today';
-import { ScoreMap } from './score-map';
+import { createDrawMemory, type DrawMemory, ScoreMap } from './score-map';
 import { TodayActivityBlock } from './today-activity';
 import { TodayHeader, TodayIntro } from './today-header';
 import { TodayLoading, TodayMessage, TodayOffline } from './today-states';
@@ -31,6 +32,7 @@ export function TodayScreen() {
 }
 
 export function TodayView({ state }: { state: TodayState }) {
+  const [memory] = useState(createDrawMemory); // outlives the ready and offline swap (u4 spec)
   switch (state.status) {
     case 'loading':
       return <TodayLoading />;
@@ -41,20 +43,27 @@ export function TodayView({ state }: { state: TodayState }) {
     case 'offline':
       return <TodayOffline state={state} onOpenActivity={openActivity} />;
     case 'ready':
-      return <TodayReady model={state.model} saved={state.saved} />;
+      return <TodayReady model={state.model} saved={state.saved} memory={memory} />;
   }
 }
 
 const latest = (area: Area) => area.scores[area.scores.length - 1];
 const previous = (area: Area) => (area.scores.length > 1 ? area.scores[area.scores.length - 2] : null);
 
-type ReadyProps = { model: TodayModel; saved: Extract<TodayState, { status: 'ready' }>['saved'] };
+type ReadyProps = { model: TodayModel; saved: Extract<TodayState, { status: 'ready' }>['saved']; memory: DrawMemory };
 
-function TodayReady({ model, saved }: ReadyProps) {
+function TodayReady({ model, saved, memory }: ReadyProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { report, activity, gap, date } = model;
   const [picked, setPicked] = useState<AreaId | null>(null);
+  const [seen, setSeen] = useState(false);
+  const place = useRef<{ offset: number; height?: number; top?: number }>({ offset: 0 });
+  // Layout order is not reliable on Android, so every event checks again (u4 spec).
+  const look = (change: { offset?: number; height?: number; top?: number }) => {
+    const { offset, height, top } = Object.assign(place.current, change);
+    if (height !== undefined && top !== undefined && offset + height > top) setSeen(true);
+  };
   const lowest = report.areas.reduce((low, area) => (latest(area) < latest(low) ? area : low));
   const selected = report.areas.find((area) => area.id === picked) ?? lowest;
   const test = report.tests[report.tests.length - 1];
@@ -71,7 +80,12 @@ function TodayReady({ model, saved }: ReadyProps) {
     <View testID="today-ready" style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
       {saved && <SavedBanner text={saved.label} onRetry={saved.retry} />}
       <TodayHeader initials={report.profile.initials} button />
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <ScrollView
+        testID="today-scroll"
+        showsVerticalScrollIndicator={false}
+        onLayout={(event) => look({ height: event.nativeEvent.layout.height })}
+        onScroll={seen ? undefined : (event) => look({ offset: event.nativeEvent.contentOffset.y })}
+        scrollEventThrottle={16}>
         <View style={styles.intro}>
           <TodayIntro date={date} report={report} />
         </View>
@@ -82,6 +96,7 @@ function TodayReady({ model, saved }: ReadyProps) {
           bioAge={{ value: test.bioAge, delta: test.bioAge - test.calendarAge }}
           previousMonth={previousMonth}
           onOpenAge={openAge}
+          memory={memory}
         />
         <SelectedPanel area={selected} previousMonth={previousMonth} mean={report.peerGroup.mean} sd={report.peerGroup.sd} />
         <View style={styles.legend}>
@@ -97,7 +112,17 @@ function TodayReady({ model, saved }: ReadyProps) {
             ))}
           </View>
         )}
-        <TodayActivityBlock activity={activity} gap={gap} report={report} onOpen={openActivity} onOpenMetric={openMetric} />
+        <View testID="today-activity" onLayout={(event) => look({ top: event.nativeEvent.layout.y })}>
+          <TodayActivityBlock
+            activity={activity}
+            gap={gap}
+            report={report}
+            onOpen={openActivity}
+            onOpenMetric={openMetric}
+            memory={memory}
+            seen={seen}
+          />
+        </View>
         <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
       </ScrollView>
     </View>
@@ -130,12 +155,12 @@ function SelectedPanel(props: { area: Area; previousMonth: string | null; mean: 
           {change ? ` · ${percentile}` : percentile}
         </Text>
       </View>
-      <Pressable accessibilityRole="link" accessibilityLabel="Open" onPress={() => openArea(area.id)} style={styles.open}>
+      <PressFeedback accessibilityRole="link" accessibilityLabel="Open" onPress={() => openArea(area.id)} style={styles.open}>
         <Text style={[styles.openLabel, { color: colors.accent }]}>Open</Text>
         <Svg width={14} height={14} viewBox="0 0 24 24">
           <Path d="m9 18 6-6-6-6" fill="none" stroke={colors.accent} strokeWidth={1.8} strokeLinecap="round" />
         </Svg>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -165,11 +190,11 @@ function Mover({ area, why }: { area: Area; why: string }) {
   const color = STATUS_COLOR[area.status];
   const change = scoreChange(latest(area), previous(area) ?? latest(area));
   return (
-    <Pressable
+    <PressFeedback
       testID={`mover-${area.id}`}
       accessibilityRole="link"
       onPress={() => openArea(area.id)}
-      style={({ pressed }) => [styles.mover, { borderBottomColor: colors.line }, pressed && styles.pressed]}>
+      style={[styles.mover, { borderBottomColor: colors.line }]}>
       <View style={styles.grow}>
         <Text style={[styles.moverName, { color: colors.fg }]}>{area.name}</Text>
         <Text style={[styles.moverWhy, { color: colors.muted }]}>{why}</Text>
@@ -181,7 +206,7 @@ function Mover({ area, why }: { area: Area; why: string }) {
         <Text style={[styles.moverScore, { color }]}>{latest(area)}</Text>
         <Text style={[styles.moverChange, { color }]}>{change.label}</Text>
       </View>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -235,5 +260,4 @@ const styles = StyleSheet.create({
     marginTop: 18,
     paddingBottom: 28,
   },
-  pressed: { opacity: 0.7 },
 });

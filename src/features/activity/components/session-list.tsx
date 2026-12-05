@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 
 import type { ActivityView } from '../hooks/use-activity';
@@ -17,9 +18,9 @@ export function SessionList({ rows }: { rows: ActivityView['sessions'] }) {
           SESSIONS
         </Text>
         {/* Drawn as designed, with no action (Q3). */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Log a session" style={styles.log}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Log a session" style={styles.log}>
           <Text style={[styles.logLabel, { color: colors.accent }]}>Log a session</Text>
-        </Pressable>
+        </PressFeedback>
       </View>
       {rows.length === 0 && <Text style={[styles.empty, { color: colors.muted }]}>No sessions in the last 7 days</Text>}
       {rows.map((row) => {

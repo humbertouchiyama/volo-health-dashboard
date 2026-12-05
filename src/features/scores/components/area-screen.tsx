@@ -1,12 +1,16 @@
 import { Redirect, router } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { type LayoutRectangle, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
 import { monthShort } from '@/shared/health/local-date';
 import { labsFocusHref } from '@/shared/labs/marker-view';
+import { CountUp } from '@/shared/motion/count-up';
+import { haptics } from '@/shared/motion/haptics';
+import { PressFeedback } from '@/shared/motion/press-feedback';
+import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { DISCLAIMER } from '@/shared/scores/disclaimer';
 import { percentileForAge, scoreChange, STATUS_COLOR, type AreaId } from '@/shared/scores/score-status';
 import { SavedBanner } from '@/shared/ui/saved-banner';
@@ -46,11 +50,11 @@ export function AreaScreen({ id }: { id: string }) {
         style={styles.screen}>
         {saved !== undefined && state.status === 'ready' && <SavedBanner text={saved} onRetry={state.retry} />}
         <View style={styles.bar}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Back to scores" onPress={goBack} style={styles.back}>
+          <PressFeedback accessibilityRole="button" accessibilityLabel="Back to scores" onPress={goBack} style={styles.back}>
             <Svg width={20} height={20} viewBox="0 0 24 24">
               <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
             </Svg>
-          </Pressable>
+          </PressFeedback>
           <Text style={[styles.eyebrow, { color: colors.muted }]}>SCORES /</Text>
         </View>
         {state.status !== 'ready' ? (
@@ -63,7 +67,10 @@ export function AreaScreen({ id }: { id: string }) {
                 area={area}
                 peer={state.data.peer}
                 bottom={insets.bottom}
-                onDriver={(driver) => setOpen({ area: area.id, driver })}
+                onDriver={(driver) => {
+                  haptics.marker();
+                  setOpen({ area: area.id, driver });
+                }}
               />
             </>
           )
@@ -83,6 +90,9 @@ export function AreaScreen({ id }: { id: string }) {
 
 function AreaChips({ areas, selected }: { areas: AreaView[]; selected: AreaId }) {
   const colors = useColors();
+  const [boxes, setBoxes] = useState<Partial<Record<AreaId, LayoutRectangle>>>({});
+  const current = areas.find((area) => area.id === selected);
+  const box = boxes[selected];
   return (
     <View
       testID="area-chips"
@@ -98,11 +108,18 @@ function AreaChips({ areas, selected }: { areas: AreaView[]; selected: AreaId })
             accessibilityLabel={area.name}
             accessibilityState={{ selected: on }}
             onPress={() => select(area.id)}
-            style={[styles.chip, { borderBottomColor: on ? STATUS_COLOR[area.status] : 'transparent' }]}>
+            onLayout={(event) => {
+              const { layout } = event.nativeEvent;
+              setBoxes((known) => ({ ...known, [area.id]: layout }));
+            }}
+            style={[styles.chip, { borderBottomColor: on && !box ? STATUS_COLOR[area.status] : 'transparent' }]}>
             <Text style={[styles.chipLabel, { color: on ? colors.fg : colors.muted }]}>{area.name}</Text>
           </Pressable>
         );
       })}
+      {box && current && (
+        <SlidingUnderline x={box.x} y={box.y + box.height - 2} width={box.width} color={STATUS_COLOR[current.status]} />
+      )}
     </View>
   );
 }
@@ -121,13 +138,22 @@ function AreaDetail({ area, peer, bottom, onDriver }: DetailProps) {
   const moved = previousScore === null ? null : scoreChange(score, previousScore);
   const tests = history.length;
   const counted = tests === 1 ? 'one test' : `${tests === 4 ? 'four' : tests} tests`;
+  // The score counts up only until the area first changes.
+  const [firstArea] = useState(area.id);
+  const [changed, setChanged] = useState(false);
+  if (!changed && area.id !== firstArea) setChanged(true);
+  const scoreStyle = [styles.score, { color: colors.fg }];
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingBottom: 32 + bottom }]} showsVerticalScrollIndicator={false}>
       <View style={styles.summary}>
         <View>
           <Text style={[styles.status, { color }]}>{`${area.status} · ${name}`.toUpperCase()}</Text>
-          <Text style={[styles.score, { color: colors.fg }]}>{score}</Text>
+          {changed || area.id !== firstArea ? (
+            <Text style={scoreStyle}>{score}</Text>
+          ) : (
+            <CountUp value={score} style={scoreStyle} />
+          )}
         </View>
         <View style={styles.side}>
           <Text style={[styles.potentialLabel, { color: colors.muted }]}>POTENTIAL</Text>
@@ -172,14 +198,14 @@ function AreaDetail({ area, peer, bottom, onDriver }: DetailProps) {
 
       <Heading style={styles.section}>WHAT MOVES IT</Heading>
       {area.actions.map((action, i) => (
-        <Pressable
+        <PressFeedback
           key={`${i}-${action}`}
           accessibilityRole="link"
           onPress={openActivity}
-          style={({ pressed }) => [styles.action, { borderBottomColor: colors.line }, pressed && styles.pressed]}>
+          style={[styles.action, { borderBottomColor: colors.line }]}>
           <Text style={[styles.number, { color: colors.accent }]}>{String(i + 1).padStart(2, '0')}</Text>
           <Text style={[styles.actionText, { color: colors.textSoft }]}>{action}</Text>
-        </Pressable>
+        </PressFeedback>
       ))}
       <Text style={styles.disclaimer}>{DISCLAIMER}</Text>
     </ScrollView>
@@ -197,9 +223,9 @@ function CareCard({ status }: { status: 'poor' | 'marginal' }) {
   return (
     <View style={styles.care}>
       <Text style={[styles.careText, { color: colors.textSoft }]}>{message}</Text>
-      <Pressable accessibilityRole="button" onPress={share} style={({ pressed }) => [styles.careShare, pressed && styles.pressed]}>
+      <PressFeedback accessibilityRole="button" onPress={share} style={styles.careShare}>
         <Text style={[styles.careShareLabel, { color: colors.accent }]}>Share this with my doctor</Text>
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -261,5 +287,4 @@ const styles = StyleSheet.create({
   number: { width: 22, paddingTop: 2, fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5 },
   actionText: { flex: 1, fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21 },
   disclaimer: { fontFamily: Fonts.regular, fontSize: 12, lineHeight: 18, color: FINE_PRINT, marginTop: 18 },
-  pressed: { opacity: 0.7 },
 });

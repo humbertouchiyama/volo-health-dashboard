@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, useColors } from '@/constants/theme';
 import type { LabsReport } from '@/shared/labs/types';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import { introDate } from './format';
 
@@ -21,9 +22,9 @@ export function TodayHeader({ initials, button = false }: { initials?: string; b
       </View>
       {button ? (
         // Drawn as designed, with no action (Q3).
-        <Pressable accessibilityRole="button" accessibilityLabel="Profile and settings" style={styles.target}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Profile and settings" style={styles.target}>
           {ring}
-        </Pressable>
+        </PressFeedback>
       ) : (
         ring
       )}
