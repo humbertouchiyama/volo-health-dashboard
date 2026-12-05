@@ -2,7 +2,7 @@
 # App smoke runner (build.md §21). Usage: smoke.sh launch|lock|floor|probe|step|shot|abandon|walker-cmd ...
 set -uo pipefail
 
-MAX_MINUTES=90
+MAX_MINUTES=60
 FLOOR_GB=7
 APP=dev.practice.healthdashboard
 PORT=8083
