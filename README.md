@@ -25,7 +25,7 @@ npx expo lint
 CI=1 npx jest
 ```
 
-Screen renders: `bash scripts/visual/render.sh <state>` (needs the `Pixel_8` emulator with the debug build
+Screen renders: `bash scripts/visual/render.sh <state>` (needs a free Android emulator with the debug build
 installed, Maestro and ImageMagick).
 
 ## Layout

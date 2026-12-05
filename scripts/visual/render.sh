@@ -1,28 +1,35 @@
 #!/usr/bin/env bash
-# Render visual states on AVD Pixel_8. Usage: render.sh <state>... | --boot. Exit codes: build.md §23.
+# Render visual states on a free emulator. Usage: render.sh <state>... | --boot | --install <apk>.
+# Exit codes: build.md §23.
 set -uo pipefail
 
-AVD=Pixel_8
 APP=dev.practice.healthdashboard
 EMU="$HOME/Library/Android/sdk/emulator/emulator"
 MAESTRO="$HOME/.maestro/bin/maestro"
 OUT=.cache/visual
+LOCKS="$HOME/.cache/healthdashboard-render"
 BG=0A0A0C
 OVERLAY=com.android.internal.display.cutout.emulation.noCutout
-# The Pixel_8 image draws its cutout from this overlay; it has no noCutout overlay.
-DEVICE_OVERLAY=com.android.internal.emulation.pixel_8
+# A device image can draw its cutout from its own overlay (Pixel_8 has no noCutout overlay).
+DEVICE_OVERLAY_PREFIX=com.android.internal.emulation.
+# The AVD the render size and cutout handling were calibrated on; any other one runs smoke first.
+CALIBRATED_AVD=Pixel_8
+# The app smoke runner boots this AVD read-only (build.md §21), so a render never boots it.
+SMOKE_AVD=Small_Phone
 ANIMS=(window_animation_scale transition_animation_scale animator_duration_scale)
 # Own Metro port: the owner's Metro keeps 8081 (run decision).
 PORT="${VISUAL_PORT:-8082}"
 PREFS="shared_prefs/${APP}_preferences.xml"
 
 S=""
+AVD=""
+HELD=()
 MPID=""
 REVERSED=0
 SIZED=0
 ANIM_SAVED=0
 OVERLAY_ON=0
-DEVICE_OVERLAY_OFF=0
+DEVICE_OVERLAYS_OFF=()
 IMMERSIVE_SAVED=0
 SAVED_IMMERSIVE=""
 SAVED_ANIMS=()
@@ -30,11 +37,19 @@ PREF_SET=0
 HAD_PREFS=0
 SAVED_PREFS=""
 
+running() {
+  # emulator-5570 belongs to the app smoke runner (build.md §21).
+  adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ && $1 != "emulator-5570" {print $1}'
+}
+
+avd_of() {
+  adb -s "$1" emu avd name 2>/dev/null | head -1 | tr -d '\r'
+}
+
 find_serial() {
-  local s name
-  for s in $(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'); do
-    name="$(adb -s "$s" emu avd name 2>/dev/null | head -1 | tr -d '\r')"
-    if [ "$name" = "$AVD" ]; then
+  local s
+  for s in $(running); do
+    if [ "$(avd_of "$s")" = "$1" ]; then
       echo "$s"
       return 0
     fi
@@ -42,21 +57,179 @@ find_serial() {
   return 1
 }
 
-boot() {
-  local i
-  S="$(find_serial)"
-  if [ -z "$S" ]; then
-    nohup "$EMU" -avd "$AVD" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
+# An emulator still starting has a process before adb can name it.
+has_process() {
+  pgrep -f -- "(-avd |@)$1( |\$)" >/dev/null
+}
+
+has_app() {
+  [ -n "$(adb -s "$1" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]
+}
+
+# Free: the launcher is in front and no port is forwarded.
+is_free() {
+  local dump front
+  [ -z "$(adb -s "$1" reverse --list 2>/dev/null | tr -d '[:space:]')" ] || return 1
+  # Captured first: under pipefail, grep closing the pipe early would read as busy.
+  dump="$(adb -s "$1" shell dumpsys activity activities 2>/dev/null)"
+  front="$(grep -m1 'ResumedActivity' <<<"$dump")"
+  grep -qi launcher <<<"$front"
+}
+
+stamp_file() {
+  echo "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/adw/visual/devbuild-$1.txt"
+}
+
+native_hash() {
+  cat package-lock.json app.json | shasum -a 256 | cut -c1-64
+}
+
+stamp_current() {
+  [ "$(cut -d ' ' -f2 "$(stamp_file "$1")" 2>/dev/null)" = "$(native_hash)" ]
+}
+
+# One run per name (an AVD or a Metro port); a lock whose owner process is gone is taken over.
+lock() {
+  local dir="$LOCKS/$1.lock" owner
+  mkdir -p "$LOCKS"
+  if ! mkdir "$dir" 2>/dev/null; then
+    owner="$(cat "$dir/pid" 2>/dev/null)"
+    if [ -z "$owner" ] || kill -0 "$owner" 2>/dev/null; then
+      return 1
+    fi
+    # Only one run may take over: re-read the owner while holding the takeover directory.
+    mkdir "$dir.takeover" 2>/dev/null || return 1
+    if [ "$(cat "$dir/pid" 2>/dev/null)" != "$owner" ] || ! { rm -rf "$dir" && mkdir "$dir" 2>/dev/null; }; then
+      rmdir "$dir.takeover"
+      return 1
+    fi
+    echo "$$" >"$dir/pid"
+    rmdir "$dir.takeover"
   fi
+  echo "$$" >"$dir/pid"
+  HELD+=("$dir")
+}
+
+release() {
+  local dir
+  for dir in ${HELD[@]+"${HELD[@]}"}; do
+    rm -rf "$dir"
+  done
+  HELD=()
+}
+
+release_last() {
+  local last=$((${#HELD[@]} - 1))
+  rm -rf "${HELD[$last]}"
+  unset "HELD[$last]"
+}
+
+wait_boot() {
+  local avd="$1" i
   for ((i = 0; i < 120; i++)); do
-    [ -n "$S" ] || S="$(find_serial)"
+    [ -n "$S" ] || S="$(find_serial "$avd")"
     if [ -n "$S" ] && [ "$(adb -s "$S" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
       return 0
     fi
     sleep 2
   done
-  echo "render: $AVD did not boot" >&2
+  echo "render: $avd did not boot" >&2
+  return 1
+}
+
+# Stopped AVDs, best first: a current build, then the calibrated AVD, then the rest.
+avds_by_preference() {
+  local all avd
+  all="$("$EMU" -list-avds 2>/dev/null)"
+  {
+    for avd in $all; do
+      if stamp_current "$avd"; then echo "$avd"; fi
+    done
+    grep -x "$CALIBRATED_AVD" <<<"$all"
+    printf '%s\n' "$all"
+  } | awk 'NF && !seen[$0]++'
+}
+
+# Takes a free running emulator, else boots a stopped AVD; "render" accepts only one with the app.
+boot() {
+  local need="$1" want s avd pid without_app=0
+  for want in current app any; do
+    [ "$need" = render ] && [ "$want" = any ] && continue
+    for s in $(running); do
+      if [ "$want" != any ] && ! has_app "$s"; then
+        continue
+      fi
+      avd="$(avd_of "$s")"
+      [ -n "$avd" ] || continue
+      if [ "$want" = current ] && ! stamp_current "$avd"; then
+        continue
+      fi
+      if is_free "$s" && lock "$avd"; then
+        S="$s"
+        AVD="$avd"
+        wait_boot "$avd" || exit 3
+        return 0
+      fi
+    done
+  done
+  for avd in $(avds_by_preference); do
+    [ "$avd" = "$SMOKE_AVD" ] && continue
+    if ! find_serial "$avd" >/dev/null && ! has_process "$avd" && lock "$avd"; then
+      nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
+      pid=$!
+      S=""
+      AVD="$avd"
+      if ! wait_boot "$avd"; then
+        # This run started it, so this run stops it.
+        kill_tree "$pid"
+        exit 3
+      fi
+      if [ "$need" != render ] || has_app "$S"; then
+        return 0
+      fi
+      # This run started it, so this run stops it.
+      adb -s "$S" emu kill >/dev/null 2>&1
+      release_last
+      without_app=1
+    fi
+  done
+  if [ "$without_app" = 1 ] || { [ "$need" = render ] && free_without_app; }; then
+    echo "render: app not installed on any free emulator — see shared.md §4" >&2
+    exit 4
+  fi
+  echo "render: no free emulator" >&2
   exit 3
+}
+
+free_without_app() {
+  local s avd
+  for s in $(running); do
+    avd="$(avd_of "$s")"
+    if [ -n "$avd" ] && ! has_app "$s" && is_free "$s" && lock "$avd"; then
+      release_last
+      return 0
+    fi
+  done
+  return 1
+}
+
+# Installs a debug APK on a free emulator, holding its lock until the stamp is written.
+install_apk() {
+  local apk="$1" stamp
+  if [ ! -f "$apk" ]; then
+    echo "render: no APK $apk" >&2
+    exit 2
+  fi
+  boot any
+  if ! adb -s "$S" install -r "$apk" >&2; then
+    echo "render: install failed on $S" >&2
+    exit 4
+  fi
+  stamp="$(stamp_file "$AVD")"
+  mkdir -p "$(dirname "$stamp")" &&
+    printf '*\n' >"$(dirname "$stamp")/.gitignore" &&
+    printf '%s %s\n' "$(git rev-parse HEAD)" "$(native_hash)" >"$stamp" || exit 4
+  echo "$S"
 }
 
 # Writes stdin to the app's default prefs file (debug APK, so run-as works).
@@ -108,15 +281,17 @@ restore() {
     adb -s "$S" shell cmd overlay disable "$OVERLAY"
   fi
   if [ "$PREF_SET" = 1 ]; then
+    adb -s "$S" shell am force-stop "$APP"
+    adb -s "$S" shell input keyevent HOME
     if [ "$HAD_PREFS" = 1 ]; then
       printf '%s\n' "$SAVED_PREFS" | write_prefs
     else
       adb -s "$S" shell run-as "$APP" rm -f "$PREFS"
     fi
   fi
-  if [ "$DEVICE_OVERLAY_OFF" = 1 ]; then
-    adb -s "$S" shell cmd overlay enable "$DEVICE_OVERLAY"
-  fi
+  for i in ${DEVICE_OVERLAYS_OFF[@]+"${DEVICE_OVERLAYS_OFF[@]}"}; do
+    adb -s "$S" shell cmd overlay enable "$i"
+  done
   if [ "$IMMERSIVE_SAVED" = 1 ]; then
     if [ -z "$SAVED_IMMERSIVE" ] || [ "$SAVED_IMMERSIVE" = "null" ]; then
       adb -s "$S" shell settings delete secure immersive_mode_confirmations >/dev/null
@@ -124,17 +299,25 @@ restore() {
       adb -s "$S" shell settings put secure immersive_mode_confirmations "$SAVED_IMMERSIVE"
     fi
   fi
+  release
   exit "$rc"
 }
 
+trap release EXIT
+
 if [ "$#" -eq 1 ] && [ "$1" = "--boot" ]; then
-  boot
+  boot any
   echo "$S"
   exit 0
 fi
 
+if [ "$#" -eq 2 ] && [ "$1" = "--install" ]; then
+  install_apk "$2"
+  exit 0
+fi
+
 if [ "$#" -eq 0 ]; then
-  echo "usage: render.sh <state>... | --boot" >&2
+  echo "usage: render.sh <state>... | --boot | --install <apk>" >&2
   exit 2
 fi
 for state in "$@"; do
@@ -144,27 +327,26 @@ for state in "$@"; do
   fi
 done
 
-boot
-
-if [ -z "$(adb -s "$S" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]; then
-  echo "render: app not installed — see shared.md §4"
-  exit 4
+# Port first: a render that cannot have Metro must not boot an emulator.
+if ! lock "port-$PORT" || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+  echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
+  exit 7
 fi
 
-R="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
-STAMP="$R/.claude/adw/visual/devbuild.txt"
-HASH="$(cat package-lock.json app.json | shasum -a 256 | cut -c1-64)"
-if [ "$(cut -d ' ' -f2 "$STAMP" 2>/dev/null)" != "$HASH" ]; then
-  echo "render: dev build stale (native inputs changed); renders continue" >&2
+boot render
+
+if ! stamp_current "$AVD"; then
+  echo "render: dev build on $AVD stale or unstamped; renders continue" >&2
+fi
+
+if [ "$AVD" != "$CALIBRATED_AVD" ]; then
+  echo "render: $AVD is not $CALIBRATED_AVD; smoke runs first to check its calibration" >&2
+  set -- smoke "$@"
 fi
 
 mkdir -p "$OUT"
 trap restore EXIT
 
-if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
-  echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
-  exit 7
-fi
 CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port "$PORT" --clear >"$OUT/metro.log" 2>&1 &
 MPID=$!
 ready=0
@@ -197,10 +379,10 @@ if grep -qxF "[ ] $OVERLAY" <<<"$overlays"; then
   adb -s "$S" shell cmd overlay enable "$OVERLAY"
   OVERLAY_ON=1
 fi
-if grep -qxF "[x] $DEVICE_OVERLAY" <<<"$overlays"; then
-  adb -s "$S" shell cmd overlay disable "$DEVICE_OVERLAY"
-  DEVICE_OVERLAY_OFF=1
-fi
+for o in $(awk -v p="$DEVICE_OVERLAY_PREFIX" '$1 == "[x]" && index($2, p) == 1 {print $2}' <<<"$overlays"); do
+  adb -s "$S" shell cmd overlay disable "$o"
+  DEVICE_OVERLAYS_OFF+=("$o")
+done
 SAVED_IMMERSIVE="$(adb -s "$S" shell settings get secure immersive_mode_confirmations | tr -d '\r')"
 IMMERSIVE_SAVED=1
 adb -s "$S" shell settings put secure immersive_mode_confirmations confirmed

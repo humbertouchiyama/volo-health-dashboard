@@ -58,16 +58,14 @@ Single-package Expo app. No backend, no monorepo.
 ```
 
 - `android/` is gitignored, so a worktree has none. Gates never need it.
-- Never run `expo prebuild` or `expo run:android` in a worktree. A device build happens only in the main checkout, by the owner.
+- A run may build the debug app itself when it is missing or out of date (below). It builds in a worktree: never in the main checkout, never on a phone.
 - Diff adds an npm dependency: `npx expo install <dep>` from `$WT`'s root, never `npm install` (it skips the SDK-compatible version).
 
-> **Exception, intent volo-v2 (owner answer Q2).** The run builds the debug APK on AVD `Pixel_8`
-> itself. Built once by the u1 implementer, from the u1 worktree after its gates pass and before
-> §3.2a; after u1 merges into `adw/volo-v2`, rebuild only when the stamp differs from that branch.
-> From the worktree root, in the background with one blocking wait:
-> `R="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"; S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && adb -s "$S" install -r android/app/build/outputs/apk/debug/app-debug.apk`
-> then write the stamp: `mkdir -p "$R/.claude/adw/visual" && printf '*\n' > "$R/.claude/adw/visual/.gitignore" && printf '%s %s\n' "$(git rev-parse HEAD)" "$(cat package-lock.json app.json | shasum -a 256 | cut -c1-64)" > "$R/.claude/adw/visual/devbuild.txt"`.
-> `android/` stays in that worktree and goes with it. Never the main checkout, never the phone.
+**Debug app build.** From the worktree root, after its gates pass, in the background with one blocking wait. `render.sh --boot` prints the serial of a free emulator, read here for its ABI. `render.sh --install` picks a free emulator again after the build, holds its lock while it installs, and writes that AVD's stamp (build.md §23):
+
+`S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && bash scripts/visual/render.sh --install android/app/build/outputs/apk/debug/app-debug.apk`
+
+`android/` stays in that worktree and goes with it.
 
 > **Exception, app smoke runner (build.md §21).** `scripts/smoke/smoke.sh` builds Android and iOS debug apps in its own worktree `.cache/smoke/build` of the main checkout, on its own devices `android-small` and `iphone-smoke`, under its lock. Nothing else builds there.
 
@@ -102,7 +100,7 @@ for f in <paths>; do [ -f "$f" ] || { echo "VERIFY missing $f"; exit 1; }; done 
 
 - `.cache/export` inside a worktree: delete after gate 4.
 - `.expo/`, `node_modules/`: ignored, removed with the worktree.
-- `android/` and `ios/`: generated in the main checkout only. Never touched by cleanup.
+- `android/` and `ios/`: in a worktree, removed with it. In the main checkout, never touched by cleanup.
 - `.cache/visual/` (renders and `metro.log`, per worktree: removed with it).
-- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild.txt`; gitignored; cleanup never touches it).
+- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild-<avd>.txt`; gitignored; cleanup never touches it).
 - `.cache/smoke/` in the main checkout (build worktree, `dd/`, `runs/`, `lock`, the runner's own `maestro/`): cleanup never touches it while `lock` exists; run folders older than 14 days may go.
