@@ -17,8 +17,8 @@ export function SessionList({ rows }: { rows: ActivityView['sessions'] }) {
           SESSIONS
         </Text>
         {/* Drawn as designed, with no action (Q3). */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Log session" hitSlop={10} style={styles.log}>
-          <Text style={[styles.logLabel, { color: colors.accent }]}>Log session</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Log a session" style={styles.log}>
+          <Text style={[styles.logLabel, { color: colors.accent }]}>Log a session</Text>
         </Pressable>
       </View>
       {rows.length === 0 && <Text style={[styles.empty, { color: colors.muted }]}>No sessions in the last 7 days</Text>}
@@ -42,9 +42,9 @@ export function SessionList({ rows }: { rows: ActivityView['sessions'] }) {
 // Sizes from Move.dc.html.
 const styles = StyleSheet.create({
   block: { marginTop: 26 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 7, borderBottomWidth: 1 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: 8, borderBottomWidth: 1 },
   heading: { fontFamily: Fonts.monoMedium, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
-  log: { paddingVertical: 6 },
+  log: { minHeight: 44, marginVertical: -12, justifyContent: 'center' },
   logLabel: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5 },
   empty: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 19, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: ROW_LINE },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: ROW_LINE },

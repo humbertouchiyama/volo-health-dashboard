@@ -104,7 +104,7 @@ describe('AC 10 the gate', () => {
       "Volo can't read your activity",
       'Volo has no access in Health Connect. Allow it to see your activity.',
       'WHAT STILL WORKS',
-      'VOLO™ Scores, VOLO™ Age and lab results',
+      'VOLO Scores, VOLO Age and lab results',
       'Weekly plan paused · last data NOV 26',
     );
     expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
@@ -121,6 +121,7 @@ describe('AC 10 the gate', () => {
       'HEALTH CONNECT · NOT INSTALLED',
       'On Android 13 and earlier, Health Connect is a separate app from Google Play. It is where Volo reads steps, workouts and sleep from your other apps.',
       'WHAT STILL WORKS',
+      'VOLO Scores, VOLO Age and lab results',
       'Weekly plan paused · last data NONE',
     );
     expect(buttons()).toEqual(['Get it on Google Play', 'Log workouts by hand instead']);
