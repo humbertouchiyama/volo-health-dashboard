@@ -1,3 +1,4 @@
+/** @jest-environment ./jest/time-zone-environment.js */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -17,6 +18,8 @@ import { toActivity, useToday, type TodayModel, type TodayState } from '../../ho
 import { radius } from '../score-map';
 import { savedTime } from '../format';
 import { TodayView } from '../today-screen';
+
+declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -326,10 +329,13 @@ const offline = (over: Partial<Extract<TodayState, { status: 'offline' }>> = {})
     ...over,
   }) as Extract<TodayState, { status: 'offline' }>;
 
-const inSaoPaulo = process.env.TZ === 'America/Sao_Paulo' ? test : test.skip;
+describe('America/Sao_Paulo', () => {
+  beforeAll(() => setTimeZone('America/Sao_Paulo'));
+  afterAll(() => setTimeZone(undefined));
 
-inSaoPaulo('AC 9 the earlier-day split uses device-local time', () => {
-  expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+  test('AC 9 the earlier-day split uses device-local time', () => {
+    expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+  });
 });
 
 describe('AC 12 offline view', () => {

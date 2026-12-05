@@ -1,5 +1,9 @@
+/** @jest-environment ./jest/time-zone-environment.js */
 import type { ActivityDay, HeartRateSample } from '../types';
 import { heartDay, withResting, zone2Band, zone2Minutes } from '../zone2';
+
+declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
+setTimeZone('America/Sao_Paulo'); // volo-c1 u1
 
 const minute = (i: number, bpm: number): HeartRateSample => ({
   time: new Date(2026, 11, 3, 9, i).toISOString(),

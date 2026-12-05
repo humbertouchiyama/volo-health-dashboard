@@ -1,3 +1,4 @@
+/** @jest-environment ./jest/time-zone-environment.js */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -16,6 +17,8 @@ import { LabsError, type LabsSnapshot } from '@/shared/labs/types';
 
 import { buildActivityView, type ActivityInput, type PlanTargets } from '../../hooks/use-activity';
 import { ActivityScreen, sourceLine } from '../activity-screen';
+
+declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn() },
@@ -293,17 +296,20 @@ describe('AC 14 dates and instants', () => {
     expect(sleep.axis).toEqual(['10:48 PM', '2:24 AM', '6:00 AM']);
   });
 
-  const DST: Record<string, [string, string]> = {
-    'Pacific/Auckland': ['6:12', '1:54 AM'],
-    'America/Sao_Paulo': ['7:12', '2:24 AM'],
-  };
-  const expected = DST[process.env.TZ ?? ''];
-  (expected ? test : test.skip)('AC 14 the night of 26 to 27 Sep 2026 counts real time', async () => {
-    const data = await week();
-    const { sleep } = view({ ...data, sleep: night(local(2026, 8, 26, 22, 48), local(2026, 8, 27, 6)) });
+  describe.each([
+    ['Pacific/Auckland', '6:12', '1:54 AM'],
+    ['America/Sao_Paulo', '7:12', '2:24 AM'],
+  ])('%s', (zone, big, middle) => {
+    beforeAll(() => setTimeZone(zone));
+    afterAll(() => setTimeZone(undefined));
 
-    expect(sleep.big).toBe(expected?.[0]);
-    expect(sleep.axis).toEqual(['10:48 PM', expected?.[1], '6:00 AM']);
+    test('AC 14 the night of 26 to 27 Sep 2026 counts real time', async () => {
+      const data = await week();
+      const { sleep } = view({ ...data, sleep: night(local(2026, 8, 26, 22, 48), local(2026, 8, 27, 6)) });
+
+      expect(sleep.big).toBe(big);
+      expect(sleep.axis).toEqual(['10:48 PM', middle, '6:00 AM']);
+    });
   });
 });
 
