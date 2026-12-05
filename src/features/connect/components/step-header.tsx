@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 
-export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3; onSkip: () => void }) {
+export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3 | 4; onSkip?: () => void }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   return (
@@ -13,9 +13,11 @@ export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3; onSkip: () => vo
           <View key={dash} style={[styles.dash, { backgroundColor: dash <= step ? colors.accent : colors.lineStrong }]} />
         ))}
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={onSkip} style={styles.skip}>
-        <Text style={[styles.skipLabel, { color: colors.muted }]}>Not now</Text>
-      </Pressable>
+      {onSkip && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={onSkip} style={styles.skip}>
+          <Text style={[styles.skipLabel, { color: colors.muted }]}>Not now</Text>
+        </Pressable>
+      )}
     </View>
   );
 }

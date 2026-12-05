@@ -11,7 +11,12 @@ export type FakeHealthScenario =
   | 'updateRequired'
   | 'error'
   | 'importing';
-export type ScenarioFlags = { network: 'online' | 'offline'; health?: FakeHealthScenario; labs?: 'live' | 'pending' | 'seeded' };
+export type ScenarioFlags = {
+  network: 'online' | 'offline';
+  health?: FakeHealthScenario;
+  labs?: 'live' | 'pending' | 'seeded';
+  history?: 'long';
+};
 export type Scenario = { route: Href | null; flags: ScenarioFlags };
 
 export const scenarios: Record<string, Scenario> = {
@@ -30,7 +35,9 @@ export const scenarios: Record<string, Scenario> = {
   'connect-ios-choose': { route: { pathname: '/connect', params: { platform: 'ios', step: 'choose' } }, flags: { network: 'online' } },
   'connect-declined': { route: { pathname: '/connect', params: { step: 'declined' } }, flags: { network: 'online' } },
   'connect-ios-declined': { route: { pathname: '/connect', params: { platform: 'ios', step: 'declined' } }, flags: { network: 'online' } },
-  'connect-ios-import': { route: { pathname: '/importing', params: { platform: 'ios' } }, flags: { network: 'online', health: 'importing' } },
+  'connect-ios-import': { route: { pathname: '/importing', params: { platform: 'ios' } }, flags: { network: 'online', health: 'importing', history: 'long' } },
+  'connect-done': { route: '/connected', flags: { network: 'online' } },
+  'connect-done-ios': { route: { pathname: '/connected', params: { platform: 'ios' } }, flags: { network: 'online', history: 'long' } },
   activity: { route: '/activity', flags: { network: 'online' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
