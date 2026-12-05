@@ -44,7 +44,7 @@ export function MarkerRow({ marker, open, onToggle, onArea, bleed, filled, onLay
         <View style={styles.bar}>
           <View style={[styles.track, { backgroundColor: colors.lineStrong }]} />
           <View testID="labs-band" style={[styles.band, { left: `${bar.bandLeft}%`, width: `${bar.bandWidth}%` }]} />
-          <View style={[styles.mark, { left: `${bar.mark}%`, backgroundColor: color }]} />
+          <View testID="labs-mark" style={[styles.mark, { left: `${bar.mark}%`, backgroundColor: color }]} />
         </View>
         <View style={styles.legend}>
           <Text style={[styles.mono, { color: colors.muted }]}>
