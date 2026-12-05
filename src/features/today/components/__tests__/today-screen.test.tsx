@@ -236,7 +236,6 @@ describe('AC 6 navigation', () => {
     ['the center', () => screen.getByRole('button', { name: /Open VOLO Age$/ }), '/age'],
     ['Open', () => screen.getByRole('link', { name: 'Open' }), '/area/liver'],
     ['a mover row', () => screen.getByTestId('mover-kidney'), '/area/kidney'],
-    ['the stats', () => screen.getByTestId('today-stats'), '/activity'],
     ['coaching', () => screen.getByTestId('today-coaching'), '/activity'],
     ['All activity', () => screen.getByRole('link', { name: 'All activity' }), '/activity'],
   ])('AC 6 %s pushes its route', async (_name, find, route) => {
@@ -246,6 +245,29 @@ describe('AC 6 navigation', () => {
 
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith(route);
+  });
+
+  test.each([
+    ['steps', 'steps'],
+    ['zone2', 'heart'],
+    ['sleep', 'sleep'],
+  ])('u3 AC 4 the %s tile opens Activity on the %s chart', async (id, metric) => {
+    await render(<TodayView state={ready()} />);
+
+    await fireEvent.press(screen.getByTestId(`today-stat-${id}`));
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/activity', params: { metric, at: expect.any(String) } });
+  });
+
+  test('u3 AC 4 two tile taps are two requests', async () => {
+    await render(<TodayView state={ready()} />);
+
+    await fireEvent.press(screen.getByTestId('today-stat-sleep'));
+    await fireEvent.press(screen.getByTestId('today-stat-sleep'));
+
+    const [first, second] = jest.mocked(router.push).mock.calls.map(([href]) => (href as unknown as { params: { at: string } }).params.at);
+    expect(first).not.toBe(second);
   });
 
   test('AC 6 Open follows the selected area', async () => {

@@ -1,7 +1,7 @@
 /** @jest-environment ./jest/time-zone-environment.js */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform, StyleSheet, type AppStateStatus } from 'react-native';
 
@@ -373,6 +373,36 @@ const expectTexts = (...texts: string[]) => {
 const drawn = (id: string) => screen.queryAllByTestId(id).length;
 
 describe('the screen', () => {
+  const asked = (params: Record<string, string>) => jest.mocked(useLocalSearchParams).mockReturnValue(params);
+  const selectedTab = () => screen.getAllByRole('tab').filter((t) => t.props.accessibilityState.selected).map((t) => t.props.accessibilityLabel);
+  afterEach(() => void asked({}));
+
+  test('u3 AC 6 a heart request opens on Heart once the data arrives', async () => {
+    asked({ metric: 'heart', at: '1' });
+    await mount();
+    await ready();
+
+    expect(selectedTab()).toEqual(['Heart']);
+    expectTexts('RESTING HEART RATE');
+  });
+
+  test('u3 AC 6 a sleep request opens on Sleep through the route', async () => {
+    asked({ metric: 'sleep', at: '2' });
+    await mount(repo(), labsRepo(), <ActivityRoute />);
+    await ready();
+
+    expect(selectedTab()).toEqual(['Sleep']);
+    expectTexts('SLEEP LAST NIGHT');
+  });
+
+  test('u3 AC 9 an unknown metric opens on Steps', async () => {
+    asked({ metric: 'bogus', at: '3' });
+    await mount();
+    await ready();
+
+    expect(selectedTab()).toEqual(['Steps']);
+  });
+
   test('AC 1 AC 2 AC 5 opens on Steps with the plan, seven bars and the sessions', async () => {
     await mount();
     await ready();

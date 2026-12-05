@@ -40,6 +40,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
   const repository = useHealthRepository();
   const settings = useSettingsLink();
   const colors = useColors();
+  const params = useLocalSearchParams<{ metric?: string; at?: string }>();
   switch (state.status) {
     case 'loading':
       return (
@@ -85,7 +86,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
             <SyncedLine os={os} syncedAt={state.syncedAt} />
           )}
           <WeekPlan letters={state.view.letters} rows={state.view.plan} />
-          <MetricSection view={state.view} os={os} />
+          <MetricSection view={state.view} os={os} metric={params.metric} at={params.at} />
           <SessionList rows={state.view.sessions} />
           <Text style={styles.footer}>{FOOTER}</Text>
         </Frame>
