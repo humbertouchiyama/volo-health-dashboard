@@ -79,6 +79,19 @@ describe('CountUp', () => {
     }
   });
 
+  it('a return to the mount value never restarts the count', async () => {
+    setMotionReduced(false);
+    const view = await render(<CountUp testID="n" value={82} />);
+    await advance(200);
+    await view.rerender(<CountUp testID="n" value={64} />);
+    const after = ticks();
+    await view.rerender(<CountUp testID="n" value={82} />);
+    expect(text()).toBe('82');
+    await advance(800);
+    expect(text()).toBe('82');
+    expect(ticks()).toBe(after);
+  });
+
   it('new value mid-count shows at once', async () => {
     setMotionReduced(false);
     const view = await render(<CountUp testID="n" value={82} />);
