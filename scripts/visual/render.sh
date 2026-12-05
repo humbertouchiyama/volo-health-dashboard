@@ -21,7 +21,7 @@ PREFS="shared_prefs/${APP}_preferences.xml"
 
 S=""
 AVD=""
-LOCK=""
+HELD=()
 MPID=""
 REVERSED=0
 SIZED=0
@@ -54,6 +54,11 @@ find_serial() {
   return 1
 }
 
+# An emulator still starting has a process before adb can name it.
+has_process() {
+  pgrep -f -- "(-avd |@)$1( |\$)" >/dev/null
+}
+
 has_app() {
   [ -n "$(adb -s "$1" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]
 }
@@ -80,7 +85,7 @@ stamp_current() {
   [ "$(cut -d ' ' -f2 "$(stamp_file "$1")" 2>/dev/null)" = "$(native_hash)" ]
 }
 
-# One run per AVD; a lock whose owner process is gone is taken over.
+# One run per name (an AVD or a Metro port); a lock whose owner process is gone is taken over.
 lock() {
   local dir="$LOCKS/$1.lock" owner
   mkdir -p "$LOCKS"
@@ -99,14 +104,15 @@ lock() {
     rmdir "$dir.takeover"
   fi
   echo "$$" >"$dir/pid"
-  LOCK="$dir"
+  HELD+=("$dir")
 }
 
 release() {
-  if [ -n "$LOCK" ]; then
-    rm -rf "$LOCK"
-    LOCK=""
-  fi
+  local dir
+  for dir in ${HELD[@]+"${HELD[@]}"}; do
+    rm -rf "$dir"
+  done
+  HELD=()
 }
 
 wait_boot() {
@@ -159,7 +165,7 @@ boot() {
     done
   done
   for avd in $(avds_by_preference); do
-    if ! find_serial "$avd" >/dev/null && lock "$avd"; then
+    if ! find_serial "$avd" >/dev/null && ! has_process "$avd" && lock "$avd"; then
       nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
       S=""
       AVD="$avd"
@@ -173,7 +179,7 @@ boot() {
       without_app=1
     fi
   done
-  if [ "$without_app" = 1 ] || { [ "$need" = render ] && any_free_running; }; then
+  if [ "$without_app" = 1 ] || { [ "$need" = render ] && free_without_app; }; then
     echo "render: app not installed on any free emulator — see shared.md §4" >&2
     exit 4
   fi
@@ -181,10 +187,12 @@ boot() {
   exit 3
 }
 
-any_free_running() {
-  local s
+free_without_app() {
+  local s avd
   for s in $(running); do
-    if is_free "$s"; then
+    avd="$(avd_of "$s")"
+    if [ -n "$avd" ] && ! has_app "$s" && is_free "$s" && lock "$avd"; then
+      release
       return 0
     fi
   done
@@ -319,7 +327,7 @@ fi
 mkdir -p "$OUT"
 trap restore EXIT
 
-if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
+if ! lock "port-$PORT" || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
   exit 7
 fi
