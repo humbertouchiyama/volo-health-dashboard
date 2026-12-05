@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Render visual states on AVD Pixel_8. Usage: render.sh <state>... | --boot. Exit codes: build.md §23.
+# Render visual states on a free emulator. Usage: render.sh <state>... | --boot. Exit codes: build.md §23.
 set -uo pipefail
 
-AVD=Pixel_8
 APP=dev.practice.healthdashboard
 EMU="$HOME/Library/Android/sdk/emulator/emulator"
 MAESTRO="$HOME/.maestro/bin/maestro"
 OUT=.cache/visual
+LOCKS="$HOME/.cache/healthdashboard-render"
 BG=0A0A0C
 OVERLAY=com.android.internal.display.cutout.emulation.noCutout
 # The Pixel_8 image draws its cutout from this overlay; it has no noCutout overlay.
@@ -17,6 +17,7 @@ PORT="${VISUAL_PORT:-8082}"
 PREFS="shared_prefs/${APP}_preferences.xml"
 
 S=""
+LOCK=""
 MPID=""
 REVERSED=0
 SIZED=0
@@ -30,11 +31,18 @@ PREF_SET=0
 HAD_PREFS=0
 SAVED_PREFS=""
 
+running() {
+  adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'
+}
+
+avd_of() {
+  adb -s "$1" emu avd name 2>/dev/null | head -1 | tr -d '\r'
+}
+
 find_serial() {
-  local s name
-  for s in $(adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ {print $1}'); do
-    name="$(adb -s "$s" emu avd name 2>/dev/null | head -1 | tr -d '\r')"
-    if [ "$name" = "$AVD" ]; then
+  local s
+  for s in $(running); do
+    if [ "$(avd_of "$s")" = "$1" ]; then
       echo "$s"
       return 0
     fi
@@ -42,20 +50,76 @@ find_serial() {
   return 1
 }
 
-boot() {
-  local i
-  S="$(find_serial)"
-  if [ -z "$S" ]; then
-    nohup "$EMU" -avd "$AVD" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
+has_app() {
+  [ -n "$(adb -s "$1" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]
+}
+
+# Free: the launcher is in front and no port is forwarded.
+is_free() {
+  [ -z "$(adb -s "$1" reverse --list 2>/dev/null | tr -d '[:space:]')" ] &&
+    adb -s "$1" shell dumpsys activity activities 2>/dev/null | grep -m1 'ResumedActivity' | grep -qi launcher
+}
+
+# One run per AVD; a lock whose owner process is gone is taken over.
+lock() {
+  local dir="$LOCKS/$1.lock" owner
+  mkdir -p "$LOCKS"
+  if ! mkdir "$dir" 2>/dev/null; then
+    owner="$(cat "$dir/pid" 2>/dev/null)"
+    if [ -z "$owner" ] || kill -0 "$owner" 2>/dev/null; then
+      return 1
+    fi
+    rm -rf "$dir"
+    mkdir "$dir" 2>/dev/null || return 1
   fi
+  echo "$$" >"$dir/pid"
+  LOCK="$dir"
+}
+
+release() {
+  if [ -n "$LOCK" ]; then
+    rm -rf "$LOCK"
+    LOCK=""
+  fi
+}
+
+wait_boot() {
+  local avd="$1" i
   for ((i = 0; i < 120; i++)); do
-    [ -n "$S" ] || S="$(find_serial)"
+    [ -n "$S" ] || S="$(find_serial "$avd")"
     if [ -n "$S" ] && [ "$(adb -s "$S" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
       return 0
     fi
     sleep 2
   done
-  echo "render: $AVD did not boot" >&2
+  echo "render: $avd did not boot" >&2
+  exit 3
+}
+
+# Picks a free running emulator (one with the app first), else boots a stopped AVD.
+boot() {
+  local want s avd
+  for want in app any; do
+    for s in $(running); do
+      if [ "$want" = app ] && ! has_app "$s"; then
+        continue
+      fi
+      avd="$(avd_of "$s")"
+      if [ -n "$avd" ] && is_free "$s" && lock "$avd"; then
+        S="$s"
+        wait_boot "$avd"
+        return 0
+      fi
+    done
+  done
+  for avd in $("$EMU" -list-avds 2>/dev/null); do
+    if ! find_serial "$avd" >/dev/null && lock "$avd"; then
+      nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
+      wait_boot "$avd"
+      return 0
+    fi
+  done
+  echo "render: no free emulator" >&2
   exit 3
 }
 
@@ -108,6 +172,8 @@ restore() {
     adb -s "$S" shell cmd overlay disable "$OVERLAY"
   fi
   if [ "$PREF_SET" = 1 ]; then
+    adb -s "$S" shell am force-stop "$APP"
+    adb -s "$S" shell input keyevent HOME
     if [ "$HAD_PREFS" = 1 ]; then
       printf '%s\n' "$SAVED_PREFS" | write_prefs
     else
@@ -124,8 +190,11 @@ restore() {
       adb -s "$S" shell settings put secure immersive_mode_confirmations "$SAVED_IMMERSIVE"
     fi
   fi
+  release
   exit "$rc"
 }
+
+trap release EXIT
 
 if [ "$#" -eq 1 ] && [ "$1" = "--boot" ]; then
   boot
@@ -146,8 +215,8 @@ done
 
 boot
 
-if [ -z "$(adb -s "$S" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]; then
-  echo "render: app not installed — see shared.md §4"
+if ! has_app "$S"; then
+  echo "render: app not installed on $S — see shared.md §4"
   exit 4
 fi
 
