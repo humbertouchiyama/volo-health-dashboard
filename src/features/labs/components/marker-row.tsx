@@ -1,8 +1,10 @@
-import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { StyleSheet, Text, View, type ViewProps } from 'react-native';
 import Svg, { Circle, Polyline, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
 import { OPTIMAL_BAND } from '@/shared/labs/marker-view';
+import { haptics } from '@/shared/motion/haptics';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 import type { MarkerView } from '../hooks/use-labs';
 
@@ -28,12 +30,15 @@ export function MarkerRow({ marker, open, onToggle, onArea, bleed, filled, onLay
       testID={`labs-row-${name}`}
       onLayout={onLayout}
       style={[styles.row, { borderBottomColor: colors.line }, bleed && styles.bleed, filled && styles.filled]}>
-      <Pressable
+      <PressFeedback
         testID={`marker-${name}`}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        onPress={onToggle}
-        style={({ pressed }) => [styles.head, pressed && styles.pressed]}>
+        onPress={() => {
+          haptics.marker();
+          onToggle();
+        }}
+        style={styles.head}>
         <View style={styles.titleLine}>
           <Text style={[styles.name, { color: colors.fg }]}>{name}</Text>
           <View style={styles.reading}>
@@ -53,23 +58,23 @@ export function MarkerRow({ marker, open, onToggle, onArea, bleed, filled, onLay
           </Text>
           <Text style={[styles.mono, { color: colors.muted }]}>{change}</Text>
         </View>
-      </Pressable>
+      </PressFeedback>
       {open && (
         <View style={styles.detail}>
           <Text style={[styles.description, { color: colors.textBody }]}>{marker.description}</Text>
           <History chart={marker.chart} color={color} />
           <View style={styles.chips}>
             {marker.areas.map((area) => (
-              <Pressable
+              <PressFeedback
                 key={area.id}
                 accessibilityRole="link"
                 hitSlop={{ top: 3, bottom: 3 }}
                 onPress={() => onArea(area.id)}
-                style={({ pressed }) => [styles.chip, { borderColor: colors.lineStrong }, pressed && styles.pressed]}>
+                style={[styles.chip, { borderColor: colors.lineStrong }]}>
                 <Text style={[styles.chipLabel, { color: colors.textSoft }]}>
                   {`${area.name.toUpperCase()} · STRENGTH ${area.strength}/10`}
                 </Text>
-              </Pressable>
+              </PressFeedback>
             ))}
           </View>
         </View>
@@ -135,5 +140,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
   chip: { minHeight: 38, justifyContent: 'center', paddingHorizontal: 10, borderWidth: 1, borderRadius: 3 },
   chipLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.44 },
-  pressed: { opacity: 0.7 },
 });

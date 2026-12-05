@@ -1,11 +1,22 @@
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
-import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import {
+  Animated,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type LayoutChangeEvent,
+  type LayoutRectangle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
 import { Fonts, StatusColors, useColors } from '@/constants/theme';
 import { OPTIMAL_BAND } from '@/shared/labs/marker-view';
+import { PressFeedback } from '@/shared/motion/press-feedback';
+import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 import { SavedBanner } from '@/shared/ui/saved-banner';
 import { StackTabBar } from '@/shared/ui/tab-bar';
@@ -61,11 +72,11 @@ export function LabsFocusScreen({ marker, from }: { marker: string; from?: strin
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
       {saved !== undefined && state.status === 'ready' && <SavedBanner text={saved} onRetry={state.retry} />}
       <View style={[styles.header, { borderBottomColor: colors.line }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={area ? `Back to ${area}` : 'Back'} onPress={goBack} style={styles.back}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel={area ? `Back to ${area}` : 'Back'} onPress={goBack} style={styles.back}>
           <Svg width={20} height={20} viewBox="0 0 24 24">
             <Path d="m15 18-6-6 6-6" fill="none" stroke={colors.fg} strokeWidth={1.5} strokeLinecap="round" />
           </Svg>
-        </Pressable>
+        </PressFeedback>
         <Text style={[styles.eyebrow, { color: colors.muted }]}>{area ? `${area.toUpperCase()} / LABS` : 'LABS'}</Text>
       </View>
       {/* A prop, not scrollTo: Android runs commands before the pending mount, which clamps them to the skeleton. */}
@@ -122,9 +133,9 @@ function Results({ state, onAnchor }: { state: Ready; onAnchor?: OnAnchor }) {
       <View style={styles.footer}>
         <Text style={[styles.shown, { color: colors.muted }]}>{data.footer}</Text>
         {/* Drawn as designed, with no action (Q3). */}
-        <Pressable accessibilityRole="button" accessibilityLabel="Full report" style={styles.report}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Full report" style={styles.report}>
           <Text style={[styles.reportLabel, { color: colors.accent }]}>Full report</Text>
-        </Pressable>
+        </PressFeedback>
       </View>
       <NextDraw next={data.next} />
     </View>
@@ -139,25 +150,40 @@ function Overview({ state }: { state: Ready }) {
       <Text style={[styles.panel, { color: colors.muted }]}>{data.panelLine}</Text>
       <DrawSelector draws={data.draws} onSelect={selectDraw} />
       <RangeStrip inRange={data.inRange} outOfRange={data.outOfRange} />
-      <View accessibilityRole="tablist" accessibilityLabel="Filter" style={[styles.filters, { borderBottomColor: colors.line }]}>
-        {FILTERS.map(({ id, label }) => {
-          const on = data.filter === id;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: on }}
-              onPress={() => setFilter(id)}
-              style={[styles.filter, { borderBottomColor: on ? colors.accent : 'transparent' }]}>
-              <Text numberOfLines={1} style={[styles.filterLabel, { color: on ? colors.fg : colors.muted }]}>
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <FilterTabs selected={data.filter} onSelect={setFilter} />
     </>
+  );
+}
+
+// The static border stands in until the selected tab is measured, so a tab is never bare.
+function FilterTabs({ selected, onSelect }: { selected: Filter; onSelect(id: Filter): void }) {
+  const colors = useColors();
+  const [boxes, setBoxes] = useState<Partial<Record<Filter, LayoutRectangle>>>({});
+  const box = boxes[selected];
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel="Filter" style={[styles.filters, { borderBottomColor: colors.line }]}>
+      {FILTERS.map(({ id, label }) => {
+        const on = selected === id;
+        return (
+          <Pressable
+            key={id}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: on }}
+            onPress={() => onSelect(id)}
+            onLayout={({ nativeEvent }) => {
+              const { layout } = nativeEvent;
+              setBoxes((current) => ({ ...current, [id]: layout }));
+            }}
+            style={[styles.filter, { borderBottomColor: on && !box ? colors.accent : 'transparent' }]}>
+            <Text numberOfLines={1} style={[styles.filterLabel, { color: on ? colors.fg : colors.muted }]}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+      {box && <SlidingUnderline x={box.x} y={box.y + box.height - 2} width={box.width} color={colors.accent} />}
+    </View>
   );
 }
 
@@ -226,18 +252,18 @@ function NextDraw({ next }: { next: LabsView['next'] }) {
       <Text style={[styles.nextHeading, { color: colors.accent }]}>{next.heading}</Text>
       <Text style={[styles.preparation, { color: colors.textSoft }]}>{next.preparation}</Text>
       <View style={styles.actions}>
-        <Pressable
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel="Reschedule"
-          style={({ pressed }) => [styles.button, { backgroundColor: colors.accentLight, borderColor: colors.accentLight }, pressed && styles.pressed]}>
+          style={[styles.button, { backgroundColor: colors.accentLight, borderColor: colors.accentLight }]}>
           <Text style={[styles.primaryLabel, { color: colors.onAccent }]}>Reschedule</Text>
-        </Pressable>
-        <Pressable
+        </PressFeedback>
+        <PressFeedback
           accessibilityRole="button"
           accessibilityLabel="Upload results"
-          style={({ pressed }) => [styles.button, { borderColor: colors.lineStrong }, pressed && styles.pressed]}>
+          style={[styles.button, { borderColor: colors.lineStrong }]}>
           <Text style={[styles.secondaryLabel, { color: colors.fg }]}>Upload results</Text>
-        </Pressable>
+        </PressFeedback>
       </View>
     </View>
   );
@@ -296,5 +322,4 @@ const styles = StyleSheet.create({
   primaryLabel: { fontFamily: Fonts.medium, fontSize: 14 },
   secondaryLabel: { fontFamily: Fonts.regular, fontSize: 14 },
   bone: { borderRadius: 3 },
-  pressed: { opacity: 0.8 },
 });
