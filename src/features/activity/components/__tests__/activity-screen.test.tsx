@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { ReactNode } from 'react';
-import { AccessibilityInfo, AppState, StyleSheet, type AppStateStatus } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, type AppStateStatus } from 'react-native';
 
 import ActivityRoute from '@/app/(tabs)/activity';
 import { FakeSource } from '@/shared/health/fake-source';
@@ -418,13 +418,24 @@ describe('the screen', () => {
     expect(tree()).not.toContain('NaN');
   });
 
-  test('AC 6 the source line names the store and opens Connect', async () => {
+  test('AC 6 u11 AC 1 the source line names the store and opens Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
     await mount(repo(), labsRepo(), <ActivityScreen os="android" />);
     await ready();
 
     await fireEvent.press(screen.getByRole('link', { name: 'HEALTH CONNECT · SYNCED JUST NOW ›' }));
 
-    expect(router.push).toHaveBeenCalledWith('/connect');
+    expect(jest.mocked(router.push).mock.calls).toEqual([['/manage']]);
+  });
+
+  test('u11 AC 1 a forced iOS screen on Android carries the platform to Manage', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    await mount(repo(), labsRepo(), <ActivityScreen os="ios" />);
+    await ready();
+
+    await fireEvent.press(screen.getByRole('link', { name: 'APPLE HEALTH · SYNCED JUST NOW ›' }));
+
+    expect(jest.mocked(router.push).mock.calls).toEqual([[{ pathname: '/manage', params: { platform: 'ios' } }]]);
   });
 
   test('AC 6 on iOS the source line names Apple Health', async () => {
