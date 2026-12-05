@@ -106,17 +106,17 @@ The long fake is wired without touching `fake-source.ts`: `scenario.ts` flags ga
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | connect-done | 0,56,780,308 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | baseline | Four lit dashes with no Not now, a green STEP 4 OF 4 label and the title Health Connect is connected on two lines |
-| V2 | connect-done | 0,396,780,356 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | baseline | A two by two grid reading steps 30 days, workouts 11, heart rate 30 days and sleep 27 nights |
-| V3 | connect-done | 0,764,780,424 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | baseline | A bordered Bring in older history card with an outlined Allow past data button, then the first insight sentence |
-| V4 | connect-done | 0,1520,780,136 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | baseline | A full width violet See my plan button at the bottom |
-| V5 | connect-done-ios | 0,56,780,252 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | baseline | Four lit dashes, a green step label and the title Apple Health is connected on one line |
-| V6 | connect-done-ios | 0,324,780,360 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | baseline | A two by two grid reading 612 days, 148, 598 days and 401 nights |
-| V7 | connect-done-ios | 0,706,780,814 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | baseline | The Zone 2 first insight sentence directly under the grid, no past data card and empty space below |
-| V8 | connect-done-ios | 0,1520,780,136 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | baseline | A full width violet See my plan button at the bottom |
-| V9 | connect-ios-import | 0,440,780,604 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | baseline | Steps reads 612 DAYS and workouts 148 SESSIONS in green, heart rate and sleep are reading and VO2 max is queued |
-| G1 | connect-import | 0,0,780,1688 | base | baseline | The importing screen looks as before, with three lit dashes and Not now |
-| G2 | connect-android | 0,0,780,1688 | base | baseline | The connect intro looks as before, with one lit dash and Not now |
+| V1 | connect-done | 0,56,780,308 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | 0.0569 | Four lit dashes with no Not now, a green STEP 4 OF 4 label and the title Health Connect is connected on two lines |
+| V2 | connect-done | 0,396,780,356 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | 0.0514 | A two by two grid reading steps 30 days, workouts 11, heart rate 30 days and sleep 27 nights |
+| V3 | connect-done | 0,764,780,424 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | 0.0924 | A bordered Bring in older history card with an outlined Allow past data button, then the first insight sentence |
+| V4 | connect-done | 0,1520,780,136 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDone.png | 0.0501 | A full width violet See my plan button at the bottom |
+| V5 | connect-done-ios | 0,56,780,252 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | 0.0610 | Four lit dashes, a green step label and the title Apple Health is connected on one line |
+| V6 | connect-done-ios | 0,324,780,360 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | 0.0480 | A two by two grid reading 612 days, 148, 598 days and 401 nights |
+| V7 | connect-done-ios | 0,706,780,814 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | 0.0561 | The Zone 2 first insight sentence directly under the grid, no past data card and empty space below |
+| V8 | connect-done-ios | 0,1520,780,136 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDone.png | 0.0501 | A full width violet See my plan button at the bottom |
+| V9 | connect-ios-import | 0,440,780,604 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | 0.1438 | Steps reads 612 DAYS and workouts 148 SESSIONS in green, heart rate and sleep are reading and VO2 max is queued |
+| G1 | connect-import | 0,0,780,1688 | base | 0.0001 | The importing screen looks as before, with three lit dashes and Not now |
+| G2 | connect-android | 0,0,780,1688 | base | 0.0001 | The connect intro looks as before, with one lit dash and Not now |
 
 ## Implementation
 

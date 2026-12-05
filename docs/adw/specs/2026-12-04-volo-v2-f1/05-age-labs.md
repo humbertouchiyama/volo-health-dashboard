@@ -88,21 +88,21 @@ keeps that colour on the history band. The grep for it is replaced by a check th
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | bio-age | 0,130,780,180 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | baseline | Large 34.6 beside biological years and a two-line 2.4 YEARS YOUNGER THAN YOUR AGE |
-| V2 | bio-age | 0,330,780,140 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | baseline | Age ruler with VOLO and YOU markers and whole numbers 25 to 50 centred under their ticks |
-| V3 | bio-age | 0,525,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | baseline | The heading reads PACE OF AGING since FEB |
-| G1 | bio-age | 0,0,780,120 | base | baseline | The back button and VOLO AGE header are unchanged |
-| G2 | bio-age | 0,590,780,410 | base | baseline | The two pace values and the pace chart are unchanged |
-| G3 | bio-age | 0,1030,780,658 | base | baseline | The by-area rows are unchanged |
-| V4 | labs | 0,360,780,100 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | A strip with brighter green in-range segments, 8 coral at the right, and both counts |
-| V5 | labs | 0,600,780,160 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | ALT 52 with a brighter green range bar and +8 VS AUG |
-| V6 | labs | 0,765,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | One grey line says ALT is an enzyme released when liver cells are stressed |
-| V7 | labs | 0,830,780,140 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | Rising ALT chart over a faint band, labels FEB 31 to NOV 52 below it |
-| V8 | labs | 0,970,780,190 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | Two taller area chips, Liver above Metabolic, text centred |
-| V9 | labs | 0,1180,780,345 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | baseline | GGT and Triglycerides rows with green bars and signed changes, ending above the tab bar |
-| G4 | labs | 0,0,780,340 | base | baseline | Title, panel line and the draw selector are unchanged |
-| G5 | labs | 0,500,780,95 | base | baseline | Out of range and All results stay on one line with the first underlined |
-| G6 | labs | 0,1529,780,159 | base | baseline | The tab bar is unchanged with Labs active |
+| V1 | bio-age | 0,130,780,180 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | 0.0943 | Large 34.6 beside biological years and a two-line 2.4 YEARS YOUNGER THAN YOUR AGE |
+| V2 | bio-age | 0,330,780,140 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | 0.0723 | Age ruler with VOLO and YOU markers and whole numbers 25 to 50 centred under their ticks |
+| V3 | bio-age | 0,525,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/BioAge.png | 0.0742 | The heading reads PACE OF AGING since FEB |
+| G1 | bio-age | 0,0,780,120 | base | 0.0001 | The back button and VOLO AGE header are unchanged |
+| G2 | bio-age | 0,590,780,410 | base | 0.0001 | The two pace values and the pace chart are unchanged |
+| G3 | bio-age | 0,1030,780,658 | base | 0.0001 | The by-area rows are unchanged |
+| V4 | labs | 0,360,780,100 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0412 | A strip with brighter green in-range segments, 8 coral at the right, and both counts |
+| V5 | labs | 0,600,780,160 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0468 | ALT 52 with a brighter green range bar and +8 VS AUG |
+| V6 | labs | 0,765,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0434 | One grey line says ALT is an enzyme released when liver cells are stressed |
+| V7 | labs | 0,830,780,140 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0575 | Rising ALT chart over a faint band, labels FEB 31 to NOV 52 below it |
+| V8 | labs | 0,970,780,190 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0741 | Two taller area chips, Liver above Metabolic, text centred |
+| V9 | labs | 0,1180,780,345 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png | 0.0725 | GGT and Triglycerides rows with green bars and signed changes, ending above the tab bar |
+| G4 | labs | 0,0,780,340 | base | 0.0001 | Title, panel line and the draw selector are unchanged |
+| G5 | labs | 0,500,780,95 | base | 0.0001 | Out of range and All results stay on one line with the first underlined |
+| G6 | labs | 0,1529,780,159 | base | 0.0001 | The tab bar is unchanged with Labs active |
 
 ## Implementation
 

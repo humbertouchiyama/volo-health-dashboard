@@ -136,16 +136,16 @@ screen to the stopped view. A stopped Android user reaches Manage from the block
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | manage-android | 0,0,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | baseline | Back chevron and CONNECTED DATA, the title Health Connect and a green CONNECTED status line |
-| V2 | manage-android | 0,290,780,950 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | baseline | VOLO READS 6 OF 6 TYPES head over six rows each ending in green ALLOWED |
-| V3 | manage-android | 0,1240,780,220 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | baseline | The grey note and the outlined Change data types in Health Connect button |
-| V4 | manage-android | 0,1490,780,198 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | baseline | HISTORY with Past data, its 30-day line and a violet Allow |
-| V5 | manage-ios | 0,0,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | baseline | The title Apple Health and a green CONNECTED status line (no sync age on a direct open) |
-| V6 | manage-ios | 0,290,780,950 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | baseline | VOLO ASKS FOR head, five rows DATA SEEN and VO2 max NO DATA YET in grey |
-| V7 | manage-ios | 0,1240,780,260 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | baseline | The iPhone note in three lines and the Open Health settings button |
-| V8 | manage-ios | 0,1540,780,148 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | baseline | The top of the red-edged Stop reading Apple Health card |
-| G1 | activity | 0,40,780,150 | base | baseline | The Activity title and the green sync line look as before |
-| G2 | activity-denied | 0,0,780,1688 | base | baseline | The access-off view is unchanged when Volo was not disconnected |
+| V1 | manage-android | 0,0,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | 0.0723 | Back chevron and CONNECTED DATA, the title Health Connect and a green CONNECTED status line |
+| V2 | manage-android | 0,290,780,950 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | 0.0679 | VOLO READS 6 OF 6 TYPES head over six rows each ending in green ALLOWED |
+| V3 | manage-android | 0,1240,780,220 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | 0.1135 | The grey note and the outlined Change data types in Health Connect button |
+| V4 | manage-android | 0,1490,780,198 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectManage.png | 0.1395 | HISTORY with Past data, its 30-day line and a violet Allow |
+| V5 | manage-ios | 0,0,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | 0.0708 | The title Apple Health and a green CONNECTED status line (no sync age on a direct open) |
+| V6 | manage-ios | 0,290,780,950 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | 0.0676 | VOLO ASKS FOR head, five rows DATA SEEN and VO2 max NO DATA YET in grey |
+| V7 | manage-ios | 0,1240,780,260 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | 0.1044 | The iPhone note in three lines and the Open Health settings button |
+| V8 | manage-ios | 0,1540,780,148 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSManage.png | 0.1461 | The top of the red-edged Stop reading Apple Health card |
+| G1 | activity | 0,40,780,150 | base | 0.0001 | The Activity title and the green sync line look as before |
+| G2 | activity-denied | 0,0,780,1688 | base | 0.0001 | The access-off view is unchanged when Volo was not disconnected |
 
 Crops are measured on the design PNGs (row content bounds). `manage-android` reaches Manage by
 tapping the source line, so V1 shows a real sync age. The sheet, the stopped view and the stopped

@@ -96,13 +96,13 @@ Not here: showing the descriptions (u5), showing the first insight (u9), any oth
 ## Visual scope
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | connect-android | 56,1552,110,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | baseline | The main button is the deeper violet |
-| V2 | connect-ios | 56,1552,110,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | baseline | The iPhone main button is the deeper violet |
-| V3 | activity-denied | 56,1292,120,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png | baseline | The Open Health Connect button is the deeper violet |
-| V4 | activity-nohc | 56,1292,120,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateNoHC.png | baseline | The Google Play button is the deeper violet |
-| V5 | today | 40,1472,340,32 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@40,1475,340,32 | baseline | The Liver row reads ALT and triglycerides rose |
-| G1 | today | 40,150,520,230 | base | baseline | The date line and the welcome headline look as before |
-| G2 | connect-android | 40,56,260,36 | base | baseline | The step bar at the top keeps its light violet |
+| V1 | connect-android | 56,1552,110,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | 0.0001 | The main button is the deeper violet |
+| V2 | connect-ios | 56,1552,110,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | 0.0001 | The iPhone main button is the deeper violet |
+| V3 | activity-denied | 56,1292,120,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png | 0.0001 | The Open Health Connect button is the deeper violet |
+| V4 | activity-nohc | 56,1292,120,72 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateNoHC.png | 0.0001 | The Google Play button is the deeper violet |
+| V5 | today | 40,1472,340,32 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@40,1475,340,32 | 0.2143 | The Liver row reads ALT and triglycerides rose |
+| G1 | today | 40,150,520,230 | base | 0.0001 | The date line and the welcome headline look as before |
+| G2 | connect-android | 40,56,260,36 | base | 0.0001 | The step bar at the top keeps its light violet |
 
 The other changed strings sit below the first viewport or on screens that later units wire up; tests
 cover them.

@@ -85,20 +85,20 @@ The partial rows crop the render lower than the design (797 px, measured between
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | activity-no-sleep | 0,138,780,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,128,780,36 | baseline | A green line reads Health Connect, 3 of 4 types. |
-| V2 | activity-no-sleep | 0,1030,780,76 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,233,780,76 | baseline | The Sleep tab is selected with a violet underline. |
-| V3 | activity-no-sleep | 0,1126,780,110 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,329,780,110 | baseline | Sleep, last 7 nights, with a large grey No data under it. |
-| V4 | activity-no-sleep | 0,1316,780,196 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,519,780,196 | baseline | Seven dashed empty bars with No sleep recorded across them. |
-| V5 | activity-no-sleep-ios | 0,138,780,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartialIOS.png@0,128,780,36 | baseline | A green line reads Apple Health, no sleep data. |
-| V6 | activity-no-sleep-ios | 0,1126,780,110 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartialIOS.png@0,329,780,110 | baseline | The iPhone Sleep tab also shows a large grey No data. |
-| V7 | activity-ios-nodata | 0,128,780,40 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | baseline | An amber line reads Apple Health, no data seen. |
-| V8 | activity-ios-nodata | 0,225,780,295 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | baseline | The title says we are not seeing any Apple Health data, with the explanation below. |
-| V9 | activity-ios-nodata | 0,545,780,355 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | baseline | Three numbered checks separated by thin lines. |
-| V10 | activity-ios-nodata | 0,935,780,175 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | baseline | What still works, with the weekly plan paused and last data none. |
-| V11 | activity-ios-nodata | 0,1265,780,205 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | baseline | A violet Open Settings button above a Check again link. |
-| G1 | activity | 0,0,780,1688 | base | baseline | The normal Activity screen is unchanged. |
-| G2 | activity-denied | 0,0,780,1688 | base | baseline | The access-off view is unchanged. |
-| G3 | activity-nohc | 0,0,780,1688 | base | baseline | The Health Connect missing view is unchanged. |
+| V1 | activity-no-sleep | 0,138,780,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,128,780,36 | 0.1017 | A green line reads Health Connect, 3 of 4 types. |
+| V2 | activity-no-sleep | 0,1030,780,76 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,233,780,76 | 0.1489 | The Sleep tab is selected with a violet underline. |
+| V3 | activity-no-sleep | 0,1126,780,110 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,329,780,110 | 0.1123 | Sleep, last 7 nights, with a large grey No data under it. |
+| V4 | activity-no-sleep | 0,1316,780,196 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartial.png@0,519,780,196 | 0.0572 | Seven dashed empty bars with No sleep recorded across them. |
+| V5 | activity-no-sleep-ios | 0,138,780,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartialIOS.png@0,128,780,36 | 0.1025 | A green line reads Apple Health, no sleep data. |
+| V6 | activity-no-sleep-ios | 0,1126,780,110 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StatePartialIOS.png@0,329,780,110 | 0.1123 | The iPhone Sleep tab also shows a large grey No data. |
+| V7 | activity-ios-nodata | 0,128,780,40 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | 0.1174 | An amber line reads Apple Health, no data seen. |
+| V8 | activity-ios-nodata | 0,225,780,295 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | 0.0931 | The title says we are not seeing any Apple Health data, with the explanation below. |
+| V9 | activity-ios-nodata | 0,545,780,355 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | 0.1397 | Three numbered checks separated by thin lines. |
+| V10 | activity-ios-nodata | 0,935,780,175 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | 0.1300 | What still works, with the weekly plan paused and last data none. |
+| V11 | activity-ios-nodata | 0,1265,780,205 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateIOSNoData.png | 0.0885 | A violet Open Settings button above a Check again link. |
+| G1 | activity | 0,0,780,1688 | base | 0.0001 | The normal Activity screen is unchanged. |
+| G2 | activity-denied | 0,0,780,1688 | base | 0.0001 | The access-off view is unchanged. |
+| G3 | activity-nohc | 0,0,780,1688 | base | 0.0001 | The Health Connect missing view is unchanged. |
 
 Not rendered (below the first viewport, covered by tests and the owner's phones): the hint, detail line, devices button and note. Real iOS behaviour is the owner's check.
 

@@ -84,17 +84,17 @@ None touched: copy and layout only. The diff leaves reads, permissions, storage,
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | activity | 0,230,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | baseline | The seven day letters sit over the day squares, further left than before. |
-| V2 | activity | 0,290,780,620 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | baseline | Each plan row has a hint under its name, and the goals read 150 min, 2 sessions and 1 session. |
-| V3 | activity | 0,915,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | baseline | A note under the plan says filled squares are days with a session. |
-| V4 | activity | 0,1010,780,300 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | baseline | The Steps tab sits below the note and its tag reads NOT USED IN YOUR SCORES. |
-| V5 | activity | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | baseline | The step bars and the GOAL 8K line reach the tab bar. |
-| V6 | activity-denied | 0,524,780,105 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png@0,570,780,105 | baseline | What still works names VOLO Scores and VOLO Age without a trademark sign, last data NOV 26. |
-| V7 | activity-nohc | 0,680,780,105 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateNoHC.png@0,678,780,105 | baseline | What still works names VOLO Scores and VOLO Age without a trademark sign, last data NONE. |
-| G1 | activity | 0,0,780,200 | base | baseline | The Activity title and the synced line are unchanged. |
-| G2 | activity-denied | 0,0,780,510 | base | baseline | The access-off title and body are unchanged. |
-| G3 | activity-denied | 0,1250,780,438 | base | baseline | The Open Health Connect button, the link under it and the tab bar are unchanged. |
-| G4 | activity-nohc | 0,0,780,665 | base | baseline | The install title and body are unchanged. |
-| G5 | activity-nohc | 0,1250,780,438 | base | baseline | The Google Play button, the link under it and the tab bar are unchanged. |
+| V1 | activity | 0,230,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | 0.0760 | The seven day letters sit over the day squares, further left than before. |
+| V2 | activity | 0,290,780,620 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | 0.0846 | Each plan row has a hint under its name, and the goals read 150 min, 2 sessions and 1 session. |
+| V3 | activity | 0,915,780,60 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | 0.1102 | A note under the plan says filled squares are days with a session. |
+| V4 | activity | 0,1010,780,300 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | 0.1822 | The Steps tab sits below the note and its tag reads NOT USED IN YOUR SCORES. |
+| V5 | activity | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Move.png | 0.0565 | The step bars and the GOAL 8K line reach the tab bar. |
+| V6 | activity-denied | 0,524,780,105 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png@0,570,780,105 | 0.1164 | What still works names VOLO Scores and VOLO Age without a trademark sign, last data NOV 26. |
+| V7 | activity-nohc | 0,680,780,105 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateNoHC.png@0,678,780,105 | 0.0807 | What still works names VOLO Scores and VOLO Age without a trademark sign, last data NONE. |
+| G1 | activity | 0,0,780,200 | base | 0.0001 | The Activity title and the synced line are unchanged. |
+| G2 | activity-denied | 0,0,780,510 | base | 0.0001 | The access-off title and body are unchanged. |
+| G3 | activity-denied | 0,1250,780,438 | base | 0.0001 | The Open Health Connect button, the link under it and the tab bar are unchanged. |
+| G4 | activity-nohc | 0,0,780,665 | base | 0.0001 | The install title and body are unchanged. |
+| G5 | activity-nohc | 0,1250,780,438 | base | 0.0001 | The Google Play button, the link under it and the tab bar are unchanged. |
 
 V6 is offset on the design because the kept Android denied body is one line shorter. The Sessions block is now below the first viewport: AC 4 and AC 5 cover it, and the owner checks it on the phone.

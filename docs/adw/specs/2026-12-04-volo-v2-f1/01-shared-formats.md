@@ -72,22 +72,22 @@ Not in this unit: banner and other copy, fixture strings that hold dates (u2), "
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | today | 40,147,520,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@40,148,520,36 | baseline | The date line reads THU, DEC 3 and TEST OF NOV 18 |
-| V2 | today | 60,1204,560,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@60,1206,560,36 | baseline | The selected area change reads minus 11 SINCE AUG with no arrow |
-| V3 | today | 150,1279,290,40 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@82,1282,290,40 | baseline | The legend dates read NOV 18 and AUG 12 |
-| V4 | scores | 36,129,520,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png@36,128,520,36 | baseline | The subtitle ends with NOV 18 |
-| V5 | scores | 650,385,100,930 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | baseline | Row changes read with plus, minus or plus-minus signs |
-| V6 | area | 530,388,220,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png@530,484,220,34 | baseline | The change reads minus 11 SINCE AUG with no arrow |
-| V7 | labs | 550,711,200,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png@550,712,200,34 | baseline | The ALT change reads plus 8 VS AUG |
-| V8 | today-offline | 36,771,640,32 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png@36,796,640,32 | baseline | The three activity values read AS OF 7:40 AM |
-| V9 | activity-denied | 36,588,520,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png@36,632,520,34 | baseline | The paused line ends with last data NOV 26 |
-| G1 | today | 36,196,720,185 | base | baseline | The greeting and headline are unchanged |
-| G2 | scores | 36,385,300,930 | base | baseline | Area names and statuses are unchanged |
-| G3 | area | 36,250,300,175 | base | baseline | The status line and large score are unchanged |
-| G4 | labs | 36,712,320,34 | base | baseline | The ALT optimal range and flag are unchanged |
-| G5 | today-offline | 36,660,640,100 | base | baseline | The activity labels and values are unchanged |
-| G6 | activity-denied | 36,460,720,110 | base | baseline | The what still works block is unchanged |
-| G7 | bio-age | 36,955,710,36 | base | baseline | The pace chart months still read FEB, MAY, AUG, NOV |
+| V1 | today | 40,147,520,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@40,148,520,36 | 0.1080 | The date line reads THU, DEC 3 and TEST OF NOV 18 |
+| V2 | today | 60,1204,560,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@60,1206,560,36 | 0.1775 | The selected area change reads minus 11 SINCE AUG with no arrow |
+| V3 | today | 150,1279,290,40 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png@82,1282,290,40 | 0.1904 | The legend dates read NOV 18 and AUG 12 |
+| V4 | scores | 36,129,520,36 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png@36,128,520,36 | 0.1162 | The subtitle ends with NOV 18 |
+| V5 | scores | 650,385,100,930 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | 0.1018 | Row changes read with plus, minus or plus-minus signs |
+| V6 | area | 530,388,220,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png@530,484,220,34 | 0.2311 | The change reads minus 11 SINCE AUG with no arrow |
+| V7 | labs | 550,711,200,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Labs.png@550,712,200,34 | 0.0434 | The ALT change reads plus 8 VS AUG |
+| V8 | today-offline | 36,771,640,32 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png@36,796,640,32 | 0.2346 | The three activity values read AS OF 7:40 AM |
+| V9 | activity-denied | 36,588,520,34 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateHealth.png@36,632,520,34 | 0.1022 | The paused line ends with last data NOV 26 |
+| G1 | today | 36,196,720,185 | base | 0.0001 | The greeting and headline are unchanged |
+| G2 | scores | 36,385,300,930 | base | 0.0001 | Area names and statuses are unchanged |
+| G3 | area | 36,250,300,175 | base | 0.0001 | The status line and large score are unchanged |
+| G4 | labs | 36,712,320,34 | base | 0.0001 | The ALT optimal range and flag are unchanged |
+| G5 | today-offline | 36,660,640,100 | base | 0.0001 | The activity labels and values are unchanged |
+| G6 | activity-denied | 36,460,720,110 | base | 0.0001 | The what still works block is unchanged |
+| G7 | bio-age | 36,955,710,36 | base | 0.0001 | The pace chart months still read FEB, MAY, AUG, NOV |
 
 The sleep axis and the Area history months are not covered by a render row; tests cover them.
 

@@ -71,16 +71,16 @@ artboard's wedge-shaped area hit regions (v2's 72 dp targets stay); `VOLO™` in
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | today | 0,400,780,706 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | baseline | The radar on the new scale with names and status-colored scores around it, Liver selected in coral. |
-| V2 | today | 0,1108,780,220 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | baseline | The Liver panel reads -11 SINCE AUG, above a legend with NOV 18, AUG 12 and TAP AN AREA TO INSPECT. |
-| V3 | today | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | baseline | Biggest changes since August, then the Liver row saying ALT and triglycerides rose with -11. |
-| V4 | today-loading | 0,408,780,504 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateScores.png | baseline | Empty skeleton rings sized as in the design. |
-| V5 | today-offline | 0,0,780,130 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png | baseline | Amber banner says You're offline, showing data from 7:40 AM, with a taller Retry button. |
-| V6 | today-offline | 0,130,780,1398 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png | baseline | US date and times, three muted stats, and VOLO Age without the TM mark in the offline list. |
-| G1 | today | 0,0,780,396 | base | baseline | Wordmark, LM ring, date line and welcome text did not move. |
-| G2 | today | 0,1528,780,160 | base | baseline | The tab bar is unchanged. |
-| G3 | today-loading | 0,0,780,320 | base | baseline | The loading header and top skeleton bars did not move. |
-| G4 | today-loading | 0,1010,780,518 | base | baseline | The lower skeleton bars did not move. |
+| V1 | today | 0,400,780,706 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | 0.0646 | The radar on the new scale with names and status-colored scores around it, Liver selected in coral. |
+| V2 | today | 0,1108,780,220 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | 0.0610 | The Liver panel reads -11 SINCE AUG, above a legend with NOV 18, AUG 12 and TAP AN AREA TO INSPECT. |
+| V3 | today | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Today.png | 0.0667 | Biggest changes since August, then the Liver row saying ALT and triglycerides rose with -11. |
+| V4 | today-loading | 0,408,780,504 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateScores.png | 0.0043 | Empty skeleton rings sized as in the design. |
+| V5 | today-offline | 0,0,780,130 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png | 0.0721 | Amber banner says You're offline, showing data from 7:40 AM, with a taller Retry button. |
+| V6 | today-offline | 0,130,780,1398 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/StateOffline.png | 0.1045 | US date and times, three muted stats, and VOLO Age without the TM mark in the offline list. |
+| G1 | today | 0,0,780,396 | base | 0.0001 | Wordmark, LM ring, date line and welcome text did not move. |
+| G2 | today | 0,1528,780,160 | base | 0.0001 | The tab bar is unchanged. |
+| G3 | today-loading | 0,0,780,320 | base | 0.0001 | The loading header and top skeleton bars did not move. |
+| G4 | today-loading | 0,1010,780,518 | base | 0.0001 | The lower skeleton bars did not move. |
 
 Crops measured on the 780x1688 v3 PNGs (they override profile §23 References, which points at v2). The Today block is below the first viewport: AC 5 covers it.
 

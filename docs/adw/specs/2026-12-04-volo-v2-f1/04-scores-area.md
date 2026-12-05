@@ -78,16 +78,16 @@ Production files: `src/features/scores/components/{scores-screen,area-screen,are
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | scores | 0,0,780,360 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | baseline | Scores header with NOV 18, the two tabs, and the 150, AVG 200 and 250 column ticks in their new places. |
-| V2 | scores | 0,360,780,975 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | baseline | Eight rows, Liver first, with lighter grey lines from each dot to its ring and changes written with signs. |
-| V3 | scores | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | baseline | The legend ends in ROOM TO GAIN and the explanation starts above the tab bar. |
-| V4 | area | 0,108,780,192 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | baseline | Area tabs on two rows, all eight whole, Liver underlined in coral. |
-| V5 | area | 0,320,780,225 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | baseline | Poor Liver, 181, potential 256 and the change since August written with a minus sign. |
-| V6 | area | 0,545,780,430 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | baseline | The sentence explaining Potential, then a bordered card with the poor score note and a violet share link. |
-| V7 | area | 0,995,780,375 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | baseline | Higher than 19% over the bell curve with YOU, POTENTIAL and only three axis labels. |
-| V8 | area | 0,1405,780,283 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | baseline | The driving-it heading and the first driver bars, ALT and Triglycerides to the left. |
-| G1 | scores | 0,1532,780,156 | base | baseline | The tab bar is unchanged, with Scores selected. |
-| G2 | area | 0,0,780,106 | base | baseline | The back arrow and the SCORES label are unchanged. |
+| V1 | scores | 0,0,780,360 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | 0.0731 | Scores header with NOV 18, the two tabs, and the 150, AVG 200 and 250 column ticks in their new places. |
+| V2 | scores | 0,360,780,975 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | 0.0938 | Eight rows, Liver first, with lighter grey lines from each dot to its ring and changes written with signs. |
+| V3 | scores | 0,1340,780,188 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ScoreMap.png | 0.0756 | The legend ends in ROOM TO GAIN and the explanation starts above the tab bar. |
+| V4 | area | 0,108,780,192 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | 0.0521 | Area tabs on two rows, all eight whole, Liver underlined in coral. |
+| V5 | area | 0,320,780,225 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | 0.1309 | Poor Liver, 181, potential 256 and the change since August written with a minus sign. |
+| V6 | area | 0,545,780,430 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | 0.1336 | The sentence explaining Potential, then a bordered card with the poor score note and a violet share link. |
+| V7 | area | 0,995,780,375 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | 0.0688 | Higher than 19% over the bell curve with YOU, POTENTIAL and only three axis labels. |
+| V8 | area | 0,1405,780,283 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Area.png | 0.0556 | The driving-it heading and the first driver bars, ALT and Triglycerides to the left. |
+| G1 | scores | 0,1532,780,156 | base | 0.0001 | The tab bar is unchanged, with Scores selected. |
+| G2 | area | 0,0,780,106 | base | 0.0001 | The back arrow and the SCORES label are unchanged. |
 
 ## Implementation
 

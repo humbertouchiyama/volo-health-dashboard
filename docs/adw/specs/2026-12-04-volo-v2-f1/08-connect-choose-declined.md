@@ -102,28 +102,28 @@ Crops measured on the design PNGs (content bands found by a row scan, padded), f
 
 | id | state | crop | design | limit | check |
 |---|---|---|---|---|---|
-| V1 | connect-android | 0,270,780,310 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | baseline | The left ring reads HC in grey with tight letters and sits slightly below BLOOD |
-| V2 | connect-android | 0,690,780,470 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | baseline | Headline reads Your blood shows where you stand and the body starts Link Health Connect |
-| V3 | connect-android | 0,1400,780,250 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | baseline | Notes are numbered 01 and 02 and the violet button says Continue with Health Connect |
-| V4 | connect-ios | 0,270,780,310 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | baseline | The left ring reads HEALTH and sits slightly below BLOOD |
-| V5 | connect-ios | 0,690,780,470 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | baseline | Same headline and the body starts Link Apple Health |
-| V6 | connect-ios | 0,1400,780,250 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | baseline | Notes 01 and 02 and the button says Continue with Apple Health |
-| V7 | connect-choose | 0,50,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | baseline | Two of four dashes are lit and Not now sits at the right |
-| V8 | connect-choose | 0,170,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | baseline | STEP 2 OF 4 then What Volo will read and the three-line body |
-| V9 | connect-choose | 0,465,780,790 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | baseline | Six rows from Steps to VO2 max each with a use line and a violet switch on |
-| V10 | connect-choose | 0,1455,780,195 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | baseline | Footer says 6 OF 6 TYPES and the button says Continue to Health Connect |
-| V11 | connect-ios-choose | 0,170,780,230 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | baseline | Title reads What Volo will ask for with the two-line iPhone body |
-| V12 | connect-ios-choose | 0,425,780,990 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | baseline | The same six rows, taller, with no switches |
-| V13 | connect-ios-choose | 0,1455,780,195 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | baseline | Footer says YOU CHOOSE ON THE NEXT SCREEN and the button says Continue to Apple Health |
-| V14 | connect-declined | 0,50,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | baseline | Two dashes lit and Not now at the right |
-| V15 | connect-declined | 0,170,780,355 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | baseline | Amber NOT CONNECTED over That's fine. Your scores still work. and the Health Connect body |
-| V16 | connect-declined | 0,1205,780,410 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | baseline | Settings hint then Try again filled, Open Health Connect settings outlined, Continue without it as violet text |
-| V17 | connect-ios-declined | 0,170,780,550 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDenied.png | baseline | Apple Health body and the grey note ending Data Access & Devices › Volo. |
-| V18 | connect-ios-declined | 0,1410,780,205 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDenied.png | baseline | Open Settings filled and Continue without it as violet text |
-| V19 | connect-ios-import | 0,310,780,90 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | baseline | Body reads This runs on your iPhone. Keep Volo open to finish faster |
-| V20 | connect-ios-import | 0,1525,780,125 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | baseline | Outlined button says Explore while it finishes |
-| G1 | connect-import | 0,170,780,880 | base | baseline | Android importing title, phone body and the five rows look as before |
-| G2 | connect-import | 0,1525,780,125 | base | baseline | Android button still says Continue in background |
-| G3 | connect-android | 0,50,780,50 | base | baseline | Intro header still lights one dash |
+| V1 | connect-android | 0,270,780,310 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | 0.0480 | The left ring reads HC in grey with tight letters and sits slightly below BLOOD |
+| V2 | connect-android | 0,690,780,470 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | 0.1352 | Headline reads Your blood shows where you stand and the body starts Link Health Connect |
+| V3 | connect-android | 0,1400,780,250 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/Connect.png | 0.0890 | Notes are numbered 01 and 02 and the violet button says Continue with Health Connect |
+| V4 | connect-ios | 0,270,780,310 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | 0.0499 | The left ring reads HEALTH and sits slightly below BLOOD |
+| V5 | connect-ios | 0,690,780,470 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | 0.1374 | Same headline and the body starts Link Apple Health |
+| V6 | connect-ios | 0,1400,780,250 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOS.png | 0.0877 | Notes 01 and 02 and the button says Continue with Apple Health |
+| V7 | connect-choose | 0,50,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | 0.0532 | Two of four dashes are lit and Not now sits at the right |
+| V8 | connect-choose | 0,170,780,270 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | 0.1349 | STEP 2 OF 4 then What Volo will read and the three-line body |
+| V9 | connect-choose | 0,465,780,790 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | 0.0737 | Six rows from Steps to VO2 max each with a use line and a violet switch on |
+| V10 | connect-choose | 0,1455,780,195 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectChoose.png | 0.0629 | Footer says 6 OF 6 TYPES and the button says Continue to Health Connect |
+| V11 | connect-ios-choose | 0,170,780,230 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | 0.1381 | Title reads What Volo will ask for with the two-line iPhone body |
+| V12 | connect-ios-choose | 0,425,780,990 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | 0.0730 | The same six rows, taller, with no switches |
+| V13 | connect-ios-choose | 0,1455,780,195 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSChoose.png | 0.0753 | Footer says YOU CHOOSE ON THE NEXT SCREEN and the button says Continue to Apple Health |
+| V14 | connect-declined | 0,50,780,50 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | 0.0532 | Two dashes lit and Not now at the right |
+| V15 | connect-declined | 0,170,780,355 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | 0.1650 | Amber NOT CONNECTED over That's fine. Your scores still work. and the Health Connect body |
+| V16 | connect-declined | 0,1205,780,410 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectDenied.png | 0.0884 | Settings hint then Try again filled, Open Health Connect settings outlined, Continue without it as violet text |
+| V17 | connect-ios-declined | 0,170,780,550 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDenied.png | 0.1637 | Apple Health body and the grey note ending Data Access & Devices › Volo. |
+| V18 | connect-ios-declined | 0,1410,780,205 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSDenied.png | 0.0684 | Open Settings filled and Continue without it as violet text |
+| V19 | connect-ios-import | 0,310,780,90 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | 0.1268 | Body reads This runs on your iPhone. Keep Volo open to finish faster |
+| V20 | connect-ios-import | 0,1525,780,125 | /Users/humbertocosta/.claude/adw-dispatch/designs/volo-v3/png/ConnectIOSImport.png | 0.1064 | Outlined button says Explore while it finishes |
+| G1 | connect-import | 0,170,780,880 | base | 0.0001 | Android importing title, phone body and the five rows look as before |
+| G2 | connect-import | 0,1525,780,125 | base | 0.0001 | Android button still says Continue in background |
+| G3 | connect-android | 0,50,780,50 | base | 0.0001 | Intro header still lights one dash |
 
 The iOS import row counts (612 / 148) are u9's (Q6); no row compares them here.
