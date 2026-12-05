@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
@@ -7,7 +7,7 @@ import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
 import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 import { AGE_COLOR } from '@/shared/scores/age-delta';
@@ -54,6 +54,7 @@ async function show(repository: LabsRepository = fakeRepository()) {
       </LabsRepositoryProvider>
     </QueryClientProvider>,
   );
+  return client;
 }
 const loaded = () => screen.findByTestId('bio-age-years');
 const back = () => screen.getByRole('button', { name: 'Back' });
@@ -298,4 +299,22 @@ test('AC 8 pace months come from the date alone', () => {
   for (const report of [FIXTURE, firsts]) {
     expect(toBioAgeView(report)?.pace?.points.map((p) => p.month)).toEqual(['FEB', 'MAY', 'AUG', 'NOV']);
   }
+});
+
+test('u3 AC 7 a rejected refetch keeps the VOLO Age', async () => {
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockResolvedValueOnce({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' })
+    .mockRejectedValue(new Error('down'));
+  const client = await show({ getReport });
+  await loaded();
+
+  await act(() => client.refetchQueries({ queryKey: LABS_QUERY_KEY }));
+  await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toBe('error'));
+  // Lets the batched observer notify reach the screen.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  expect(getReport).toHaveBeenCalledTimes(2);
+  expect(screen.getByTestId('bio-age-years')).toHaveTextContent('34.6');
+  expect(screen.queryByText('Could not load your results')).toBeNull();
 });

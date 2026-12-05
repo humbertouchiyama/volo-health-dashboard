@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
@@ -10,7 +10,7 @@ import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
 import { createMemoryLabsCache } from '@/shared/labs/labs-cache';
-import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
+import { LABS_QUERY_KEY, LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import { createRepository, type LabsRepository } from '@/shared/labs/labs-repository';
 import { LabsError, type LabsReport, type LabsSnapshot } from '@/shared/labs/types';
 
@@ -235,4 +235,27 @@ test.each(['offline', 'server'] as const)('AC 12 a cached snapshot (%s) is ready
   await loaded();
   expect(rows()).toHaveLength(8);
   expect(header()).toBeOnTheScreen();
+});
+
+const refetchRejected = async (client: QueryClient) => {
+  await act(() => client.refetchQueries({ queryKey: LABS_QUERY_KEY }));
+  await waitFor(() => expect(client.getQueryState(LABS_QUERY_KEY)?.status).toBe('error'));
+  // Lets the batched observer notify reach the screen.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+};
+
+test('u3 AC 7 a rejected refetch keeps the scores', async () => {
+  const getReport = jest
+    .fn<Promise<LabsSnapshot>, []>()
+    .mockResolvedValueOnce({ source: 'network', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z' })
+    .mockRejectedValue(new Error('down'));
+  const client = await show({ getReport });
+  await loaded();
+
+  await refetchRejected(client);
+
+  expect(getReport).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('LOWEST FIRST')).toBeOnTheScreen();
+  expect(rows()).toHaveLength(8);
+  expect(screen.queryByText('Could not load your results')).toBeNull();
 });
