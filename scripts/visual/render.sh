@@ -134,7 +134,7 @@ wait_boot() {
     sleep 2
   done
   echo "render: $avd did not boot" >&2
-  exit 3
+  return 1
 }
 
 # Stopped AVDs, best first: a current build, then the calibrated AVD, then the rest.
@@ -152,7 +152,7 @@ avds_by_preference() {
 
 # Takes a free running emulator, else boots a stopped AVD; "render" accepts only one with the app.
 boot() {
-  local need="$1" want s avd without_app=0
+  local need="$1" want s avd pid without_app=0
   for want in current app any; do
     [ "$need" = render ] && [ "$want" = any ] && continue
     for s in $(running); do
@@ -167,7 +167,7 @@ boot() {
       if is_free "$s" && lock "$avd"; then
         S="$s"
         AVD="$avd"
-        wait_boot "$avd"
+        wait_boot "$avd" || exit 3
         return 0
       fi
     done
@@ -176,9 +176,14 @@ boot() {
     [ "$avd" = "$SMOKE_AVD" ] && continue
     if ! find_serial "$avd" >/dev/null && ! has_process "$avd" && lock "$avd"; then
       nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
+      pid=$!
       S=""
       AVD="$avd"
-      wait_boot "$avd"
+      if ! wait_boot "$avd"; then
+        # This run started it, so this run stops it.
+        kill_tree "$pid"
+        exit 3
+      fi
       if [ "$need" != render ] || has_app "$S"; then
         return 0
       fi
