@@ -77,6 +77,8 @@ mount of the screen. `TodayView` stays mounted through the swap and holds the re
 | `session-list.tsx` | Log a session |
 | `sleep-no-data.tsx` | Which devices work? |
 
+The merge with #49 added one more, outside AC 1's nine: the health-gap line (`HealthGapLine`, `today-activity.tsx`).
+
 Stays a plain `Pressable`: the eight score-map area targets, the age disc target (all invisible), and
 the metric tabs (they get the underline).
 
@@ -118,7 +120,7 @@ block has been seen:
 
 - Until both have been true in this mount of `Stat`: a plain `View` with today's static width.
 - From then on, `DrawnFill`, latched in `Stat` state: it stays mounted when the width returns to
-  `0%` (`use-today.ts` nulls activity on a health error, then restores it).
+  `0%` (a `permissionDenied` answer nulls activity, and a later read can restore it).
 - `DrawnFill` calls `useDrawIn()` and `useAlreadyDrawn(memory, id)` and animates
   `transform: [{ scaleX }]` on an `Animated.View` with `transformOrigin: 'left'`. Same `testID`, static
   `width` and colour.

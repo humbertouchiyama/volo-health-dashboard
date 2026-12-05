@@ -96,7 +96,7 @@ function Wipe({ progress, testID }: { progress: SharedValue<number>; testID: str
 // wipe: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, transformOrigin: 'right', pointerEvents: 'none' }
 ```
 
-- `AreaTrack`: calls `useDrawIn()`; the span grows from the "you" tick (`left` origin when `bioAge > age`, else `right`); the dot fades in. Testids `track-span`, `track-dot`. Pace change figures are static.
+- `AreaTrack`: calls `useDrawIn()`; the span grows from the "you" tick (`left` origin when `bioAge > age`, else `right`); the dot fades in. Testids `area-track-span`, `area-track-dot`. Pace change figures are static.
 - Pace is conditional as today; no chart, no wipe.
 
 ## Acceptance criteria

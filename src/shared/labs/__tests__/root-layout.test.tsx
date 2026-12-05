@@ -18,6 +18,15 @@ jest.mock('expo-splash-screen', () => ({
   preventAutoHideAsync: jest.fn(() => Promise.resolve()),
   hideAsync: jest.fn(() => Promise.resolve()),
 }));
+// Marks the real root export, so a plain View with the same testID does not pass.
+jest.mock('react-native-gesture-handler', () => {
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  return {
+    ...jest.requireActual('react-native-gesture-handler'),
+    GestureHandlerRootView: (props: object) => createElement(View, { ...props, accessibilityHint: 'gesture-handler-root' }),
+  };
+});
 jest.mock('expo-router', () => {
   const Probe = () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -43,7 +52,9 @@ test('AC 10 the root layout provides the labs repository', async () => {
 
 test('u2 AC 5 the root layout renders its tree inside the gesture root', async () => {
   await render(<RootLayout />);
-  expect(within(screen.getByTestId('gesture-root')).getByText('ok')).toBeOnTheScreen();
+  const root = screen.getByTestId('gesture-root');
+  expect(root.props.accessibilityHint).toBe('gesture-handler-root');
+  expect(within(root).getByText('ok')).toBeOnTheScreen();
 });
 
 test('AC 10 useLabsRepository outside a provider throws', async () => {
