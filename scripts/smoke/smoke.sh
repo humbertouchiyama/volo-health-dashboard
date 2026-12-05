@@ -712,7 +712,8 @@ cmd_shot() {
       rel="shots/$name.png"
       ;;
   esac
-  RUN="$run" plat "$tok" plat_shot "$run/$rel" >/dev/null 2>&1 || { echo "shot: failed"; return 2; }
+  # A failed capture leaves no file for the audit to accept.
+  RUN="$run" plat "$tok" plat_shot "$run/$rel" >/dev/null 2>&1 || { rm -f "$run/$rel"; echo "shot: failed"; return 2; }
   echo "shot: $rel"
 }
 

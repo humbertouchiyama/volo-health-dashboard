@@ -563,6 +563,13 @@ describe('AC 6 step, shot, probe', () => {
     expect(s.stdout).toMatch(/^shot: the last flow on android-small failed/);
   });
 
+  it('a failed shot leaves no image', () => {
+    const run = makeRun();
+    write(path.join(t.stubs, 'adb'), '#!/bin/bash\ncase "$*" in *screencap*) exit 1 ;; esac\nexit 0\n', 0o755);
+    expect(sh(['shot', run, 'android-small', 'SCREEN-1']).status).toBe(2);
+    expect(fs.existsSync(path.join(run, 'screens', 'SCREEN-1-android-small.png'))).toBe(false);
+  });
+
   it('probe --skip-tap passes SKIP_TAP=1 and a failing Maestro makes probe exit 1', () => {
     const run = makeRun();
     expect(sh(['probe', run, 'android-small', '--skip-tap']).status).toBe(0);
