@@ -4,6 +4,7 @@ import { monthShort, toLocalDate } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import { savedCopyLabel } from '@/shared/labs/saved-copy';
 import type { LabsReport } from '@/shared/labs/types';
+import { useRerenderOnReturn } from '@/shared/ui/use-rerender-on-return';
 
 export type BioAgeView = {
   years: number; // bioAge of the latest test
@@ -58,7 +59,11 @@ export function useBioAge(): BioAgeState {
     queryFn: () => repository.getReport(),
     retry: false,
   });
-  const retry = () => void refetch();
+  const rerender = useRerenderOnReturn();
+  const retry = () => {
+    rerender();
+    void refetch();
+  };
 
   if (!data) return isPending ? { status: 'loading' } : { status: 'error', retry };
   const view = toBioAgeView(data.report);

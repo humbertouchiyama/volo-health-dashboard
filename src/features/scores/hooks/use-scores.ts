@@ -10,6 +10,7 @@ import { savedCopyLabel } from '@/shared/labs/saved-copy';
 import type { LabsReport } from '@/shared/labs/types';
 import { signedTenth } from '@/shared/scores/age-delta';
 import type { AreaId, ScoreStatus } from '@/shared/scores/score-status';
+import { useRerenderOnReturn } from '@/shared/ui/use-rerender-on-return';
 
 export type AreaView = {
   id: AreaId;
@@ -83,7 +84,11 @@ export function useScores(): ScoresState {
   const demo = useHealthRepository() instanceof FakeSource;
   // The cache entry holds the raw snapshot, shared with every labs screen.
   const labs = useQuery({ queryKey: LABS_QUERY_KEY, queryFn: () => repository.getReport(), retry: false });
-  const retry = () => void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  const rerender = useRerenderOnReturn();
+  const retry = () => {
+    rerender();
+    void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  };
 
   if (!labs.data) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
   const { report } = labs.data;

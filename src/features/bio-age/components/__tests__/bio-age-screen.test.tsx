@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { processColor, StyleSheet } from 'react-native';
+import { AppState, processColor, StyleSheet, type AppStateStatus } from 'react-native';
 
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
@@ -234,6 +234,29 @@ test('AC 6 a cached snapshot is ready', async () => {
   });
 
   expect(await loaded()).toHaveTextContent('34.6');
+});
+
+test.each(['a return to the app', 'a Retry'] as const)('after midnight %s dates yesterday’s saved copy', async (trigger) => {
+  const handlers = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    handlers.add(handler as (state: AppStateStatus) => void);
+    return { remove: () => void handlers.delete(handler as (state: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+  });
+  jest.useFakeTimers({ now: new Date(2026, 11, 3, 23, 50), advanceTimers: true });
+  try {
+    const savedAt = new Date(2026, 11, 3, 23, 40).toISOString();
+    await show({ getReport: async () => ({ source: 'cache', report: FIXTURE, savedAt, reason: 'offline' }) });
+    await loaded();
+    expect(screen.getByText(/saved at 11:40 PM/)).toBeOnTheScreen();
+    jest.setSystemTime(new Date(2026, 11, 4, 7));
+
+    if (trigger === 'a Retry') await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    else await act(async () => handlers.forEach((handler) => handler('active')));
+
+    expect(await screen.findByText(/saved on Dec 3/)).toBeOnTheScreen();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test('AC 6 a server error from the labs client is an error', async () => {

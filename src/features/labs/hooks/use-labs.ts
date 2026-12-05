@@ -7,6 +7,7 @@ import { flagFor, markerSummary, monthOf, type MarkerSummary, type Optimal } fro
 import { savedCopyLabel } from '@/shared/labs/saved-copy';
 import type { LabsReport, Marker } from '@/shared/labs/types';
 import { wallTime } from '@/shared/ui/format';
+import { useRerenderOnReturn } from '@/shared/ui/use-rerender-on-return';
 
 export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
@@ -109,7 +110,11 @@ export function useLabs(focus?: { marker: string; from?: string }): LabsState {
   const [picked, setPicked] = useState<number | null>(null); // null = latest draw
   const [filter, setFilter] = useState<Filter>(focus ? 'all' : 'out');
   const [opened, setOpened] = useState<string | null>(); // undefined = the default row
-  const retry = () => void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  const rerender = useRerenderOnReturn();
+  const retry = () => {
+    rerender();
+    void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
+  };
 
   if (!labs.data) return labs.isPending ? { status: 'loading' } : { status: 'error', retry };
   const { report } = labs.data;

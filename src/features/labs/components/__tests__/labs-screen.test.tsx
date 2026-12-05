@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { processColor, StyleSheet } from 'react-native';
+import { AppState, processColor, StyleSheet, type AppStateStatus } from 'react-native';
 
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
@@ -284,6 +284,23 @@ test.each([
   await waitFor(() => expect(screen.queryByText(/showing what was saved/)).toBeNull());
   expect(repository.getReport).toHaveBeenCalledTimes(2);
   expect(rowNames()).toEqual(OUT);
+});
+
+test.each(['a return to the app', 'a Retry'] as const)('after midnight %s dates yesterday’s saved copy', async (trigger) => {
+  const handlers = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    handlers.add(handler as (state: AppStateStatus) => void);
+    return { remove: () => void handlers.delete(handler as (state: AppStateStatus) => void) } as ReturnType<typeof AppState.addEventListener>;
+  });
+  jest.setSystemTime(new Date(2026, 11, 3, 23, 50));
+  await ready(answering(cached('offline', new Date(2026, 11, 3, 23, 40))));
+  expect(screen.getByText(/saved at 11:40 PM/)).toBeOnTheScreen();
+  jest.setSystemTime(new Date(2026, 11, 4, 7));
+
+  if (trigger === 'a Retry') await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+  else await act(async () => handlers.forEach((handler) => handler('active')));
+
+  expect(await screen.findByText(/saved on Dec 3/)).toBeOnTheScreen();
 });
 
 const markLeft = () => parseFloat(StyleSheet.flatten(within(row('ALT')).getByTestId('labs-mark').props.style).left);
