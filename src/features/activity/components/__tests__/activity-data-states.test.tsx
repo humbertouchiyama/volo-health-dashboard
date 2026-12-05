@@ -406,18 +406,21 @@ describe('iPhone with no data', () => {
 });
 
 describe('the way to Manage', () => {
+  beforeEach(() => jest.replaceProperty(Platform, 'OS', 'android'));
+  const target = (os: string) => (os === 'ios' ? { pathname: '/manage', params: { platform: 'ios' } } : '/manage');
+
   test.each([
     ['the synced line', 'ready', 'android', 'HEALTH CONNECT · SYNCED JUST NOW ›'],
     ['the partial line', 'noSleep', 'android', LINE_ANDROID],
     ['the iOS partial line', 'noSleep', 'ios', LINE_IOS],
     ['the no-data line', 'empty', 'ios', NO_DATA_LINE],
-  ] as const)('AC 9 %s is a link to the one target', async (_name, scenario, os, line) => {
+  ] as const)('AC 9 u11 AC 1 %s opens Manage', async (_name, scenario, os, line) => {
     await mount(repo(scenario), <ActivityScreen os={os} />);
 
     await fireEvent.press(await screen.findByRole('link', { name: line }));
 
     expect(links()).toEqual([line]);
-    expect(jest.mocked(router.push).mock.calls).toEqual([['/connect']]);
+    expect(jest.mocked(router.push).mock.calls).toEqual([[target(os)]]);
   });
 
   test.each([
@@ -430,7 +433,7 @@ describe('the way to Manage', () => {
     expectTexts(line);
     await fireEvent.press(screen.getByRole('link', { name: line }));
 
-    expect(jest.mocked(router.push).mock.calls).toEqual([['/connect']]);
+    expect(jest.mocked(router.push).mock.calls).toEqual([[target(os)]]);
   });
 
   test.each([
@@ -519,5 +522,6 @@ describe('a stopped connection', () => {
     expect(screen.queryByText(/TYPES|NO SLEEP DATA|NO DATA SEEN|SLEEP · LAST 7 NIGHTS/)).toBeNull();
     expect(screen.queryByText(NO_DATA_TITLE)).toBeNull();
     expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    expect(links()).toEqual([`${os === 'ios' ? 'APPLE HEALTH' : 'HEALTH CONNECT'} · DISCONNECTED ›`]);
   });
 });

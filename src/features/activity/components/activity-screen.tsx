@@ -1,10 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import type { ReactElement, ReactNode } from 'react';
 import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
-import { BlockedView, sourceName } from '@/shared/health-blocked/blocked-view';
+import { BlockedView, openManage, sourceName, syncAge } from '@/shared/health-blocked/blocked-view';
 import { useSettingsLink } from '@/shared/health-blocked/use-health-access';
 import { useHealthRepository } from '@/shared/health/repository-context';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
@@ -20,17 +20,12 @@ const FINE_PRINT = '#7A7C84';
 const FOOTER = 'Plans are suggestions linked to your scores, not medical advice. Check with your doctor before changing how hard you train.';
 
 export function sourceLine(os: string, syncedAt: number, now: number): string {
-  const minutes = Math.floor((now - syncedAt) / 60_000);
-  const age = minutes < 1 ? 'JUST NOW' : minutes < 60 ? `${minutes} MIN AGO` : `${Math.floor(minutes / 60)} H AGO`;
-  return `${sourceName(os).toUpperCase()} · SYNCED ${age} ›`;
+  return `${sourceName(os).toUpperCase()} · SYNCED ${syncAge(syncedAt, now)} ›`;
 }
 
 function partialLine(os: string, types: number): string {
   return `${sourceName(os).toUpperCase()} · ${os === 'ios' ? 'NO SLEEP DATA' : `${types} OF 4 TYPES`}`;
 }
-
-// u11 repoints this one place.
-const openManage = () => router.push('/connect');
 
 // Dev renders may force iOS copy; a release build never does.
 function useOs(forced: string | undefined): string {
@@ -55,7 +50,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
     case 'error':
       return (
         <Frame>
-          <SourceLine text={`${sourceName(os).toUpperCase()} ›`} color={colors.muted} dot={colors.muted} />
+          <SourceLine os={os} text={`${sourceName(os).toUpperCase()} ›`} color={colors.muted} dot={colors.muted} />
           <View style={styles.message}>
             <MessageBlock text={state.message} action="Try again" onPress={state.retry} />
           </View>
@@ -76,7 +71,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
               state.refresh();
             }}
             secondaryDisabled={state.refreshing}
-            onSource={openManage}
+            onSource={() => openManage(os)}
             notice={settings.failed ? "Couldn't open Settings. Try again." : undefined}
           />
         );
@@ -85,7 +80,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
       return (
         <Frame>
           {noSleep ? (
-            <SourceLine text={partialLine(os, noSleep.types)} color={STATUS_COLOR.excellent} />
+            <SourceLine os={os} text={partialLine(os, noSleep.types)} color={STATUS_COLOR.excellent} />
           ) : (
             <SyncedLine os={os} syncedAt={state.syncedAt} />
           )}
@@ -117,12 +112,12 @@ function Frame({ children }: { children: ReactNode }) {
 function SyncedLine({ os, syncedAt }: { os: string; syncedAt: number }) {
   'use no memo'; // the compiler would freeze the device clock read below
   const colors = useColors();
-  return <SourceLine text={sourceLine(os, syncedAt, new Date().getTime())} color={colors.muted} />;
+  return <SourceLine os={os} text={sourceLine(os, syncedAt, new Date().getTime())} color={colors.muted} />;
 }
 
-function SourceLine({ text, color, dot = STATUS_COLOR.excellent }: { text: string; color: string; dot?: string }) {
+function SourceLine({ os, text, color, dot = STATUS_COLOR.excellent }: { os: string; text: string; color: string; dot?: string }) {
   return (
-    <Pressable accessibilityRole="link" accessibilityLabel={text} onPress={openManage} style={styles.source}>
+    <Pressable accessibilityRole="link" accessibilityLabel={text} onPress={() => openManage(os)} style={styles.source}>
       <View style={[styles.dot, { backgroundColor: dot }]} />
       <Text style={[styles.sourceText, { color }]}>{text}</Text>
     </Pressable>
