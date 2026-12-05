@@ -1,6 +1,5 @@
 import { Redirect, router } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -14,6 +13,8 @@ import { useScores, type AreaView, type ScoresView } from '../hooks/use-scores';
 import { DistributionCurve, DriverBars, HistoryChart } from './area-charts';
 
 const FINE_PRINT = '#7A7C84';
+// Care card border from Area.dc.html.
+const CARE_BORDER = '#3A2522';
 
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/scores'));
 const openLabs = () => router.dismissTo('/labs');
@@ -54,43 +55,26 @@ export function AreaScreen({ id }: { id: string }) {
 
 function AreaChips({ areas, selected }: { areas: AreaView[]; selected: AreaId }) {
   const colors = useColors();
-  const scroller = useRef<ScrollViewInstance>(null);
-  const offsets = useRef(new Map<AreaId, number>());
-  const reveal = useCallback((id: AreaId) => {
-    const x = offsets.current.get(id);
-    if (x !== undefined) scroller.current?.scrollTo({ x: x - 20, animated: false });
-  }, []);
-  // onLayout does not fire again when only the selection moves.
-  useEffect(() => reveal(selected), [reveal, selected]);
-
   return (
-    <View style={[styles.chipBar, { borderBottomColor: colors.line }]}>
-      <ScrollView
-        ref={scroller}
-        horizontal
-        accessibilityRole="tablist"
-        accessibilityLabel="Health area"
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}>
-        {areas.map((area) => {
-          const on = area.id === selected;
-          return (
-            <Pressable
-              key={area.id}
-              accessibilityRole="tab"
-              accessibilityLabel={area.name}
-              accessibilityState={{ selected: on }}
-              onPress={() => select(area.id)}
-              onLayout={(event) => {
-                offsets.current.set(area.id, event.nativeEvent.layout.x);
-                if (on) reveal(area.id);
-              }}
-              style={[styles.chip, { borderBottomColor: on ? STATUS_COLOR[area.status] : 'transparent' }]}>
-              <Text style={[styles.chipLabel, { color: on ? colors.fg : colors.muted }]}>{area.name}</Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+    <View
+      testID="area-chips"
+      accessibilityRole="tablist"
+      accessibilityLabel="Health area"
+      style={[styles.chips, { borderBottomColor: colors.line }]}>
+      {areas.map((area) => {
+        const on = area.id === selected;
+        return (
+          <Pressable
+            key={area.id}
+            accessibilityRole="tab"
+            accessibilityLabel={area.name}
+            accessibilityState={{ selected: on }}
+            onPress={() => select(area.id)}
+            style={[styles.chip, { borderBottomColor: on ? STATUS_COLOR[area.status] : 'transparent' }]}>
+            <Text style={[styles.chipLabel, { color: on ? colors.fg : colors.muted }]}>{area.name}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -125,6 +109,10 @@ function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['
           )}
         </View>
       </View>
+      <Text style={[styles.explain, { color: colors.muted }]}>
+        Potential is the score this area would reach if every out-of-range biomarker were optimal.
+      </Text>
+      {(area.status === 'poor' || area.status === 'marginal') && <CareCard status={area.status} />}
 
       <View style={styles.distribution}>
         <Text style={[styles.higher, { color: colors.fg }]}>
@@ -168,6 +156,24 @@ function AreaDetail({ area, peer, bottom }: { area: AreaView; peer: ScoresView['
   );
 }
 
+function CareCard({ status }: { status: 'poor' | 'marginal' }) {
+  const colors = useColors();
+  const message = `A ${status} score is a signal to look closer, not a diagnosis. Most people move it within one or two tests.`;
+  const share = () => {
+    Share.share({ message }).catch(() => {
+      // A failed share leaves the screen as it is.
+    });
+  };
+  return (
+    <View style={styles.care}>
+      <Text style={[styles.careText, { color: colors.textSoft }]}>{message}</Text>
+      <Pressable accessibilityRole="button" onPress={share} style={({ pressed }) => [styles.careShare, pressed && styles.pressed]}>
+        <Text style={[styles.careShareLabel, { color: colors.accent }]}>Share this with my doctor</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function Heading({ children, style }: { children: string; style: { marginTop: number } }) {
   const colors = useColors();
   return (
@@ -183,9 +189,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 10, paddingHorizontal: 12 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   eyebrow: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 1.1 },
-  chipBar: { borderBottomWidth: 1 },
-  chips: { gap: 20, paddingHorizontal: 20 },
-  chip: { paddingTop: 13, paddingBottom: 12.5, borderBottomWidth: 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, paddingHorizontal: 20, borderBottomWidth: 1 },
+  chip: { paddingTop: 14, paddingBottom: 12, borderBottomWidth: 2 },
   chipLabel: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 19 },
   content: { paddingTop: 22, paddingHorizontal: 20 },
   summary: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
@@ -202,6 +207,11 @@ const styles = StyleSheet.create({
   potentialLabel: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, letterSpacing: 0.88 },
   potential: { fontFamily: Fonts.light, fontSize: 22, lineHeight: 28 },
   delta: { fontFamily: Fonts.mono, fontSize: 11, lineHeight: 14.5, marginTop: 4 },
+  explain: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19.5, marginTop: 12 },
+  care: { marginTop: 16, padding: 14, borderWidth: 1, borderColor: CARE_BORDER, borderRadius: 8 },
+  careText: { fontFamily: Fonts.regular, fontSize: 14, lineHeight: 21 },
+  careShare: { marginTop: 10, minHeight: 44, alignSelf: 'flex-start', justifyContent: 'center' },
+  careShareLabel: { fontFamily: Fonts.regular, fontSize: 14 },
   distribution: { marginTop: 24 },
   higher: { fontFamily: Fonts.regular, fontSize: 15, lineHeight: 21.75 },
   heading: {
