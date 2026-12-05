@@ -1,23 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import { formatDayMonth, formatWeekdayDate, monthShort, parseLocalDate, toLocalDate } from '@/shared/health/local-date';
+import { formatDayMonth, formatWeekdayDate, parseLocalDate, toLocalDate } from '@/shared/health/local-date';
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
+import { flagFor, markerSummary, monthOf, type MarkerSummary, type Optimal } from '@/shared/labs/marker-view';
 import type { LabsReport, LabsSnapshot, Marker } from '@/shared/labs/types';
-import { clockTime, signedChange, wallTime } from '@/shared/ui/format';
+import { clockTime, wallTime } from '@/shared/ui/format';
 
-export type Flag = 'IN RANGE' | 'HIGH' | 'LOW';
 export type Filter = 'out' | 'all';
 export type ChartPoint = { x: number; y: number; label: string; selected: boolean };
-export type MarkerView = {
-  name: string;
-  description: string;
-  value: string;
-  unit: string;
-  flag: Flag;
-  rangeText: string;
-  change: string;
-  bar: { bandLeft: number; bandWidth: number; mark: number }; // percent
+export type MarkerView = MarkerSummary & {
   chart: { points: ChartPoint[]; bandY: number; bandHeight: number; label: string };
   areas: { id: string; name: string; strength: number }[];
 };
@@ -39,25 +31,13 @@ export type LabsState =
       status: 'ready';
       data: LabsView;
       openName: string | null;
+      focus?: { name: string | null; from: string | null }; // names; null when the id is unknown
       savedLabel?: string;
       retry(): void;
       selectDraw(index: number): void;
       setFilter(filter: Filter): void;
       toggle(name: string): void;
     };
-
-type Optimal = [number | null, number];
-
-export function flagFor(value: number, lo: number | null, hi: number): Flag {
-  if (value > hi) return 'HIGH';
-  return lo !== null && value < lo ? 'LOW' : 'IN RANGE';
-}
-
-export function barGeometry(value: number, [lo, hi]: Optimal, [from, to]: [number, number]): MarkerView['bar'] {
-  const percent = (v: number) => Math.max(0, Math.min(100, ((v - from) / (to - from)) * 100));
-  const bandLeft = percent(lo ?? 0);
-  return { bandLeft, bandWidth: percent(hi) - bandLeft, mark: percent(value) };
-}
 
 // viewBox 350x68; the scale spans every test, so it does not jump between draws.
 export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Optimal, scaleLo: number) {
@@ -75,33 +55,17 @@ export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Op
   };
 }
 
-const monthOf = (date: string) => monthShort(date).toUpperCase();
-
-function changeText(values: number[], draw: number, months: string[]): string {
-  if (draw === 0) return 'FIRST TEST';
-  const diff = Math.round((values[draw] - values[draw - 1]) * 100) / 100;
-  if (diff === 0) return 'NO CHANGE';
-  return `${signedChange(diff)} VS ${months[draw - 1]}`;
-}
-
-function toMarker(marker: Marker, draw: number, months: string[], areas: LabsReport['areas']): MarkerView {
-  const { name, unit, values, optimalLow: lo, optimalHigh: hi, scaleLow, scaleHigh } = marker;
-  const noFloor = lo === null || lo === 0;
+function toMarker(marker: Marker, tests: LabsReport['tests'], draw: number, areas: LabsReport['areas']): MarkerView {
+  const { name, values, optimalLow: lo, optimalHigh: hi, scaleLow } = marker;
+  const months = tests.map((test) => monthOf(test.drawnOn));
   const chart = chartGeometry(values, draw, [lo, hi], scaleLow);
   const history = values.slice(0, draw + 1).join(', ');
   return {
-    name,
-    description: marker.description,
-    value: String(values[draw]),
-    unit,
-    flag: flagFor(values[draw], lo, hi),
-    rangeText: noFloor ? `<${hi}` : `${lo}–${hi}`,
-    change: changeText(values, draw, months),
-    bar: barGeometry(values[draw], [lo, hi], [scaleLow, scaleHigh]),
+    ...markerSummary(marker, tests, draw),
     chart: {
       ...chart,
       points: chart.points.map((point, i) => ({ ...point, label: `${months[i]} ${values[i]}`, selected: i === draw })),
-      label: `${name} across tests: ${history}. Optimal ${noFloor ? `under ${hi}` : `${lo} to ${hi}`}`,
+      label: `${name} across tests: ${history}. Optimal ${lo === null || lo === 0 ? `under ${hi}` : `${lo} to ${hi}`}`,
     },
     areas: marker.areas.map(({ area, strength }) => ({ id: area, name: areas.find((a) => a.id === area)?.name ?? area, strength })),
   };
@@ -125,7 +89,7 @@ function toView(report: LabsReport, draw: number, filter: Filter): LabsView {
     inRange: panel.markerCount - out.length,
     outOfRange: out.length,
     filter,
-    markers: listed.map((marker) => toMarker(marker, draw, months, report.areas)),
+    markers: listed.map((marker) => toMarker(marker, tests, draw, report.areas)),
     footer:
       filter === 'out'
         ? `${out.length} of ${panel.markerCount} out of optimal range`
@@ -141,7 +105,7 @@ function savedCopyLabel(snapshot: LabsSnapshot, today: string): string | undefin
   return `${snapshot.reason === 'offline' ? 'Offline' : "Couldn't update"} · showing what was saved ${when}`;
 }
 
-export function useLabs(): LabsState {
+export function useLabs(focus?: { marker: string; from?: string }): LabsState {
   // The compiler would freeze the device date read below.
   'use no memo';
   const repository = useLabsRepository();
@@ -149,7 +113,7 @@ export function useLabs(): LabsState {
   // The cache entry holds the raw snapshot, shared with every labs screen.
   const labs = useQuery({ queryKey: LABS_QUERY_KEY, queryFn: () => repository.getReport(), retry: false });
   const [picked, setPicked] = useState<number | null>(null); // null = latest draw
-  const [filter, setFilter] = useState<Filter>('out');
+  const [filter, setFilter] = useState<Filter>(focus ? 'all' : 'out');
   const [opened, setOpened] = useState<string | null>(); // undefined = the default row
   const retry = () => void client.refetchQueries({ queryKey: LABS_QUERY_KEY });
 
@@ -158,11 +122,17 @@ export function useLabs(): LabsState {
   if (report.tests.length === 0 || report.markers.length === 0) return { status: 'empty', retry };
 
   const latest = report.tests.length - 1;
-  const openName = opened === undefined ? (report.markers.find((marker) => isOut(marker, latest))?.name ?? null) : opened;
+  const focused = focus && {
+    name: report.markers.find((marker) => marker.id === focus.marker)?.name ?? null,
+    from: report.areas.find((area) => area.id === focus.from)?.name ?? null,
+  };
+  const first = focused ? focused.name : (report.markers.find((marker) => isOut(marker, latest))?.name ?? null);
+  const openName = opened === undefined ? first : opened;
   return {
     status: 'ready',
     data: toView(report, Math.min(picked ?? latest, latest), filter),
     openName,
+    focus: focused,
     savedLabel: savedCopyLabel(labs.data, toLocalDate(new Date())),
     retry,
     selectDraw: setPicked,
