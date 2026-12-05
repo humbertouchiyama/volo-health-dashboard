@@ -1,3 +1,4 @@
+/** @jest-environment ./jest/time-zone-environment.js */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
@@ -17,6 +18,8 @@ import { toActivity, useToday, type TodayModel, type TodayState } from '../../ho
 import { radius } from '../score-map';
 import { savedTime } from '../format';
 import { TodayView } from '../today-screen';
+
+declare function setTimeZone(zone: string | undefined): void; // jest/time-zone-environment.js
 
 jest.mock('expo-router', () => ({ router: { push: jest.fn() }, useFocusEffect: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => jest.requireActual('react-native-safe-area-context/jest/mock').default);
@@ -233,7 +236,6 @@ describe('AC 6 navigation', () => {
     ['the center', () => screen.getByRole('button', { name: /Open VOLO Age$/ }), '/age'],
     ['Open', () => screen.getByRole('link', { name: 'Open' }), '/area/liver'],
     ['a mover row', () => screen.getByTestId('mover-kidney'), '/area/kidney'],
-    ['the stats', () => screen.getByTestId('today-stats'), '/activity'],
     ['coaching', () => screen.getByTestId('today-coaching'), '/activity'],
     ['All activity', () => screen.getByRole('link', { name: 'All activity' }), '/activity'],
   ])('AC 6 %s pushes its route', async (_name, find, route) => {
@@ -243,6 +245,29 @@ describe('AC 6 navigation', () => {
 
     expect(router.push).toHaveBeenCalledTimes(1);
     expect(router.push).toHaveBeenCalledWith(route);
+  });
+
+  test.each([
+    ['steps', 'steps'],
+    ['zone2', 'heart'],
+    ['sleep', 'sleep'],
+  ])('u3 AC 4 the %s tile opens Activity on the %s chart', async (id, metric) => {
+    await render(<TodayView state={ready()} />);
+
+    await fireEvent.press(screen.getByTestId(`today-stat-${id}`));
+
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/activity', params: { metric, at: expect.any(String) } });
+  });
+
+  test('u3 AC 4 two tile taps are two requests', async () => {
+    await render(<TodayView state={ready()} />);
+
+    await fireEvent.press(screen.getByTestId('today-stat-sleep'));
+    await fireEvent.press(screen.getByTestId('today-stat-sleep'));
+
+    const [first, second] = jest.mocked(router.push).mock.calls.map(([href]) => (href as unknown as { params: { at: string } }).params.at);
+    expect(first).not.toBe(second);
   });
 
   test('AC 6 Open follows the selected area', async () => {
@@ -326,10 +351,13 @@ const offline = (over: Partial<Extract<TodayState, { status: 'offline' }>> = {})
     ...over,
   }) as Extract<TodayState, { status: 'offline' }>;
 
-const inSaoPaulo = process.env.TZ === 'America/Sao_Paulo' ? test : test.skip;
+describe('America/Sao_Paulo', () => {
+  beforeAll(() => setTimeZone('America/Sao_Paulo'));
+  afterAll(() => setTimeZone(undefined));
 
-inSaoPaulo('AC 9 the earlier-day split uses device-local time', () => {
-  expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+  test('AC 9 the earlier-day split uses device-local time', () => {
+    expect(savedTime('2026-12-03T02:30:00Z', '2026-12-03')).toBe('Dec 2, 11:30 PM');
+  });
 });
 
 describe('AC 12 offline view', () => {
