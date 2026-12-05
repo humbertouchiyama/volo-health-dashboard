@@ -5,6 +5,9 @@ import { Share, StyleSheet } from 'react-native';
 
 import AreaRoute from '@/app/area/[id]';
 import { Fonts, StatusColors } from '@/constants/theme';
+import { FakeSource } from '@/shared/health/fake-source';
+import type { HealthRepository } from '@/shared/health/health-repository';
+import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import { LabsApiClient } from '@/shared/labs/api-client';
 import { createFakeTransport, FAKE_BASE_URL } from '@/shared/labs/fake-transport';
 import { FIXTURE } from '@/shared/labs/fixtures';
@@ -47,12 +50,20 @@ const answering = (report: LabsReport): LabsRepository => ({
   getReport: async () => ({ source: 'network', report, savedAt: '2026-12-03T07:40:00.000Z' }),
 });
 
-async function show(node: React.ReactNode = <AreaScreen id="liver" />, repository: LabsRepository = fakeRepository()) {
+const real = {} as HealthRepository; // only its class matters here
+
+async function show(
+  node: React.ReactNode = <AreaScreen id="liver" />,
+  repository: LabsRepository = fakeRepository(),
+  health: HealthRepository = new FakeSource(),
+) {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
   clients.push(client);
   const wrap = (child: React.ReactNode) => (
     <QueryClientProvider client={client}>
-      <LabsRepositoryProvider repository={repository}>{child}</LabsRepositoryProvider>
+      <HealthRepositoryProvider repository={health}>
+        <LabsRepositoryProvider repository={repository}>{child}</LabsRepositoryProvider>
+      </HealthRepositoryProvider>
     </QueryClientProvider>
   );
   const view = await render(wrap(node));
@@ -319,6 +330,57 @@ test.each(['offline', 'server'] as const)('AC 12 a cached snapshot (%s) is ready
 
   await loaded();
   expect(screen.getByText('POOR · LIVER')).toBeOnTheScreen();
+});
+
+const NEUTRAL_LIVER = 'Zone 2 cardio, 150 min a week. The habit most linked to lowering ALT in people with your profile.';
+const DEMO_CLAIMS = {
+  lung: [
+    'Up 12 points since February.',
+    'Up 12 points since February, in step with your rising cardio minutes.',
+  ],
+  kidney: [
+    'A daily walk is a good habit. Steady low-intensity movement supports kidney health.',
+    'Keep your daily walks. Steady low-intensity movement tracks with your eGFR gains over three tests.',
+  ],
+  liver: [NEUTRAL_LIVER, `${NEUTRAL_LIVER} You are at 95 this week.`],
+};
+const fixtureActions = (id: string) => FIXTURE.areas.find((area) => area.id === id)!.actions;
+
+test.each(['lung', 'kidney', 'liver'] as const)('u2 AC 1 %s on a real health source drops the demo claim', async (id) => {
+  const [neutral, demo] = DEMO_CLAIMS[id];
+  await show(<AreaScreen id={id} />, undefined, real);
+  await loaded();
+
+  expectTexts(neutral);
+  expect(screen.queryByText(demo)).toBeNull();
+});
+
+test.each(['lung', 'kidney', 'liver'])('u2 AC 2 %s on the fake health source keeps the fixture actions', async (id) => {
+  await show(<AreaScreen id={id} />);
+  await loaded();
+
+  expectTexts(...fixtureActions(id));
+});
+
+test('u2 AC 4 a cached snapshot is gated the same way', async () => {
+  await show(
+    undefined,
+    { getReport: async () => ({ source: 'cache', report: FIXTURE, savedAt: '2026-12-03T07:40:00.000Z', reason: 'offline' }) },
+    real,
+  );
+  await loaded();
+
+  expectTexts(NEUTRAL_LIVER);
+  expect(screen.queryByText(DEMO_CLAIMS.liver[1])).toBeNull();
+});
+
+test('u2 AC 5 a real health source shows other action text as sent', async () => {
+  const actions: [string, string] = ['Server action one.', 'Server action two.'];
+  const report: LabsReport = { ...FIXTURE, areas: FIXTURE.areas.map((a) => (a.id === 'liver' ? { ...a, actions } : a)) };
+  await show(undefined, answering(report), real);
+  await loaded();
+
+  expectTexts('Server action one.', 'Server action two.');
 });
 
 const numbers = (value: unknown) => (JSON.stringify(value).match(/-?\d+(\.\d+)?/g) ?? []).map(Number);

@@ -1,3 +1,4 @@
+import { DEMO_ACTIONS, DEMO_MODEL } from './demo-claims';
 import type { Driver, LabsReport } from './types';
 
 const d = (marker: string, value: number, unit: string, points: number): Driver => ({ marker, value, unit, points });
@@ -7,7 +8,7 @@ export const FIXTURE = {
   version: 1,
   profile: { firstName: 'Luke', initials: 'LM', chronologicalAge: 37 },
   peerGroup: { label: 'Men 35–39', ageFrom: 35, ageTo: 39, mean: 200, sd: 22 },
-  model: { name: 'JUPITER', version: '1.2', reference: 'UK Biobank' },
+  model: DEMO_MODEL,
   tests: [
     { id: '2026-02', drawnOn: '2026-02-11', bioAge: 35.9, calendarAge: 36.3 },
     { id: '2026-05', drawnOn: '2026-05-13', bioAge: 35.4, calendarAge: 36.5 },
@@ -44,7 +45,7 @@ export const FIXTURE = {
       potential: 246, bioAge: 33.2,
       drivers: [d('Hemoglobin', 15.1, 'g/dL', 8), d('hs-CRP', 0.8, 'mg/L', 6), d('RDW', 13.1, '%', 3)],
       actions: [
-        'Up 12 points since February, in step with your rising cardio minutes.',
+        DEMO_ACTIONS.lung,
         'Add one interval session to keep the trend going.',
       ],
     },
@@ -92,7 +93,7 @@ export const FIXTURE = {
         d('BUN', 14, 'mg/dL', 1),
       ],
       actions: [
-        'Keep your daily walks. Steady low-intensity movement tracks with your eGFR gains over three tests.',
+        DEMO_ACTIONS.kidney,
         'Drink water before your draw. Being dehydrated can lower eGFR on the day.',
       ],
     },
@@ -104,7 +105,7 @@ export const FIXTURE = {
         d('Albumin', 4.6, 'g/dL', 2),
       ],
       actions: [
-        'Zone 2 cardio, 150 min a week. The habit most linked to lowering ALT in people with your profile. You are at 95 this week.',
+        DEMO_ACTIONS.liver,
         'Cutting back on alcohol is the next biggest step. It lowers GGT and triglycerides too.',
       ],
     },
