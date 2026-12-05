@@ -5,8 +5,8 @@ Run in the worktree. `<BASE>` is the caller's diff anchor.
 | # | Command | Runs when | Notes |
 |---|---|---|---|
 | 1 | `npx tsc --noEmit` | any `src/` change | |
-| 2 | `npx expo lint` | an ESLint config exists | None at setup. The first unit adds it. Before that, skip and say so. |
-| 3 | `CI=1 npx jest` | a Jest config exists | `jest-expo` plus Testing Library. None at setup. `CI=1` forces run mode. Gate on the reported **file count**. |
+| 2 | `npx expo lint` | an ESLint config exists | `eslint.config.js`. |
+| 3 | `CI=1 npx jest` | a Jest config exists | `jest-expo` plus Testing Library. `CI=1` forces run mode. Gate on the reported **file count**. |
 | 4 | `npx expo export --platform android --output-dir "$WT/.cache/export"` | any `src/` change | Catches bundling errors `tsc` cannot see. Delete `.cache/export` after. |
 | 5 | `npx expo-doctor` | `package.json` or `app.json` changed | Needs network. A network failure is an environment fault (§10), not a defect. |
 
@@ -44,7 +44,7 @@ No `.github/` workflows. **No CI runs on any PR**: the gates in §5 are the only
 
 | Domain | Match |
 |---|---|
-| health data | `react-native-health-connect\|readRecords\|aggregateRecord\|requestPermission\|HealthKit` |
+| health data | `react-native-health-connect\|readRecords\|aggregateRecord\|aggregateGroupByPeriod\|requestPermission\|HealthKit\|react-native-healthkit\|requestAuthorization\|query(Category\|Quantity\|Statistics\|Workout)` |
 | secrets and storage | `SecureStore\|AsyncStorage\|token\|Authorization` |
 | logging | `console\.(log\|info\|warn\|error\|debug)` |
 | date/TZ | `new Date\(\|toISOString\|getTimezoneOffset\|Intl\.` |
