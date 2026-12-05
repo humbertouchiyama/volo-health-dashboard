@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { sourceName, syncAge } from '@/shared/health-blocked/blocked-view';
@@ -14,21 +14,23 @@ import { CONNECT_TYPES } from './use-connect';
 
 export type ManageOs = 'android' | 'ios';
 export type ManageRow = { id: string; label: string; use: string; status: 'ALLOWED' | 'OFF' | 'DATA SEEN' | 'NO DATA YET' };
-export type ManageState =
+type ManageView =
   | { status: 'loading' }
   | { status: 'error'; retry(): void }
   | {
       status: 'connected';
-      os: ManageOs;
       source: string;
       statusLine: string;
       head: string;
       rows: ManageRow[];
       history: { offered: boolean; pending: boolean; error: string | null; allow(): void };
       settings: { error: string | null; open(): void };
-      disconnect(): Promise<void>; // rejects DISCONNECT_FAILED; resets ['health'] either way
     }
-  | { status: 'stopped'; os: ManageOs; source: string; statusLine: string; resume: { pending: boolean; error: string | null; run(): void } };
+  | { status: 'stopped'; source: string; statusLine: string; resume: { pending: boolean; error: string | null; run(): void } };
+export type ManageState = ManageView & {
+  os: ManageOs;
+  disconnect(): Promise<void>; // rejects DISCONNECT_FAILED; resets ['health'] either way
+};
 
 export const MANAGE_KEY = ['health', 'manage'] as const;
 
@@ -64,8 +66,17 @@ function useMounted(): { current: boolean } {
   return mounted;
 }
 
+// The newest successful week read; a pending or failed one has dataUpdatedAt 0 (AC 5).
+function useLastSync(): number {
+  const cache = useQueryClient().getQueryCache();
+  const subscribe = useCallback((notify: () => void) => cache.subscribe(notify), [cache]);
+  return useSyncExternalStore(subscribe, () =>
+    Math.max(0, ...cache.findAll({ queryKey: HEALTH_WEEK_KEY }).map((week) => week.state.dataUpdatedAt)),
+  );
+}
+
 export function useManage(): ManageState {
-  'use no memo'; // reads the clock, the week cache and getLastDataDate at render
+  'use no memo'; // reads the clock and getLastDataDate at render
   const repository = useHealthRepository();
   const queryClient = useQueryClient();
   const os = useManageOs();
@@ -80,8 +91,10 @@ export function useManage(): ManageState {
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [resume, setResume] = useState<{ pending: boolean; error: string | null }>({ pending: false, error: null });
   const busy = useRef({ past: false, disconnect: false, resume: false }); // one call per press until it settles
+  const syncedAt = useLastSync();
   const access = data?.access;
-  const leave = access !== undefined && access.status !== 'granted' && !(access.status === 'denied' && access.stopped);
+  // Only a settled read leaves: a cached one may predate a regrant (AC 1).
+  const leave = !query.isFetching && access !== undefined && access.status !== 'granted' && !(access.status === 'denied' && access.stopped);
 
   useEffect(() => {
     if (leave) router.dismissTo('/activity');
@@ -90,14 +103,27 @@ export function useManage(): ManageState {
   // Grants and sync can change in system settings while the app is away (AC 14).
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void queryClient.refetchQueries({ queryKey: ['health'] });
+      if (next !== 'active') return;
+      setSettingsError(null);
+      void queryClient.refetchQueries({ queryKey: ['health'] });
     });
     return () => subscription.remove();
   }, [queryClient]);
 
   const source = sourceName(os);
+  const disconnect = async () => {
+    if (busy.current.disconnect) return;
+    busy.current.disconnect = true;
+    try {
+      await repository.disconnect();
+    } finally {
+      busy.current.disconnect = false;
+      void queryClient.resetQueries({ queryKey: ['health'] });
+    }
+  };
+  const sheet = { os, disconnect };
 
-  if (!data) return query.isError ? { status: 'error', retry: () => void query.refetch() } : { status: 'loading' };
+  if (!data) return query.isError ? { ...sheet, status: 'error', retry: () => void query.refetch() } : { ...sheet, status: 'loading' };
   if (access?.status === 'denied' && access.stopped) {
     const last = repository.getLastDataDate();
     const run = async () => {
@@ -116,14 +142,14 @@ export function useManage(): ManageState {
       if (mounted.current) setResume({ pending: false, error: granted ? null : RESUME_FAILED });
     };
     return {
+      ...sheet,
       status: 'stopped',
-      os,
       source,
       statusLine: last ? `DISCONNECTED · LAST DATA ${formatDayMonth(last).toUpperCase()}` : 'DISCONNECTED',
       resume: { ...resume, run: os === 'ios' ? () => void run() : () => router.push('/connect') },
     };
   }
-  if (access?.status !== 'granted') return { status: 'loading' };
+  if (access?.status !== 'granted') return { ...sheet, status: 'loading' };
 
   const rows: ManageRow[] = CONNECT_TYPES.map((row, index) => ({
     id: row.id,
@@ -137,13 +163,7 @@ export function useManage(): ManageState {
         ? 'ALLOWED'
         : 'OFF',
   }));
-  // A pending or failed week read has dataUpdatedAt 0 and says nothing about sync (AC 5).
-  const synced = queryClient
-    .getQueryCache()
-    .findAll({ queryKey: HEALTH_WEEK_KEY })
-    .map((query) => query.state.dataUpdatedAt)
-    .filter((time) => time > 0);
-  const statusLine = synced.length > 0 ? `CONNECTED · SYNCED ${syncAge(Math.max(...synced), new Date().getTime())}` : 'CONNECTED';
+  const statusLine = syncedAt > 0 ? `CONNECTED · SYNCED ${syncAge(syncedAt, new Date().getTime())}` : 'CONNECTED';
 
   const allow = async () => {
     if (busy.current.past) return;
@@ -167,20 +187,10 @@ export function useManage(): ManageState {
       if (mounted.current) setSettingsError(error instanceof HealthSourceError ? error.message : `Couldn't open ${source}. Try again.`);
     }
   };
-  const disconnect = async () => {
-    if (busy.current.disconnect) return;
-    busy.current.disconnect = true;
-    try {
-      await repository.disconnect();
-    } finally {
-      busy.current.disconnect = false;
-      void queryClient.resetQueries({ queryKey: ['health'] });
-    }
-  };
 
   return {
+    ...sheet,
     status: 'connected',
-    os,
     source,
     statusLine,
     head:
@@ -190,6 +200,5 @@ export function useManage(): ManageState {
     rows,
     history: { offered: os === 'android' && access.pastData === 'offered', ...past, allow: () => void allow() },
     settings: { error: settingsError, open: () => void open() },
-    disconnect,
   };
 }

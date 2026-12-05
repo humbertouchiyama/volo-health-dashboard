@@ -48,6 +48,17 @@ const SETTINGS_PATH = "To remove Volo's access completely, go to Settings › He
 
 export function ManageScreen(): ReactElement {
   const state = useManage();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <ManageView state={state} onDisconnect={() => setAsking(true)} />
+      {/* Outside the views: a failed revoke keeps the sheet while the view behind follows the next read (AC 9). */}
+      <DisconnectSheet os={state.os} visible={asking} onConfirm={state.disconnect} onClose={() => setAsking(false)} />
+    </>
+  );
+}
+
+function ManageView({ state, onDisconnect }: { state: ManageState; onDisconnect(): void }): ReactElement {
   const colors = useColors();
   switch (state.status) {
     case 'loading':
@@ -64,7 +75,7 @@ export function ManageScreen(): ReactElement {
       return (
         <Frame>
           <Status source={state.source} line={state.statusLine} color={StatusColors.excellent} />
-          <ConnectedBody state={state} />
+          <ConnectedBody state={state} onDisconnect={onDisconnect} />
         </Frame>
       );
     case 'stopped':
@@ -112,9 +123,8 @@ function Status({ source, line, color }: { source: string; line: string; color: 
   );
 }
 
-function ConnectedBody({ state }: { state: Connected }) {
+function ConnectedBody({ state, onDisconnect }: { state: Connected; onDisconnect(): void }) {
   const colors = useColors();
-  const [asking, setAsking] = useState(false);
   const copy = COPY[state.os];
   const { history, settings } = state;
   return (
@@ -168,12 +178,11 @@ function ConnectedBody({ state }: { state: Connected }) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={copy.discButton}
-          onPress={() => setAsking(true)}
+          onPress={onDisconnect}
           style={({ pressed }) => [styles.cardButton, { borderColor: colors.crit }, pressed && styles.pressed]}>
           <Text style={[styles.cardButtonLabel, { color: colors.crit }]}>{copy.discButton}</Text>
         </Pressable>
       </View>
-      <DisconnectSheet os={state.os} visible={asking} onConfirm={state.disconnect} onClose={() => setAsking(false)} />
     </>
   );
 }

@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 
 import ManageRoute from '@/app/manage';
+import { MANAGE_KEY } from '@/features/connect/hooks/use-manage';
 import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
@@ -166,6 +167,16 @@ describe('AC 5 the status line', () => {
     expectTexts('CONNECTED · SYNCED 8 MIN AGO');
   });
 
+  test('a week read that finishes while Manage is open updates the line', async () => {
+    const { client } = await mount();
+    expectTexts('CONNECTED');
+
+    await act(async () => void client.setQueryData([...HEALTH_WEEK_KEY, 37], { status: 'empty' }));
+    await flush();
+
+    expectTexts('CONNECTED · SYNCED JUST NOW');
+  });
+
   test('a pending or errored week read, or none, says CONNECTED', async () => {
     await mount(repo(), async (client) => {
       void client.prefetchQuery({ queryKey: [...HEALTH_WEEK_KEY, 1], queryFn: () => new Promise(() => {}) });
@@ -240,6 +251,17 @@ describe('AC 7 settings', () => {
 
     expectTexts(line, 'VOLO READS · 6 OF 6 TYPES · READ ONLY');
     expect(navigations()).toBe(0);
+  });
+
+  test('returning to the app forgets a failed open', async () => {
+    await mount(repo({ openSettings: () => Promise.reject(new Error('MARKER')) }));
+
+    await press('Change data types in Health Connect');
+    await flush();
+    await emit('active');
+    await flush();
+
+    expect(screen.queryByText("Couldn't open Health Connect. Try again.")).toBeNull();
   });
 
   test('on iOS the line names Apple Health', async () => {
@@ -319,7 +341,7 @@ describe('AC 8 AC 9 the disconnect sheet', () => {
     expect(disconnect).toHaveBeenCalledTimes(2);
   });
 
-  test('AC 9 a rejection after the flag was saved still resets, and the view follows the next read', async () => {
+  test('AC 9 a rejection after the flag was saved resets, the view follows, and the sheet stays to retry', async () => {
     const source = new FakeSource();
     const disconnect = jest.fn(async () => {
       await FakeSource.prototype.disconnect.call(source);
@@ -332,6 +354,15 @@ describe('AC 8 AC 9 the disconnect sheet', () => {
     await flush();
 
     expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
+    expect(screen.getByText(STOPPED_TITLE)).toBeOnTheScreen();
+    expect(sheet().getByText(DISCONNECT_FAILED)).toBeOnTheScreen();
+
+    await pressInSheet('Disconnect');
+    await flush();
+    expect(disconnect).toHaveBeenCalledTimes(2);
+
+    await pressInSheet('Cancel');
+    expect(screen.queryByTestId('disconnect-sheet')).toBeNull();
     expect(screen.getByText(STOPPED_TITLE)).toBeOnTheScreen();
   });
 
@@ -434,6 +465,15 @@ describe('entry and errors', () => {
 
     expect(jest.mocked(router.dismissTo).mock.calls).toEqual([['/activity']]);
     expect(screen.queryByText('Disconnect')).toBeNull();
+  });
+
+  test('AC 1 a cached denied read from before a regrant does not leave', async () => {
+    await mount(repo(), async (client) => {
+      client.setQueryData([...MANAGE_KEY, 'android'], { access: { status: 'denied' }, seen: null });
+    });
+
+    expectTexts('VOLO READS · 6 OF 6 TYPES · READ ONLY');
+    expect(navigations()).toBe(0);
   });
 
   test('AC 12 stopped shows the stopped view and stays', async () => {
