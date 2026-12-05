@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, type ComponentRef, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -50,14 +50,12 @@ export function LabsFocusScreen({ marker, from }: { marker: string; from?: strin
   const state = useLabs({ marker, from });
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const scrolled = useRef(false);
+  const [start, setStart] = useState<{ x: number; y: number }>();
   const saved = state.status === 'ready' ? state.savedLabel : undefined;
   const area = state.status === 'ready' ? state.focus?.from : null;
   const onAnchor: OnAnchor = ({ nativeEvent }) => {
-    if (scrolled.current) return;
-    scrolled.current = true;
-    scroll.current?.scrollTo({ y: nativeEvent.layout.y, animated: false });
+    const { y } = nativeEvent.layout;
+    setStart((first) => first ?? { x: 0, y });
   };
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface, paddingTop: saved ? 0 : insets.top }]}>
@@ -70,7 +68,8 @@ export function LabsFocusScreen({ marker, from }: { marker: string; from?: strin
         </Pressable>
         <Text style={[styles.eyebrow, { color: colors.muted }]}>{area ? `${area.toUpperCase()} / LABS` : 'LABS'}</Text>
       </View>
-      <ScrollView ref={scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      {/* A prop, not scrollTo: Android runs commands before the pending mount, which clamps them to the skeleton. */}
+      <ScrollView testID="labs-focus-list" contentOffset={start} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Body state={state} onAnchor={onAnchor} />
       </ScrollView>
       <StackTabBar current="labs" />

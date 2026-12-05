@@ -128,16 +128,20 @@ test('AC 6 only the focused row is filled', async () => {
   expect(filled()).toEqual(['Hemoglobin']);
 });
 
-test('AC 7 the row above the focused one is scrolled to once', async () => {
+// A prop, not a scrollTo command: Android runs commands before the pending mount, so the list would stay at the top.
+const offset = () => screen.getByTestId('labs-focus-list').props.contentOffset;
+
+test('AC 7 the list starts at the row above the focused one, set once', async () => {
   await fromArea();
 
   expect(watched()).toEqual(['Homocysteine']);
-  expect(ScrollView.prototype.scrollTo).not.toHaveBeenCalled();
+  expect(offset()).toBeUndefined();
   await layout('Homocysteine', 900);
-  await layout('Homocysteine', 900);
+  expect(offset()).toEqual({ x: 0, y: 900 });
+  await layout('Homocysteine', 1200);
 
-  expect(ScrollView.prototype.scrollTo).toHaveBeenCalledTimes(1);
-  expect(ScrollView.prototype.scrollTo).toHaveBeenCalledWith({ y: 900, animated: false });
+  expect(offset()).toEqual({ x: 0, y: 900 });
+  expect(ScrollView.prototype.scrollTo).not.toHaveBeenCalled();
 });
 
 test('AC 7 the first marker is its own anchor', async () => {
@@ -145,9 +149,23 @@ test('AC 7 the first marker is its own anchor', async () => {
 
   await layout('ALT', 0);
 
-  expect(ScrollView.prototype.scrollTo).toHaveBeenCalledTimes(1);
-  expect(ScrollView.prototype.scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+  expect(offset()).toEqual({ x: 0, y: 0 });
   expect(filled()).toEqual(['ALT']);
+});
+
+test('AC 7 a second opening, for another marker, gets its own start', async () => {
+  const app = await fromArea();
+  await layout('Homocysteine', 900);
+  await fireEvent.press(back('Back to Lung'));
+  expect(app.getPathname()).toBe('/area/lung');
+
+  await act(() => router.push(labsFocusHref('rdw', 'lung')));
+  await screen.findByText(FOOTER);
+
+  expect(watched()).toEqual(['Hemoglobin']);
+  expect(offset()).toBeUndefined();
+  await layout('Hemoglobin', 1000);
+  expect(offset()).toEqual({ x: 0, y: 1000 });
 });
 
 test('AC 8 back returns to the area it was pushed from', async () => {

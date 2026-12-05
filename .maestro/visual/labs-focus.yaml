@@ -6,4 +6,9 @@ appId: dev.practice.healthdashboard
 - extendedWaitUntil:
     visible: "LUNG / LABS"
     timeout: 180000
+# The header also shows while loading; these fail if the list stays at the top.
+- extendedWaitUntil:
+    visible: "Hemoglobin, .*"
+    timeout: 30000
+- assertVisible: "The protein in red blood cells that carries oxygen."
 - waitForAnimationToEnd
