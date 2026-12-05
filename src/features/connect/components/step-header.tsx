@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3 | 4; onSkip?: () => void }) {
   const colors = useColors();
@@ -14,9 +15,9 @@ export function StepHeader({ step, onSkip }: { step: 1 | 2 | 3 | 4; onSkip?: () 
         ))}
       </View>
       {onSkip && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Not now" onPress={onSkip} style={styles.skip}>
+        <PressFeedback accessibilityRole="button" accessibilityLabel="Not now" onPress={onSkip} style={styles.skip}>
           <Text style={[styles.skipLabel, { color: colors.muted }]}>Not now</Text>
-        </Pressable>
+        </PressFeedback>
       )}
     </View>
   );
