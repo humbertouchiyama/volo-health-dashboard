@@ -1,37 +1,64 @@
+import { router, type Href } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fonts, useColors } from '@/constants/theme';
 
 import { TabIcons } from './tab-icons';
 
+type Item = { key: string; name: string; title: string; focused: boolean; onPress(): void };
+
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const items = state.routes.map((route, index) => {
+    const focused = state.index === index;
+    const onPress = () => {
+      const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+      if (!focused && !event.defaultPrevented) navigateToTab(route.key);
+    };
+    return { key: route.key, name: route.name, title: descriptors[route.key].options.title ?? route.name, focused, onPress };
+  });
+  return <Bar items={items} bottom={insets.bottom} />;
+}
+
+const STACK_TABS = [
+  { name: 'index', title: 'Today', href: '/' },
+  { name: 'scores', title: 'Scores', href: '/scores' },
+  { name: 'activity', title: 'Activity', href: '/activity' },
+  { name: 'labs', title: 'Labs', href: '/labs' },
+] as const satisfies readonly { name: string; title: string; href: Href }[];
+
+// The bar for a pushed route, which has no navigator bar.
+export function StackTabBar({ current }: { current: 'labs' }) {
+  const insets = useSafeAreaInsets();
+  const items = STACK_TABS.map(({ name, title, href }) => ({
+    key: name,
+    name,
+    title,
+    focused: name === current,
+    onPress: () => router.dismissTo(href),
+  }));
+  return <Bar items={items} bottom={insets.bottom} />;
+}
+
+function Bar({ items, bottom }: { items: Item[]; bottom: number }) {
   const colors = useColors();
   return (
     <View
       accessibilityRole="tablist"
-      style={[
-        styles.bar,
-        { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: Math.max(22, insets.bottom) },
-      ]}>
-      {state.routes.map((route, index) => {
-        const focused = state.index === index;
-        const title = descriptors[route.key].options.title ?? route.name;
+      style={[styles.bar, { backgroundColor: colors.surface, borderTopColor: colors.line, paddingBottom: Math.max(22, bottom) }]}>
+      {items.map(({ key, name, title, focused, onPress }) => {
         const color = focused ? colors.fg : colors.muted;
-        const onPress = () => {
-          const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!focused && !event.defaultPrevented) navigateToTab(route.key);
-        };
         return (
           <Pressable
-            key={route.key}
+            key={key}
             accessibilityRole="tab"
             accessibilityLabel={title}
             accessibilityState={{ selected: focused }}
             onPress={onPress}
             style={styles.item}>
             {focused && <View style={[styles.marker, { backgroundColor: colors.accent }]} />}
-            {TabIcons[route.name]?.(color)}
+            {TabIcons[name]?.(color)}
             <Text style={[styles.label, { color }]}>{title}</Text>
           </Pressable>
         );
