@@ -9,6 +9,7 @@ import { SavedBanner } from '@/shared/ui/saved-banner';
 import type { TodayState } from '../hooks/use-today';
 import { clockTime, hoursMinutes, orDash, savedTime, thousands } from './format';
 import { radius } from './score-map';
+import { HealthGapLine } from './today-activity';
 import { TodayHeader, TodayIntro } from './today-header';
 
 // Sizes and state colors from StateScores.dc.html.
@@ -46,10 +47,12 @@ export function TodayLoading() {
   );
 }
 
-export function TodayOffline({ state }: { state: Extract<TodayState, { status: 'offline' }> }) {
+type OfflineProps = { state: Extract<TodayState, { status: 'offline' }>; onOpenActivity(): void };
+
+export function TodayOffline({ state, onOpenActivity }: OfflineProps) {
   const colors = useColors();
   const { model, savedAt, activityReadAt, retry } = state;
-  const { activity, report, date } = model;
+  const { activity, gap, report, date } = model;
   const stats = [
     { name: 'STEPS', value: orDash(activity.steps, thousands) },
     { name: 'ZONE 2', value: `${orDash(activity.zone2Today)} min` },
@@ -64,6 +67,7 @@ export function TodayOffline({ state }: { state: Extract<TodayState, { status: '
         <Text style={[styles.note, { color: colors.textBody, borderColor: colors.line }]}>
           {"Scores come from your last test, so they're current. Today's activity may be behind."}
         </Text>
+        {gap && <HealthGapLine gap={gap} onPress={onOpenActivity} />}
         <View style={[styles.stats, { borderBottomColor: colors.line }]}>
           {stats.map((stat) => (
             <View key={stat.name} style={styles.stat}>
