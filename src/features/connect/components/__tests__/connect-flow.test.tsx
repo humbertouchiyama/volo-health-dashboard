@@ -385,6 +385,45 @@ describe('AC 4 AC 8 leaving the import', () => {
   });
 });
 
+describe('u8 AC 12 importing copy by platform', () => {
+  test('AC 12 iOS importing copy', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(
+      screen.getByText('This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'),
+    ).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Continue in background' })).toBeNull();
+
+    await press('Explore while it finishes');
+
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
+    expect(navigations()).toBe(1);
+  });
+
+  test('AC 12 Android unchanged', async () => {
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(screen.getByText("This runs on your phone. You can leave this screen; we'll finish in the background.")).toBeOnTheScreen();
+    expect(button('Continue in background')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Explore while it finishes' })).toBeNull();
+  });
+
+  test('AC 12 a release build ignores platform=ios', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ platform: 'ios' });
+    jest.replaceProperty(globalThis as unknown as { __DEV__: boolean }, '__DEV__', false);
+    const counts = heldCounts();
+    await mount(<ImportingRoute />, repo({ getHistoryCount: counts.getHistoryCount }));
+    await flush();
+
+    expect(button('Continue in background')).toBeOnTheScreen();
+  });
+});
+
 describe('AC 9 importing without access', () => {
   test.each<[string, () => Promise<HealthAccess>]>([
     ['denied', async () => ({ status: 'denied' })],

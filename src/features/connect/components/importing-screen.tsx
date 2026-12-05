@@ -13,7 +13,9 @@ const READING_WIDTH: Partial<Record<HistoryType, DimensionValue>> = { heartRate:
 export function ImportingScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { rows, leave } = useImport();
+  const { os, rows, leave } = useImport();
+  const ios = os === 'ios';
+  const label = ios ? 'Explore while it finishes' : 'Continue in background';
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.surface }]}>
@@ -26,7 +28,9 @@ export function ImportingScreen() {
           Reading your history
         </Text>
         <Text style={[styles.body, { color: colors.textBody }]}>
-          {"This runs on your phone. You can leave this screen; we'll finish in the background."}
+          {ios
+            ? 'This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'
+            : "This runs on your phone. You can leave this screen; we'll finish in the background."}
         </Text>
         <View style={[styles.list, { borderTopColor: colors.line }]}>
           {rows.map((row) => (
@@ -36,10 +40,10 @@ export function ImportingScreen() {
         <View style={styles.spacer} />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Continue in background"
+          accessibilityLabel={label}
           onPress={() => leave('/')}
           style={({ pressed }) => [styles.button, { borderColor: colors.lineStrong }, pressed && styles.dim]}>
-          <Text style={[styles.buttonLabel, { color: colors.fg }]}>Continue in background</Text>
+          <Text style={[styles.buttonLabel, { color: colors.fg }]}>{label}</Text>
         </Pressable>
       </ScrollView>
     </View>
