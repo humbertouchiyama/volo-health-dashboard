@@ -1,0 +1,13 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/area-marker
+- extendedWaitUntil:
+    visible: "WHAT'S DRIVING IT · POINTS"
+    timeout: 180000
+- tapOn: "Hemoglobin, .*"
+- extendedWaitUntil:
+    visible: "See in Labs"
+    timeout: 30000
+- waitForAnimationToEnd

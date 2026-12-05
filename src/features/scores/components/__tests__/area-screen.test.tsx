@@ -22,7 +22,8 @@ import { AreaScreen } from '../area-screen';
 jest.mock('expo-router', () => {
   const { Text } = jest.requireActual('react-native');
   return {
-    router: { back: jest.fn(), canGoBack: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn() },
+    router: { back: jest.fn(), canGoBack: jest.fn(), replace: jest.fn(), setParams: jest.fn(), dismissTo: jest.fn(), push: jest.fn() },
+    useFocusEffect: jest.fn(),
     useLocalSearchParams: jest.fn(),
     Redirect: ({ href }: { href: string }) => <Text>{`redirect ${href}`}</Text>,
   };
@@ -230,14 +231,19 @@ test('AC 6 back goes back, or replaces with Scores without history', async () =>
   expect(router.back).toHaveBeenCalledTimes(1);
 });
 
-test('AC 6 a driver goes to Labs and an action to Activity', async () => {
+test('u5 AC 11 a driver opens the panel without navigating and an action goes to Activity', async () => {
   await show();
   await loaded();
+  expect(screen.queryByText('See in Labs')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Albumin, 4.6 g/dL, raises your score by 2 points' })).toBeOnTheScreen();
+  expect(screen.queryByRole('link', { name: /your score by/ })).toBeNull();
 
-  await fireEvent.press(screen.getByRole('link', { name: 'ALT, 52 U/L, lowers your score by 11 points' }));
-  expect(router.dismissTo).toHaveBeenLastCalledWith('/labs');
-  expect(screen.getByRole('link', { name: 'Albumin, 4.6 g/dL, raises your score by 2 points' })).toBeOnTheScreen();
+  await fireEvent.press(screen.getByRole('button', { name: 'ALT, 52 U/L, lowers your score by 11 points' }));
+  expect(screen.getByText('See in Labs')).toBeOnTheScreen();
+  expect(router.dismissTo).not.toHaveBeenCalled();
+  expect(router.push).not.toHaveBeenCalled();
 
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
   await fireEvent.press(screen.getByText(FIXTURE.areas[7].actions[1]));
   expect(router.dismissTo).toHaveBeenLastCalledWith('/activity');
 });
