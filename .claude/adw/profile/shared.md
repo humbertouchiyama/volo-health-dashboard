@@ -59,11 +59,9 @@ Single-package Expo app. No backend, no monorepo.
 - A run may build the debug app itself when it is missing or out of date (below). It builds in a worktree: never in the main checkout, never on a phone.
 - Diff adds an npm dependency: `npx expo install <dep>` from `$WT`'s root, never `npm install` (it skips the SDK-compatible version).
 
-**Debug app build.** From the worktree root, after its gates pass, in the background with one blocking wait. `render.sh --boot` prints the serial of a free emulator (build.md §23):
+**Debug app build.** From the worktree root, after its gates pass, in the background with one blocking wait. `render.sh --boot` prints the serial of a free emulator, read here for its ABI. `render.sh --install` picks a free emulator again after the build, holds its lock while it installs, and writes that AVD's stamp (build.md §23):
 
-`R="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"; S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && adb -s "$S" install -r android/app/build/outputs/apk/debug/app-debug.apk`
-
-Then write the stamp: `mkdir -p "$R/.claude/adw/visual" && printf '*\n' > "$R/.claude/adw/visual/.gitignore" && printf '%s %s\n' "$(git rev-parse HEAD)" "$(cat package-lock.json app.json | shasum -a 256 | cut -c1-64)" > "$R/.claude/adw/visual/devbuild.txt"`.
+`S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && bash scripts/visual/render.sh --install android/app/build/outputs/apk/debug/app-debug.apk`
 
 `android/` stays in that worktree and goes with it.
 
@@ -99,4 +97,4 @@ for f in <paths>; do [ -f "$f" ] || { echo "VERIFY missing $f"; exit 1; }; done 
 - `.expo/`, `node_modules/`: ignored, removed with the worktree.
 - `android/` and `ios/`: in a worktree, removed with it. In the main checkout, never touched by cleanup.
 - `.cache/visual/` (renders and `metro.log`, per worktree: removed with it).
-- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild.txt`; gitignored; cleanup never touches it).
+- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild-<avd>.txt`; gitignored; cleanup never touches it).
