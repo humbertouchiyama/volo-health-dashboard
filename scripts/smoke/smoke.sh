@@ -380,6 +380,8 @@ cmd_launch() {
 arg() { awk -v k="$1" '$1==k{print $2}' "$RUN/ctl/args"; }
 
 set_state() {
+  # A release (abandon) has begun: leave its state and reason as they are.
+  [ -d "$RUN/ctl/released.lock" ] && exit 0
   echo "$1" >"$RUN/ctl/state"
   log "state $1"
 }

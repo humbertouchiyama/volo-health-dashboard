@@ -424,6 +424,10 @@ describe('AC 6 supervisor', () => {
     await Promise.all([go(), go()]);
     expect(waitFor(() => fs.existsSync(path.join(r.run, 'released')))).toBe(true);
     expect(read(path.join(r.run, 'ctl', 'release.log')).trim().split('\n')).toHaveLength(1);
+    // The supervisor, woken by its killed walker, must not overwrite the abandoned state.
+    expect(waitFor(() => !alive(r.sup), 10000)).toBe(true);
+    expect(read(path.join(r.run, 'result.md')).split('\n')[0]).toBe('verdict: not run — walk: abandoned');
+    expect(read(path.join(r.run, 'ctl', 'state')).trim()).toBe('released');
     expect(sh(['abandon', r.run]).stdout).toBe(`abandon: ${r.run} last state released\n`);
   });
 });
