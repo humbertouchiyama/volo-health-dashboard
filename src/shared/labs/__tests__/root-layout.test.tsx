@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from '@testing-library/react-native';
+import { render, renderHook, screen, within } from '@testing-library/react-native';
 
 import RootLayout from '@/app/_layout';
 
@@ -39,6 +39,11 @@ test('AC 10 the root layout provides the labs repository', async () => {
   expect(createLabsRepository()).toBeDefined();
   await render(<RootLayout />);
   expect(screen.getByText('ok')).toBeOnTheScreen();
+});
+
+test('u2 AC 5 the root layout renders its tree inside the gesture root', async () => {
+  await render(<RootLayout />);
+  expect(within(screen.getByTestId('gesture-root')).getByText('ok')).toBeOnTheScreen();
 });
 
 test('AC 10 useLabsRepository outside a provider throws', async () => {
