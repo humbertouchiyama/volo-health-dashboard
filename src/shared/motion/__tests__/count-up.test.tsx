@@ -68,6 +68,17 @@ describe('CountUp', () => {
     expect(text()).toBe('64');
   });
 
+  it('a changed value never renders the previous number', async () => {
+    const format = jest.fn((n: number) => String(n));
+    const view = await render(<CountUp testID="n" value={82} format={format} />);
+    for (const [next, previous] of [[64, 82], [82, 64]]) {
+      format.mockClear();
+      await view.rerender(<CountUp testID="n" value={next} format={format} />);
+      expect(format).not.toHaveBeenCalledWith(previous);
+      expect(text()).toBe(String(next));
+    }
+  });
+
   it('new value mid-count shows at once', async () => {
     setMotionReduced(false);
     const view = await render(<CountUp testID="n" value={82} />);
