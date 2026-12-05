@@ -59,7 +59,7 @@ export function barGeometry(value: number, [lo, hi]: Optimal, [from, to]: [numbe
   return { bandLeft, bandWidth: percent(hi) - bandLeft, mark: percent(value) };
 }
 
-// viewBox 350x64; the scale spans every test, so it does not jump between draws.
+// viewBox 350x68; the scale spans every test, so it does not jump between draws.
 export function chartGeometry(values: number[], upTo: number, [optLo, optHi]: Optimal, scaleLo: number) {
   const low = Math.min(optLo || scaleLo, ...values);
   const high = Math.max(optHi, ...values);
