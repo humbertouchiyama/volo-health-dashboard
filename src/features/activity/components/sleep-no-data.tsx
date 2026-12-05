@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { PressFeedback } from '@/shared/motion/press-feedback';
 
 // Geometry and drawing colour from StateHealth.dc.html; the viewBox is 350 wide.
 const WIDTH = 350;
@@ -55,14 +56,14 @@ export function SleepNoData({ letters, os, detail }: { letters: string[]; os: st
       </Svg>
       <Text style={[styles.hint, { color: colors.textSoft }]}>{copy.hint}</Text>
       <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text>
-      <Pressable
+      <PressFeedback
         accessibilityRole="button"
         accessibilityLabel="Which devices work?"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((shown) => !shown)}
         style={[styles.button, { borderColor: colors.lineStrong }]}>
         <Text style={[styles.buttonLabel, { color: colors.fg }]}>Which devices work?</Text>
-      </Pressable>
+      </PressFeedback>
       {open && <Text style={[styles.detail, { color: colors.muted }]}>{copy.devices}</Text>}
     </View>
   );

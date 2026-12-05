@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { type LayoutRectangle, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 
 import { Fonts, useColors } from '@/constants/theme';
+import { useDrawIn } from '@/shared/motion/draw-in';
+import { SlidingUnderline } from '@/shared/motion/sliding-underline';
 import { STATUS_COLOR } from '@/shared/scores/score-status';
 
 import type { ActivityView, Metric, SleepRow } from '../hooks/use-activity';
@@ -42,6 +45,10 @@ export function MetricSection({ view, os, metric, at }: { view: ActivityView; os
   const [chart, setChart] = useState({ request, id: asked ?? 'steps' });
   if (asked && request !== chart.request) setChart({ request, id: asked }); // each tile tap applies once (u3 spec)
   const selected = chart.id;
+  const [boxes, setBoxes] = useState<Partial<Record<MetricId, LayoutRectangle>>>({});
+  const box = boxes[selected];
+  const draw = useDrawIn(); // once per section: switching tabs does not replay it (u4 spec)
+  const reveal = useAnimatedStyle(() => ({ width: `${draw.get() * 100}%` }));
   const shown: Metric = view[selected];
   const noSleep = selected === 'sleep' ? view.noSleep : null;
   return (
@@ -54,10 +61,16 @@ export function MetricSection({ view, os, metric, at }: { view: ActivityView; os
             accessibilityLabel={label}
             accessibilityState={{ selected: id === selected }}
             onPress={() => setChart({ ...chart, id })}
-            style={[styles.tab, { borderBottomColor: id === selected ? colors.accent : 'transparent' }]}>
+            onLayout={(event) => {
+              const { layout } = event.nativeEvent;
+              setBoxes((all) => ({ ...all, [id]: layout }));
+            }}
+            /* The tab keeps its own mark until the underline has a box (u4 spec). */
+            style={[styles.tab, { borderBottomColor: !box && id === selected ? colors.accent : 'transparent' }]}>
             <Text style={[styles.tabLabel, { color: id === selected ? colors.fg : colors.muted }]}>{label}</Text>
           </Pressable>
         ))}
+        {box && <SlidingUnderline x={box.x} y={box.y + box.height - 2} width={box.width} color={colors.accent} />}
       </View>
       {noSleep ? (
         <SleepNoData letters={view.letters} os={os} detail={noSleep.detail} />
@@ -74,9 +87,12 @@ export function MetricSection({ view, os, metric, at }: { view: ActivityView; os
             {shown.link !== '' && <Text style={[styles.link, { color: shown.linked ? colors.accent : colors.muted }]}>{shown.link}</Text>}
           </View>
           <Text style={[styles.sub, { color: colors.textBody }]}>{shown.sub}</Text>
-          {selected === 'steps' && <StepsChart letters={view.letters} steps={view.steps} />}
-          {selected === 'heart' && <HeartChart letters={view.letters} heart={view.heart} />}
-          {selected === 'sleep' && <SleepChart sleep={view.sleep} />}
+          {/* Clips the chart from the left; the Svg keeps its width (u4 spec). */}
+          <Animated.View testID="metric-reveal" style={[styles.reveal, reveal]}>
+            {selected === 'steps' && <StepsChart letters={view.letters} steps={view.steps} />}
+            {selected === 'heart' && <HeartChart letters={view.letters} heart={view.heart} />}
+            {selected === 'sleep' && <SleepChart sleep={view.sleep} />}
+          </Animated.View>
         </>
       )}
     </View>
@@ -256,4 +272,5 @@ const styles = StyleSheet.create({
   link: { maxWidth: 120, textAlign: 'right', fontFamily: Fonts.mono, fontSize: 11, lineHeight: 16.5 },
   sub: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 16.5, marginTop: 8 },
   chart: { marginTop: 14.5 },
+  reveal: { overflow: 'hidden' },
 });
