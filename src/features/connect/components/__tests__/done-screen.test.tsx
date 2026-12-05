@@ -200,6 +200,19 @@ describe('AC 5 without access', () => {
   });
 });
 
+test('a failed re-read keeps Done', async () => {
+  const getAccess = jest.fn(async () => granted('offered'));
+  const { client } = await mount(repo({ getAccess }));
+  getAccess.mockImplementation(() => Promise.reject(new Error('MARKER')));
+
+  await act(() => client.refetchQueries({ queryKey: ['health', 'doneAccess'] }));
+  await flush();
+
+  expect(client.getQueryState(['health', 'doneAccess'])?.status).toBe('error');
+  expect(screen.getByText('STEP 4 OF 4 · CONNECTED')).toBeOnTheScreen();
+  expect(navigations()).toBe(0);
+});
+
 describe('AC 6 the past data card', () => {
   test('shows on Android while offered', async () => {
     await mount(withPast('offered'));

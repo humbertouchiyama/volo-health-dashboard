@@ -29,7 +29,7 @@ export function ImportingScreen() {
         </Text>
         <Text style={[styles.body, { color: colors.textBody }]}>
           {ios
-            ? 'This runs on your iPhone. Keep Volo open to finish faster; anything left continues next time you open the app.'
+            ? 'This runs on your iPhone. Keep Volo open to finish faster.'
             : "This runs on your phone. You can leave this screen; we'll finish in the background."}
         </Text>
         <View style={[styles.list, { borderTopColor: colors.line }]}>
