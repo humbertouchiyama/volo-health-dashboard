@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useColors } from '@/constants/theme';
 import { LaunchGate } from '@/features/connect/hooks/use-connect';
@@ -28,22 +29,24 @@ export default function RootLayout() {
   };
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <LabsRepositoryProvider repository={labsRepository}>
-        <HealthRepositoryProvider repository={scenario?.flags.history === 'long' ? longHistoryRepository : repository}>
-          <ThemeProvider value={theme}>
-            <Stack screenOptions={{ headerShown: false }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="connect" />
-              <Stack.Screen name="importing" />
-              <Stack.Screen name="connected" />
-              <Stack.Screen name="visual/[state]" />
-            </Stack>
-            <LaunchGate />
-            <StatusBar style="light" hidden={scenario !== null} />
-          </ThemeProvider>
-        </HealthRepositoryProvider>
-      </LabsRepositoryProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView testID="gesture-root">
+      <QueryClientProvider client={queryClient}>
+        <LabsRepositoryProvider repository={labsRepository}>
+          <HealthRepositoryProvider repository={scenario?.flags.history === 'long' ? longHistoryRepository : repository}>
+            <ThemeProvider value={theme}>
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="connect" />
+                <Stack.Screen name="importing" />
+                <Stack.Screen name="connected" />
+                <Stack.Screen name="visual/[state]" />
+              </Stack>
+              <LaunchGate />
+              <StatusBar style="light" hidden={scenario !== null} />
+            </ThemeProvider>
+          </HealthRepositoryProvider>
+        </LabsRepositoryProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
