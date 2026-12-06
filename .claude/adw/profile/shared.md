@@ -61,9 +61,9 @@ Single-package Expo app. No backend, no monorepo.
 - A run may build the debug app itself when it is missing or out of date (below). It builds in a worktree: never in the main checkout, never on a phone.
 - Diff adds an npm dependency: `npx expo install <dep>` from `$WT`'s root, never `npm install` (it skips the SDK-compatible version).
 
-**Debug app build.** From the worktree root, after its gates pass, in the background with one blocking wait. `render.sh --boot` prints the serial of a free emulator, read here for its ABI. `render.sh --install` picks a free emulator again after the build, holds its lock while it installs, and writes that AVD's stamp (build.md §23):
+**Debug app build.** From the worktree root, after its gates pass, in the background with one blocking wait. No device is needed. `render.sh --install` caches the APK in the main checkout for this `package-lock.json` + `app.json`; each render installs it on its own emulator (build.md §23):
 
-`S="$(bash scripts/visual/render.sh --boot)" && npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures="$(adb -s "$S" shell getprop ro.product.cpu.abi | tr -d '\r')" ) && bash scripts/visual/render.sh --install android/app/build/outputs/apk/debug/app-debug.apk`
+`npx expo prebuild --platform android --no-install && grep -qx "expo.sqlite.useSQLCipher=true" android/gradle.properties && ( cd android && ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a ) && bash scripts/visual/render.sh --install android/app/build/outputs/apk/debug/app-debug.apk`
 
 `android/` stays in that worktree and goes with it.
 
@@ -102,5 +102,6 @@ for f in <paths>; do [ -f "$f" ] || { echo "VERIFY missing $f"; exit 1; }; done 
 - `.expo/`, `node_modules/`: ignored, removed with the worktree.
 - `android/` and `ios/`: in a worktree, removed with it. In the main checkout, never touched by cleanup.
 - `.cache/visual/` (renders and `metro.log`, per worktree: removed with it).
-- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `devbuild-<avd>.txt`; gitignored; cleanup never touches it).
+- `.claude/adw/visual/` in the main checkout (sign-off packs, base renders, `apk-<native hash>.apk`; gitignored; cleanup never touches it).
+- `$HOME/.cache/healthdashboard-render/runs/` (one record per render emulator: owner, AVD, port, pids) and any leftover `render-*` AVD it names: the next render sweeps those whose owner is dead. Cleanup removes neither.
 - `.cache/smoke/` in the main checkout (build worktree, `dd/`, `runs/`, `lock`, the runner's own `maestro/`): cleanup never touches it while `lock` exists; run folders older than 14 days may go.

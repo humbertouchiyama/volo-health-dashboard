@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Render visual states on a free emulator. Usage: render.sh <state>... | --boot | --install <apk>.
+# Render visual states on an emulator this run owns. Usage: render.sh <state>... | --install <apk>.
 # Exit codes: build.md §23.
 set -uo pipefail
 
 APP=dev.practice.healthdashboard
-EMU="$HOME/Library/Android/sdk/emulator/emulator"
+SDK="$HOME/Library/Android/sdk"
+EMU="$SDK/emulator/emulator"
+AVDMANAGER="$SDK/cmdline-tools/latest/bin/avdmanager"
+IMAGE="system-images;android-34;google_apis_playstore;arm64-v8a"
 MAESTRO="$HOME/.maestro/bin/maestro"
 OUT=.cache/visual
 LOCKS="$HOME/.cache/healthdashboard-render"
+RUNS="$LOCKS/runs"
 BG=0A0A0C
 OVERLAY=com.android.internal.display.cutout.emulation.noCutout
 # A device image can draw its cutout from its own overlay (Pixel_8 has no noCutout overlay).
@@ -20,41 +24,25 @@ ANIMS=(window_animation_scale transition_animation_scale animator_duration_scale
 # Own Metro port: the owner's Metro keeps 8081 (run decision).
 PORT="${VISUAL_PORT:-8082}"
 PREFS="shared_prefs/${APP}_preferences.xml"
+# Even ports in adb's auto-detect range, without the smoke runner's 5570.
+EMU_PORTS=(5572 5574 5576 5578 5580 5582 5584)
+ADB_SECONDS="${RENDER_ADB_SECONDS:-10}"
+BOOT_SECONDS="${RENDER_BOOT_SECONDS:-240}"
 
 S=""
 AVD=""
-HELD=()
+EPORT=""
+EPID=""
+REC=""
+CPID=""
 MPID=""
-REVERSED=0
-SIZED=0
-ANIM_SAVED=0
-OVERLAY_ON=0
-DEVICE_OVERLAYS_OFF=()
-IMMERSIVE_SAVED=0
-SAVED_IMMERSIVE=""
-SAVED_ANIMS=()
-PREF_SET=0
-HAD_PREFS=0
-SAVED_PREFS=""
+HELD=()
 
-running() {
-  # emulator-5570 belongs to the app smoke runner (build.md §21).
-  adb devices | awk '/^emulator-[0-9]+[[:space:]]+device$/ && $1 != "emulator-5570" {print $1}'
-}
+# Every adb call is time-limited; the install uses `command adb` under child.
+adb() { perl -e 'alarm shift; exec @ARGV or exit 127' "$ADB_SECONDS" adb "$@"; }
 
 avd_of() {
   adb -s "$1" emu avd name 2>/dev/null | head -1 | tr -d '\r'
-}
-
-find_serial() {
-  local s
-  for s in $(running); do
-    if [ "$(avd_of "$s")" = "$1" ]; then
-      echo "$s"
-      return 0
-    fi
-  done
-  return 1
 }
 
 # An emulator still starting has a process before adb can name it.
@@ -62,30 +50,24 @@ has_process() {
   pgrep -f -- "(-avd |@)$1( |\$)" >/dev/null
 }
 
-has_app() {
-  [ -n "$(adb -s "$1" shell pm path "$APP" 2>/dev/null | tr -d '\r')" ]
-}
-
-# Free: the launcher is in front and no port is forwarded.
-is_free() {
-  local dump front
-  [ -z "$(adb -s "$1" reverse --list 2>/dev/null | tr -d '[:space:]')" ] || return 1
-  # Captured first: under pipefail, grep closing the pipe early would read as busy.
-  dump="$(adb -s "$1" shell dumpsys activity activities 2>/dev/null)"
-  front="$(grep -m1 'ResumedActivity' <<<"$dump")"
-  grep -qi launcher <<<"$front"
-}
-
-stamp_file() {
-  echo "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/adw/visual/devbuild-$1.txt"
-}
-
 native_hash() {
   cat package-lock.json app.json | shasum -a 256 | cut -c1-64
 }
 
-stamp_current() {
-  [ "$(cut -d ' ' -f2 "$(stamp_file "$1")" 2>/dev/null)" = "$(native_hash)" ]
+visual_dir() { echo "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.claude/adw/visual"; }
+apk_file() { echo "$(visual_dir)/apk-$(native_hash).apk"; }
+
+# Fills the APK cache of the main checkout; no device is touched.
+cache_apk() {
+  local out
+  [ -f "$1" ] || { echo "render: no APK $1" >&2; exit 2; }
+  out="$(apk_file)"
+  if ! { mkdir -p "$(dirname "$out")" && printf '*\n' >"$(dirname "$out")/.gitignore" &&
+    cp "$1" "$out.$$" && mv -f "$out.$$" "$out"; }; then
+    echo "render: could not cache $1" >&2
+    exit 4
+  fi
+  echo "$out"
 }
 
 # One run per name (an AVD or a Metro port); a lock whose owner process is gone is taken over.
@@ -124,114 +106,6 @@ release_last() {
   unset "HELD[$last]"
 }
 
-wait_boot() {
-  local avd="$1" i
-  for ((i = 0; i < 120; i++)); do
-    [ -n "$S" ] || S="$(find_serial "$avd")"
-    if [ -n "$S" ] && [ "$(adb -s "$S" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
-      return 0
-    fi
-    sleep 2
-  done
-  echo "render: $avd did not boot" >&2
-  return 1
-}
-
-# Stopped AVDs, best first: a current build, then the calibrated AVD, then the rest.
-avds_by_preference() {
-  local all avd
-  all="$("$EMU" -list-avds 2>/dev/null)"
-  {
-    for avd in $all; do
-      if stamp_current "$avd"; then echo "$avd"; fi
-    done
-    grep -x "$CALIBRATED_AVD" <<<"$all"
-    printf '%s\n' "$all"
-  } | awk 'NF && !seen[$0]++'
-}
-
-# Takes a free running emulator, else boots a stopped AVD; "render" accepts only one with the app.
-boot() {
-  local need="$1" want s avd pid without_app=0
-  for want in current app any; do
-    [ "$need" = render ] && [ "$want" = any ] && continue
-    for s in $(running); do
-      if [ "$want" != any ] && ! has_app "$s"; then
-        continue
-      fi
-      avd="$(avd_of "$s")"
-      [ -n "$avd" ] || continue
-      if [ "$want" = current ] && ! stamp_current "$avd"; then
-        continue
-      fi
-      if is_free "$s" && lock "$avd"; then
-        S="$s"
-        AVD="$avd"
-        wait_boot "$avd" || exit 3
-        return 0
-      fi
-    done
-  done
-  for avd in $(avds_by_preference); do
-    [ "$avd" = "$SMOKE_AVD" ] && continue
-    if ! find_serial "$avd" >/dev/null && ! has_process "$avd" && lock "$avd"; then
-      nohup "$EMU" -avd "$avd" -no-snapshot-save -no-boot-anim >/dev/null 2>&1 &
-      pid=$!
-      S=""
-      AVD="$avd"
-      if ! wait_boot "$avd"; then
-        # This run started it, so this run stops it.
-        kill_tree "$pid"
-        exit 3
-      fi
-      if [ "$need" != render ] || has_app "$S"; then
-        return 0
-      fi
-      # This run started it, so this run stops it.
-      adb -s "$S" emu kill >/dev/null 2>&1
-      release_last
-      without_app=1
-    fi
-  done
-  if [ "$without_app" = 1 ] || { [ "$need" = render ] && free_without_app; }; then
-    echo "render: app not installed on any free emulator — see shared.md §4" >&2
-    exit 4
-  fi
-  echo "render: no free emulator" >&2
-  exit 3
-}
-
-free_without_app() {
-  local s avd
-  for s in $(running); do
-    avd="$(avd_of "$s")"
-    if [ -n "$avd" ] && ! has_app "$s" && is_free "$s" && lock "$avd"; then
-      release_last
-      return 0
-    fi
-  done
-  return 1
-}
-
-# Installs a debug APK on a free emulator, holding its lock until the stamp is written.
-install_apk() {
-  local apk="$1" stamp
-  if [ ! -f "$apk" ]; then
-    echo "render: no APK $apk" >&2
-    exit 2
-  fi
-  boot any
-  if ! adb -s "$S" install -r "$apk" >&2; then
-    echo "render: install failed on $S" >&2
-    exit 4
-  fi
-  stamp="$(stamp_file "$AVD")"
-  mkdir -p "$(dirname "$stamp")" &&
-    printf '*\n' >"$(dirname "$stamp")/.gitignore" &&
-    printf '%s %s\n' "$(git rev-parse HEAD)" "$(native_hash)" >"$stamp" || exit 4
-  echo "$S"
-}
-
 # Writes stdin to the app's default prefs file (debug APK, so run-as works).
 write_prefs() {
   local tmp="/data/local/tmp/visual_prefs.xml"
@@ -255,69 +129,202 @@ kill_tree() {
   kill "$1" 2>/dev/null
 }
 
-restore() {
-  local rc=$? i
-  trap - EXIT
-  if [ -n "$MPID" ]; then
-    kill_tree "$MPID"
-  fi
-  if [ "$REVERSED" = 1 ]; then
-    adb -s "$S" reverse --remove "tcp:$PORT" >/dev/null 2>&1
-  fi
-  if [ "$SIZED" = 1 ]; then
-    adb -s "$S" shell wm size reset
-    adb -s "$S" shell wm density reset
-  fi
-  if [ "$ANIM_SAVED" = 1 ]; then
-    for i in "${!ANIMS[@]}"; do
-      if [ "${SAVED_ANIMS[$i]}" = "null" ]; then
-        adb -s "$S" shell settings delete global "${ANIMS[$i]}" >/dev/null
-      else
-        adb -s "$S" shell settings put global "${ANIMS[$i]}" "${SAVED_ANIMS[$i]}"
-      fi
-    done
-  fi
-  if [ "$OVERLAY_ON" = 1 ]; then
-    adb -s "$S" shell cmd overlay disable "$OVERLAY"
-  fi
-  if [ "$PREF_SET" = 1 ]; then
-    adb -s "$S" shell am force-stop "$APP"
-    adb -s "$S" shell input keyevent HOME
-    if [ "$HAD_PREFS" = 1 ]; then
-      printf '%s\n' "$SAVED_PREFS" | write_prefs
-    else
-      adb -s "$S" shell run-as "$APP" rm -f "$PREFS"
-    fi
-  fi
-  for i in ${DEVICE_OVERLAYS_OFF[@]+"${DEVICE_OVERLAYS_OFF[@]}"}; do
-    adb -s "$S" shell cmd overlay enable "$i"
+lstart_of() { LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //; s/ $//'; }
+same_process() { [ -n "${1:-}" ] && [ -n "${2:-}" ] && [ "$(lstart_of "$1")" = "$2" ]; }
+
+wait_gone() { # <pid> <start> <tries>
+  local i
+  for ((i = 0; i < $3; i++)); do
+    same_process "$1" "$2" || return 0
+    sleep 2
   done
-  if [ "$IMMERSIVE_SAVED" = 1 ]; then
-    if [ -z "$SAVED_IMMERSIVE" ] || [ "$SAVED_IMMERSIVE" = "null" ]; then
-      adb -s "$S" shell settings delete secure immersive_mode_confirmations >/dev/null
-    else
-      adb -s "$S" shell settings put secure immersive_mode_confirmations "$SAVED_IMMERSIVE"
+  return 1
+}
+
+stop() { # <pid> <start>
+  same_process "$1" "$2" || return 0
+  kill_tree "$1"
+  wait_gone "$1" "$2" 5 || kill -9 "$1" 2>/dev/null
+}
+
+# A record is published whole, under a name no other record has.
+publish_record() { # <created: 0|1>
+  local tmp start
+  start="$(lstart_of $$)"
+  [ -n "$start" ] && mkdir -p "$RUNS" && tmp="$(mktemp -d "$RUNS/.new.XXXXXXXX")" || return 1
+  echo "$start" >"$tmp/owner" && echo "$AVD" >"$tmp/avd" && echo "$EPORT" >"$tmp/port" || return 1
+  if [ "$1" = 1 ]; then : >"$tmp/created" || return 1; fi
+  [ ! -e "$RUNS/$$-${tmp##*.}" ] && mv "$tmp" "$RUNS/$$-${tmp##*.}" && REC="$RUNS/$$-${tmp##*.}"
+}
+
+record_emu() { printf '%s %s\n' "$1" "$(lstart_of "$1")" >"$REC/emu.tmp" && mv -f "$REC/emu.tmp" "$REC/emu"; }
+record_child() { [ -z "$REC" ] || printf '%s %s\n' "$1" "$(lstart_of "$1")" >>"$REC/children"; }
+
+# A live pid is dead only on two readable, different start times.
+owner_dead() { # <record>
+  local pid="${1##*/}" was now
+  pid="${pid%%-*}"
+  kill -0 "$pid" 2>/dev/null || return 0
+  was="$(cat "$1/owner" 2>/dev/null)"
+  now="$(lstart_of "$pid")"
+  [ -n "$was" ] && [ -n "$now" ] && [ "$was" != "$now" ]
+}
+
+# Launched but never recorded: only our flags on our port count.
+stop_unrecorded() { # <record> <avd> <port>
+  local other p cmd
+  for other in "$RUNS"/*; do
+    [ "$other" != "$1" ] && [ "$(cat "$other/port" 2>/dev/null)" = "$3" ] && ! owner_dead "$other" && return 0
+  done
+  for p in $(pgrep -f -- "(-avd |@)$2( |\$)"); do
+    cmd=" $(ps -ww -o command= -p "$p") "
+    [[ "$cmd" == *" -port $3 "* && "$cmd" == *" -read-only "* ]] && stop "$p" "$(lstart_of "$p")"
+  done
+}
+
+teardown() { # <record>
+  local rec="$1" avd port pid="" start="" p list
+  avd="$(cat "$rec/avd" 2>/dev/null)"
+  port="$(cat "$rec/port" 2>/dev/null)"
+  if [ -f "$rec/children" ]; then
+    while read -r pid start; do stop "$pid" "$start"; done <"$rec/children"
+  fi
+  pid="" start=""
+  if [ -f "$rec/emu" ]; then
+    read -r pid start <"$rec/emu"
+    if same_process "$pid" "$start" && [ "$(avd_of "emulator-$port")" = "$avd" ]; then
+      adb -s "emulator-$port" emu kill >/dev/null 2>&1
+      wait_gone "$pid" "$start" 30
     fi
+    stop "$pid" "$start"
+  elif [ ! -e "$rec/created" ] && [ -n "$avd" ] && [ -n "$port" ]; then
+    stop_unrecorded "$rec" "$avd" "$port"
+  fi
+  if [ -e "$rec/created" ] && [[ "$avd" == render-* ]]; then
+    for p in $(pgrep -f -- "(-avd |@)$avd( |\$)"); do stop "$p" "$(lstart_of "$p")"; done
+    "$AVDMANAGER" delete avd -n "$avd" >/dev/null 2>&1
+    # Captured first: under pipefail a pipe into grep -q can read as "not listed".
+    if ! list="$("$EMU" -list-avds 2>/dev/null)" || grep -qx "$avd" <<<"$list"; then
+      echo "render: could not delete AVD $avd; the next render retries" >&2
+      return 1
+    fi
+  fi
+  rm -rf "$rec"
+}
+
+sweep() {
+  local rec
+  for rec in "$RUNS"/*; do
+    [ -d "$rec" ] && owner_dead "$rec" && lock "sweep-${rec##*/}" || continue
+    teardown "$rec"
+    release_last
+  done
+}
+
+# wait is interruptible by a trap, a foreground child is not.
+child() {
+  "$@" &
+  CPID=$!
+  record_child "$CPID"
+  wait "$CPID"
+  local rc=$?
+  CPID=""
+  return "$rc"
+}
+
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  trap '' INT TERM HUP
+  [ -n "$CPID" ] && kill_tree "$CPID"
+  [ -n "$MPID" ] && kill_tree "$MPID"
+  if [ -n "$REC" ] && [ -d "$REC" ]; then
+    [ -n "$EPID" ] && [ ! -f "$REC/emu" ] && record_emu "$EPID"
+    teardown "$REC"
   fi
   release
   exit "$rc"
 }
 
-trap release EXIT
+# A stopped AVD nobody runs, the calibrated one first; never the smoke runner's or another run's.
+pick_avd() {
+  local all avd
+  all="$("$EMU" -list-avds 2>/dev/null)"
+  for avd in $({ grep -x "$CALIBRATED_AVD" <<<"$all"; printf '%s\n' "$all"; } | awk 'NF && !seen[$0]++'); do
+    [ "$avd" != "$SMOKE_AVD" ] && [[ "$avd" != render-* ]] && ! has_process "$avd" && lock "$avd" || continue
+    AVD="$avd"
+    return 0
+  done
+  return 1
+}
 
-if [ "$#" -eq 1 ] && [ "$1" = "--boot" ]; then
-  boot any
-  echo "$S"
-  exit 0
-fi
+pick_port() {
+  local p
+  for p in "${EMU_PORTS[@]}"; do
+    lock "emu-$p" || continue
+    if lsof -nP -iTCP:"$p" -iTCP:"$((p + 1))" -sTCP:LISTEN >/dev/null 2>&1; then
+      release_last
+      continue
+    fi
+    EPORT="$p"
+    S="emulator-$p"
+    return 0
+  done
+  return 1
+}
+
+create_avd() {
+  echo no | JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home 2>/dev/null)}" "$AVDMANAGER" create avd -n "$AVD" -k "$IMAGE" -d pixel_8 >&2
+}
+
+wait_boot() {
+  local end=$((SECONDS + BOOT_SECONDS))
+  while [ "$SECONDS" -lt "$end" ]; do
+    kill -0 "$EPID" 2>/dev/null || return 1
+    if [ "$(adb -s "$S" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && [ "$(avd_of "$S")" = "$AVD" ]; then
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+# Boots a stopped AVD read-only, else a new one; recorded before anything is created or launched.
+start_emulator() {
+  local created=0 ro=()
+  if ! pick_avd; then
+    if [ ! -d "$SDK/${IMAGE//;//}" ]; then
+      echo "render: no stopped AVD and no system image at $SDK/${IMAGE//;//}" >&2
+      exit 3
+    fi
+    AVD="render-$$-$(date +%s)"
+    created=1
+  fi
+  pick_port || { echo "render: no free emulator port" >&2; exit 3; }
+  publish_record "$created" || { echo "render: could not write the run record" >&2; exit 3; }
+  if [ "$created" = 1 ]; then
+    child create_avd || { echo "render: could not create AVD $AVD" >&2; exit 3; }
+  else
+    ro=(-read-only)
+  fi
+  nohup "$EMU" -avd "$AVD" -port "$EPORT" -memory 2048 -no-snapshot -no-boot-anim ${ro[@]+"${ro[@]}"} >/dev/null 2>&1 &
+  EPID=$!
+  record_emu "$EPID"
+  wait_boot || { echo "render: $AVD did not boot" >&2; exit 3; }
+}
+
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [ "$#" -eq 2 ] && [ "$1" = "--install" ]; then
-  install_apk "$2"
+  cache_apk "$2"
   exit 0
 fi
 
-if [ "$#" -eq 0 ]; then
-  echo "usage: render.sh <state>... | --boot | --install <apk>" >&2
+if [ "$#" -eq 0 ] || [[ "$1" == --* ]]; then
+  echo "usage: render.sh <state>... | --install <apk>" >&2
   exit 2
 fi
 for state in "$@"; do
@@ -327,17 +334,23 @@ for state in "$@"; do
   fi
 done
 
+sweep
+
+if [ ! -f "$(apk_file)" ]; then
+  echo "render: no cached debug app for this package-lock.json and app.json — see shared.md §4" >&2
+  exit 4
+fi
+
 # Port first: a render that cannot have Metro must not boot an emulator.
 if ! lock "port-$PORT" || lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
   echo "render: port $PORT busy (environment fault, shared.md §10)" >&2
   exit 7
 fi
 
-boot render
-
-if ! stamp_current "$AVD"; then
-  echo "render: dev build on $AVD stale or unstamped; renders continue" >&2
-fi
+start_emulator
+# The AVD may carry an app signed elsewhere; it is read-only or this run's own.
+adb -s "$S" uninstall "$APP" >/dev/null 2>&1
+child command adb -s "$S" install "$(apk_file)" >&2 || { echo "render: install failed on $S" >&2; exit 4; }
 
 if [ "$AVD" != "$CALIBRATED_AVD" ]; then
   echo "render: $AVD is not $CALIBRATED_AVD; smoke runs first to check its calibration" >&2
@@ -345,10 +358,10 @@ if [ "$AVD" != "$CALIBRATED_AVD" ]; then
 fi
 
 mkdir -p "$OUT"
-trap restore EXIT
 
 CI=1 EXPO_PUBLIC_HEALTH_SOURCE=fake npx expo start --port "$PORT" --clear >"$OUT/metro.log" 2>&1 &
 MPID=$!
+record_child "$MPID"
 ready=0
 for ((i = 0; i < 90; i++)); do
   if curl -s "localhost:$PORT/status" 2>/dev/null | grep -q 'packager-status:running'; then
@@ -362,42 +375,27 @@ if [ "$ready" != 1 ]; then
   exit 7
 fi
 adb -s "$S" reverse "tcp:$PORT" "tcp:$PORT" >/dev/null
-REVERSED=1
 
 adb -s "$S" shell wm size 780x1688
 adb -s "$S" shell wm density 320
-SIZED=1
-for i in "${!ANIMS[@]}"; do
-  SAVED_ANIMS[i]="$(adb -s "$S" shell settings get global "${ANIMS[$i]}" | tr -d '\r')"
-done
-ANIM_SAVED=1
 for a in "${ANIMS[@]}"; do
   adb -s "$S" shell settings put global "$a" 0
 done
 overlays="$(adb -s "$S" shell cmd overlay list | tr -d '\r')"
 if grep -qxF "[ ] $OVERLAY" <<<"$overlays"; then
   adb -s "$S" shell cmd overlay enable "$OVERLAY"
-  OVERLAY_ON=1
 fi
 for o in $(awk -v p="$DEVICE_OVERLAY_PREFIX" '$1 == "[x]" && index($2, p) == 1 {print $2}' <<<"$overlays"); do
   adb -s "$S" shell cmd overlay disable "$o"
-  DEVICE_OVERLAYS_OFF+=("$o")
 done
-SAVED_IMMERSIVE="$(adb -s "$S" shell settings get secure immersive_mode_confirmations | tr -d '\r')"
-IMMERSIVE_SAVED=1
 adb -s "$S" shell settings put secure immersive_mode_confirmations confirmed
-if adb -s "$S" shell run-as "$APP" test -f "$PREFS"; then
-  HAD_PREFS=1
-  SAVED_PREFS="$(adb -s "$S" shell run-as "$APP" cat "$PREFS" | tr -d '\r')"
-fi
-PREF_SET=1
 
 for state in "$@"; do
   if ! point_app_at_metro; then
     echo "render: could not point the app at Metro on port $PORT" >&2
     exit 5
   fi
-  if ! "$MAESTRO" --device "$S" test ".maestro/visual/$state.yaml"; then
+  if ! child "$MAESTRO" --device "$S" test --driver-host-port "$((EPORT + 2000))" ".maestro/visual/$state.yaml"; then
     echo "render: flow $state failed" >&2
     exit 5
   fi
