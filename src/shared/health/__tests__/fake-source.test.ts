@@ -406,3 +406,13 @@ describe('u7 seam', () => {
     expect(await new FakeSource().getAccess()).toMatchObject({ status: 'granted' });
   });
 });
+
+test('plan-success-motion AC 9 the goalMet week meets Zone 2 and strength', async () => {
+  withHealth('goalMet');
+
+  const week = weekOf(await new FakeSource().getWeek({ age: 37 }));
+
+  expect(week.days.map((d) => d.zone2Minutes)).toEqual([33, 0, 40, 0, 35, 30, 22]);
+  expect(week.workouts.filter((w) => w.kind === 'strength').map((w) => w.date)).toEqual(['2026-12-01', '2026-11-28']);
+  expect(week.workouts.filter((w) => w.kind === 'interval')).toEqual([]);
+});

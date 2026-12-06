@@ -59,6 +59,9 @@ const WORKOUTS: FakeWorkout[] = [
   { id: 'fake-2', kind: 'strength', title: 'Strength, lower body', day: 4, from: [18, 0], to: [18, 50], minutes: 50, distanceMeters: null, avgBpm: null, zone2Minutes: 0, exerciseCount: 6 },
   { id: 'fake-3', kind: 'run', title: 'Easy run', day: 2, from: [8, 0], to: [8, 31], minutes: 31, distanceMeters: 5200, avgBpm: 138, zone2Minutes: 25, exerciseCount: null },
 ];
+// Meets the Zone 2 and strength goals; the default week is unchanged (plan-success-motion spec AC 9).
+const GOAL_ZONE2 = [33, 0, 40, 0, 35, 30, 22];
+const GOAL_WORKOUT: FakeWorkout = { id: 'fake-4', kind: 'strength', title: 'Strength, upper body', day: 1, from: [18, 0], to: [18, 40], minutes: 40, distanceMeters: null, avgBpm: null, zone2Minutes: 0, exerciseCount: 5 };
 const MINUTE_MS = 60_000;
 const LAST_DATA = '2026-11-26'; // StateHealth: last data 26 NOV
 
@@ -118,7 +121,7 @@ export class FakeSource implements HealthRepository {
     if ((await this.flags()).stopped || !this.granted(scenario)) return { status: 'permissionDenied' };
     if (scenario === 'empty') return { status: 'empty', data: emptyWeek(this.now, age) };
     if (scenario === 'error') throw new Error(READ_FAILED);
-    const built = buildWeek(this.now, age, scenario === 'earlyMorning');
+    const built = buildWeek(this.now, age, scenario === 'earlyMorning', scenario === 'goalMet');
     const week = scenario === 'noSleep' ? { ...built, sleep: null, sleepNights: 0 } : built;
     const data = blank(week, new Set(this.types ?? HEALTH_DATA_TYPES));
     return { status: hasData(data) ? 'ok' : 'empty', data };
@@ -232,14 +235,14 @@ function emptyWeek(now: Date, age: number | null): HealthWeek {
   };
 }
 
-function buildWeek(now: Date, age: number | null, early: boolean): HealthWeek {
+function buildWeek(now: Date, age: number | null, early: boolean, goalMet: boolean): HealthWeek {
   const days: ActivityDay[] = STEPS.map((steps, i) => ({
     date: toLocalDate(localTime(now, i, 12)),
     steps,
-    zone2Minutes: ZONE2[i],
+    zone2Minutes: (goalMet ? GOAL_ZONE2 : ZONE2)[i],
     heart: { lowBpm: HEART_LOW[i], highBpm: HEART_HIGH[i], restingBpm: RESTING[i] },
   }));
-  const workouts = WORKOUTS.map(({ day, from, to, ...workout }) => ({
+  const workouts = (goalMet ? [...WORKOUTS, GOAL_WORKOUT] : WORKOUTS).map(({ day, from, to, ...workout }) => ({
     ...workout,
     date: toLocalDate(localTime(now, day, 12)),
     start: localTime(now, day, ...from).toISOString(),

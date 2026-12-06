@@ -148,3 +148,9 @@ test('u5 AC 10 the panel and focused Labs states, each with a flow', () => {
   expect(fs.readFileSync(flow('area-marker'), 'utf8')).toMatch(/tapOn: "Hemoglobin, \.\*"/);
   expect(fs.readFileSync(flow('area-marker-out'), 'utf8')).toMatch(/tapOn: "ApoB, \.\*"/);
 });
+
+test('plan-success-motion AC 9 the goal state resolves to Activity with its flow', () => {
+  expect(resolveScenario('activity-goal', true)).toEqual({ route: '/activity', flags: { network: 'online', health: 'goalMet' } });
+  const fs = jest.requireActual('fs'); // no node types in tsconfig
+  expect(fs.existsSync(`${process.cwd()}/.maestro/visual/activity-goal.yaml`)).toBe(true);
+});

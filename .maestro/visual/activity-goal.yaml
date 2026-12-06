@@ -1,0 +1,9 @@
+appId: dev.practice.healthdashboard
+---
+- stopApp
+# render.sh clears app data and sets the Metro host before this flow.
+- openLink: healthdashboard://visual/activity-goal
+- extendedWaitUntil:
+    visible: "Zone 2 cardio, .*goal reached.*"
+    timeout: 180000
+- waitForAnimationToEnd
