@@ -25,7 +25,7 @@ export type Metric = { kicker: string; big: string; unit: string; link: string; 
 export type SleepRow = 'awake' | 'rem' | 'light' | 'deep';
 export type ActivityView = {
   letters: string[];
-  plan: { id: string; name: string; hint: string; forLabel: string; tone: Tone; filled: boolean[]; done: string; goal: string }[] | null;
+  plan: { id: string; name: string; hint: string; forLabel: string; tone: Tone; filled: boolean[]; done: string; goal: string; dates: string[]; met: boolean }[] | null;
   steps: Metric & { values: (number | null)[]; goal: number | null };
   heart: Metric & { days: { low: number | null; high: number | null; resting: number | null }[]; reference: number | null };
   sleep: Metric & { segments: { row: SleepRow; from: number; to: number }[]; axis: [string, string, string] | null };
@@ -72,20 +72,29 @@ function planRows({ week, granted, targets }: ActivityInput): ActivityView['plan
   if (!targets) return null;
   return targets.plan.map(({ id, name, goal, areas }) => {
     const tone: Tone = areas.some((a) => a.tone === 'poor') ? 'poor' : areas.some((a) => a.tone === 'marginal') ? 'marginal' : 'muted';
-    const row = { id, name, hint: PLAN_HINTS[id], tone, forLabel: `FOR ${areas.map((a) => a.name.toUpperCase()).join(' · ')}` };
+    const row = { id, name, hint: PLAN_HINTS[id], tone, forLabel: `FOR ${areas.map((a) => a.name.toUpperCase()).join(' · ')}`, dates: week.days.map((day) => day.date) };
     if (id === 'zone2') {
       const minutes = present(week.days.map((day) => day.zone2Minutes));
+      const total = minutes.length ? sum(minutes) : null;
       return {
         ...row,
         filled: week.days.map((day) => (day.zone2Minutes ?? 0) >= ZONE2_DAY_MINUTES),
-        done: minutes.length ? String(sum(minutes)) : DASH,
+        done: total === null ? DASH : String(total),
         goal: `${goal} min`,
+        met: total !== null && total >= goal,
       };
     }
     const kind: WorkoutKind = id === 'strength' ? 'strength' : 'interval';
     const known = granted.includes('workouts');
     const perDay = week.days.map((day) => (known ? week.workouts.filter((w) => w.kind === kind && w.date === day.date).length : 0));
-    return { ...row, filled: perDay.map((count) => count > 0), done: known ? String(sum(perDay)) : DASH, goal: `${goal} ${goal === 1 ? 'session' : 'sessions'}` };
+    const total = known ? sum(perDay) : null;
+    return {
+      ...row,
+      filled: perDay.map((count) => count > 0),
+      done: total === null ? DASH : String(total),
+      goal: `${goal} ${goal === 1 ? 'session' : 'sessions'}`,
+      met: total !== null && total >= goal,
+    };
   });
 }
 

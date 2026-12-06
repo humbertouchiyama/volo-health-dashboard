@@ -13,7 +13,8 @@ export type FakeHealthScenario =
   | 'notInstalled'
   | 'updateRequired'
   | 'error'
-  | 'importing';
+  | 'importing'
+  | 'goalMet';
 export type ScenarioFlags = {
   network: 'online' | 'offline';
   health?: FakeHealthScenario;
@@ -45,6 +46,7 @@ export const scenarios: Record<string, Scenario> = {
   'connect-done': { route: '/connected', flags: { network: 'online' } },
   'connect-done-ios': { route: { pathname: '/connected', params: { platform: 'ios' } }, flags: { network: 'online', history: 'long' } },
   activity: { route: '/activity', flags: { network: 'online' } },
+  'activity-goal': { route: '/activity', flags: { network: 'online', health: 'goalMet' } },
   'activity-denied': { route: '/activity', flags: { network: 'online', health: 'permissionDenied' } },
   'activity-nohc': { route: '/activity', flags: { network: 'online', health: 'notInstalled' } },
   'activity-no-sleep': { route: '/activity', flags: { network: 'online', health: 'noSleep' } },

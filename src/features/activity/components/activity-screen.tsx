@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import type { ReactElement, ReactNode } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -13,6 +13,7 @@ import { MessageBlock, usePulse } from '@/shared/ui/load-states';
 
 import { useActivity } from '../hooks/use-activity';
 import { MetricSection } from './metric-chart';
+import type { PlanMemory } from './plan-entrance';
 import { SessionList } from './session-list';
 import { WeekPlan } from './week-plan';
 
@@ -42,6 +43,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
   const settings = useSettingsLink();
   const colors = useColors();
   const params = useLocalSearchParams<{ metric?: string; at?: string }>();
+  const [planMemory] = useState<PlanMemory>(() => new Map());
   switch (state.status) {
     case 'loading':
       return (
@@ -86,7 +88,7 @@ export function ActivityScreen(props: { os?: string }): ReactElement {
           ) : (
             <SyncedLine os={os} syncedAt={state.syncedAt} />
           )}
-          <WeekPlan letters={state.view.letters} rows={state.view.plan} />
+          <WeekPlan letters={state.view.letters} rows={state.view.plan} memory={planMemory} />
           <MetricSection view={state.view} os={os} metric={params.metric} at={params.at} />
           <SessionList rows={state.view.sessions} />
           <Text style={styles.footer}>{FOOTER}</Text>
