@@ -16,7 +16,6 @@ import type { AreaView } from '../hooks/use-scores';
 
 // Colors from Area.dc.html.
 const SCRIM = 'rgba(0,0,0,0.6)';
-const PANEL = '#141418';
 const GRABBER = '#3A3B40';
 
 const timing = (duration: number) => ({ duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.Never });
@@ -102,7 +101,7 @@ export function MarkerPanel({ driver, areaName, onClose, onSeeInLabs }: Props) {
       <Animated.View
         testID="marker-panel-sheet"
         onLayout={(event) => height.set(event.nativeEvent.layout.height)}
-        style={[styles.panel, { borderTopColor: colors.lineStrong }, sheetStyle]}>
+        style={[styles.panel, { backgroundColor: colors.panel, borderTopColor: colors.lineStrong }, sheetStyle]}>
         <GestureDetector gesture={drag}>
           <View style={styles.header}>
             <View style={styles.grabber} />
@@ -169,7 +168,7 @@ const styles = StyleSheet.create({
   overlay: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'flex-end' },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   scrim: { flex: 1, backgroundColor: SCRIM },
-  panel: { maxHeight: '85%', backgroundColor: PANEL, borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  panel: { maxHeight: '85%', borderTopWidth: 1,borderTopLeftRadius: 16, borderTopRightRadius: 16 },
   header: { paddingTop: 8, paddingHorizontal: 20 },
   scroll: { flexShrink: 1 },
   content: { paddingHorizontal: 20 },

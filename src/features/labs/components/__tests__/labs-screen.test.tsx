@@ -410,3 +410,9 @@ test('AC 12 range limits are inclusive and a null low has no bound', () => {
   expect(flagFor(6.9, 7, 35)).toBe('LOW');
   expect(flagFor(0, null, 100)).toBe('IN RANGE');
 });
+
+it('puts the open marker explanation in a panel-colored box', async () => {
+  await ready();
+  const style = StyleSheet.flatten(screen.getByTestId('labs-detail').props.style);
+  expect(style.backgroundColor).toBe('#141418'); // labs-explanation-panel AC 1
+});

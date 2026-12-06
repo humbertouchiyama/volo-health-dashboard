@@ -60,7 +60,7 @@ export function MarkerRow({ marker, open, onToggle, onArea, bleed, filled, onLay
         </View>
       </PressFeedback>
       {open && (
-        <View style={styles.detail}>
+        <View testID="labs-detail" style={[styles.detail, { backgroundColor: colors.panel, borderColor: colors.lineStrong }]}>
           <Text style={[styles.description, { color: colors.textBody }]}>{marker.description}</Text>
           <History chart={marker.chart} color={color} />
           <View style={styles.chips}>
@@ -103,7 +103,7 @@ function History({ chart, color }: { chart: MarkerView['chart']; color: string }
             cx={p.x}
             cy={p.y}
             r={p.selected ? 4 : 2.5}
-            fill={p.selected ? colors.surface : color}
+            fill={p.selected ? colors.panel : color}
             stroke={color}
             strokeWidth={1.5}
           />
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   band: { position: 'absolute', top: 3, height: 3, backgroundColor: OPTIMAL_BAND },
   mark: { position: 'absolute', top: 0, width: 2, height: 10, marginLeft: -1 },
   legend: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginTop: 8 },
-  detail: { paddingBottom: 16 },
+  detail: { marginBottom: 16, padding: 14, borderWidth: 1, borderRadius: 12 },
   description: { fontFamily: Fonts.regular, fontSize: 13, lineHeight: 19.5, marginBottom: 10 },
   history: { marginBottom: -4 }, // room for the lower labels (spec u5)
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
