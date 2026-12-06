@@ -249,7 +249,7 @@ cleanup() {
 # A stopped AVD nobody runs, the calibrated one first; never the smoke runner's or another run's.
 pick_avd() {
   local all avd
-  all="$("$EMU" -list-avds 2>/dev/null)"
+  all="$("$EMU" -list-avds 2>/dev/null | { grep -E "^[A-Za-z0-9._-]+\$" || true; })"
   for avd in $({ grep -x "$CALIBRATED_AVD" <<<"$all"; printf '%s\n' "$all"; } | awk 'NF && !seen[$0]++'); do
     [ "$avd" != "$SMOKE_AVD" ] && [[ "$avd" != render-* ]] && ! has_process "$avd" && lock "$avd" || continue
     AVD="$avd"
@@ -364,7 +364,7 @@ MPID=$!
 record_child "$MPID"
 ready=0
 for ((i = 0; i < 90; i++)); do
-  if curl -s "localhost:$PORT/status" 2>/dev/null | grep -q 'packager-status:running'; then
+  if curl -s --max-time 3 "localhost:$PORT/status" 2>/dev/null | grep -q 'packager-status:running'; then
     ready=1
     break
   fi

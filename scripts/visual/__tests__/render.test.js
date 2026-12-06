@@ -335,6 +335,13 @@ describe('AVD choice', () => {
     expect(avds()).toEqual(names);
   });
 
+  it('ignores emulator log noise in the AVD list', async () => {
+    setAvds('INFO | Storing crashdata in /tmp/x');
+    await seed();
+    expect((await run(['today'])).code).toBe(0);
+    expect(launched().avd).toMatch(/^render-\d+-\d+$/);
+  });
+
   it('AC 4: creates a render AVD, runs smoke first, then closes and deletes it', async () => {
     setAvds('Pixel_8');
     write(path.join(t.T, 'busy'), 'Pixel_8\n');
