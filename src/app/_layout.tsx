@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { useColors } from '@/constants/theme';
-import { LaunchGate } from '@/features/connect/hooks/use-connect';
 import { createHealthRepository } from '@/shared/health/create-health-repository';
 import { FakeSource } from '@/shared/health/fake-source';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
@@ -41,7 +40,6 @@ export default function RootLayout() {
                 <Stack.Screen name="connected" />
                 <Stack.Screen name="visual/[state]" />
               </Stack>
-              <LaunchGate />
               <StatusBar style="light" hidden={scenario !== null} />
             </ThemeProvider>
           </HealthRepositoryProvider>

@@ -83,7 +83,7 @@ function copyFor(kind: ViewKind, os: string): Copy {
     source: 'HEALTH CONNECT · ACCESS OFF',
     title: TITLE_DENIED,
     body: 'Volo has no access in Health Connect. Allow it to see your activity.',
-    primary: 'Open Health Connect',
+    primary: 'Connect Health Connect',
     secondary: 'Why Volo asks for this',
   };
 }
@@ -172,12 +172,9 @@ export function HealthGate({ children, os = Platform.OS }: { children: ReactNode
     case 'granted':
       return <>{children}</>;
     case 'error': {
-      const message = state.settingsFailure
-        ? (state.settingsFailure.message ?? `Couldn't open ${sourceName(os)}. Try again.`)
-        : READ_FAILED_COPY;
       return (
         <ActivityFrame>
-          <Text style={[styles.body, styles.failure, { color: colors.textBody }]}>{message}</Text>
+          <Text style={[styles.body, styles.failure, { color: colors.textBody }]}>{READ_FAILED_COPY}</Text>
           <View style={styles.spacer} />
           <PrimaryButton label="Try again" onPress={state.retry} />
         </ActivityFrame>
@@ -185,7 +182,7 @@ export function HealthGate({ children, os = Platform.OS }: { children: ReactNode
     }
     case 'blocked': {
       const actions: Record<BlockedKind, (() => void) | undefined> = {
-        denied: os === 'ios' || state.stopped ? () => router.push('/connect') : state.openSettings,
+        denied: () => router.push('/connect'),
         notInstalled: () => void openPlayStore(),
         unsupported: undefined,
       };

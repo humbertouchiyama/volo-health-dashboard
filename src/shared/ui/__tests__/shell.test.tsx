@@ -11,7 +11,7 @@ import TabsLayout from '@/app/(tabs)/_layout';
 import RootLayout from '@/app/_layout';
 import { Fonts, useColors } from '@/constants/theme';
 
-// Access is granted, so the shell draws its tabs and never opens Connect.
+// Access is granted, so Activity draws its content.
 jest.mock('@/shared/health/create-health-repository', () => ({
   createHealthRepository: () => new (jest.requireActual('@/shared/health/fake-source').FakeSource)(),
 }));
@@ -78,7 +78,7 @@ test('AC 2 pressing a tab changes the path, the selection and the header', async
     expect(app.getPathname()).toBe(path);
     expect(screen.getByRole('tab', { name: title })).toBeSelected();
     expect(selected()).toEqual([title]);
-    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: title })).toBeOnTheScreen();
   }
 });
 

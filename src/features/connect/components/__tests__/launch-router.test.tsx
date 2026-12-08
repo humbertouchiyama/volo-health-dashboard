@@ -14,10 +14,7 @@ import Importing from '@/app/importing';
 import Manage from '@/app/manage';
 import VisualState from '@/app/visual/[state]';
 
-import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
-
-import { resetLaunchGate } from '../../hooks/use-connect';
 
 // The real router and root layout; the layout builds its repository once, so it forwards to mockSource.
 let mockSource: object;
@@ -71,13 +68,23 @@ const routes = {
 const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(50)));
 
 beforeEach(() => {
-  resetLaunchGate();
   (QueryClient as unknown as { made: { clear(): void }[] }).made.forEach((client) => client.clear());
   mockSource = new FakeSource({ scenario: 'permissionDenied' });
 });
 
-test('AC 4 AC 13 opening on Today shows Connect once, and Not now ends on the blocked tab', async () => {
+test('opening on Today without access stays on Today', async () => {
   const app = await renderRouter(routes, { initialUrl: '/' });
+  await settle();
+  await settle();
+
+  expect(app.getPathname()).toBe('/');
+});
+
+test('Connect opens from the Activity button, and Not now ends on the blocked tab', async () => {
+  const app = await renderRouter(routes, { initialUrl: '/activity' });
+  await settle();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Connect Apple Health' }));
   await settle();
   expect(app.getPathname()).toBe('/connect');
 
@@ -85,13 +92,8 @@ test('AC 4 AC 13 opening on Today shows Connect once, and Not now ends on the bl
   await settle();
   expect(app.getPathname()).toBe('/activity');
   expect(screen.getByText('WHAT STILL WORKS')).toBeOnTheScreen();
-
-  await fireEvent.press(screen.getByRole('tab', { name: 'Today' }));
-  await settle();
-  expect(app.getPathname()).toBe('/');
 });
 
-// Starts off Today: the root client already holds an answer, which a real process start never does.
 test('AC 2 AC 7 AC 11 from the blocked tab on iOS, connecting imports, shows Done, lands on Today and unblocks', async () => {
   const app = await renderRouter(routes, { initialUrl: '/activity' });
   await settle();
@@ -133,13 +135,4 @@ test('u11 AC 12 /manage without access returns to Activity', async () => {
   await settle();
 
   expect(app.getPathname()).toBe('/activity');
-});
-
-test('u11 AC 17 stopped at launch on Today does not open Connect', async () => {
-  mockSource = new FakeSource({ store: memoryConnectionStore({ stopped: true }) });
-  const app = await renderRouter(routes, { initialUrl: '/' });
-  await settle();
-  await settle();
-
-  expect(app.getPathname()).toBe('/');
 });

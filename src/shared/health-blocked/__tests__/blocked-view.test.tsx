@@ -6,7 +6,7 @@ import { AppState, Platform, Text, type AppStateStatus } from 'react-native';
 
 import { memoryConnectionStore } from '@/shared/health/connection-store';
 import { FakeSource } from '@/shared/health/fake-source';
-import { HealthSourceError, type HealthRepository } from '@/shared/health/health-repository';
+import { type HealthRepository } from '@/shared/health/health-repository';
 import { HealthRepositoryProvider } from '@/shared/health/repository-context';
 import type { HealthAccess } from '@/shared/health/types';
 
@@ -108,7 +108,7 @@ describe('AC 10 the gate', () => {
       'VOLO Scores, VOLO Age and lab results',
       'Weekly plan paused · last data NOV 26',
     );
-    expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
+    expect(buttons()).toEqual(['Connect Health Connect', 'Why Volo asks for this']);
     // 'denied' also follows a first refusal, when nothing was ever on.
     expect(screen.queryByText(/turned off/)).toBeNull();
     expect(screen.queryByText(CONTENT)).toBeNull();
@@ -172,76 +172,18 @@ describe('AC 15 last data', () => {
 });
 
 describe('AC 11 actions', () => {
-  test('Android denied opens the settings once', async () => {
+  test.each([
+    ['android', 'Connect Health Connect', 'HEALTH CONNECT · ACCESS OFF'],
+    ['ios', 'Connect Apple Health', 'APPLE HEALTH · NOT CONNECTED'],
+  ] as const)('%s denied pushes /connect and never opens settings', async (os, name, source) => {
     const openSettings = jest.fn(async () => {});
-    await gate(access({ status: 'denied' }, { openSettings }));
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
+    await gate(access({ status: 'denied' }, { openSettings }), os);
+    await screen.findByText(source);
 
-    await press('Open Health Connect');
-
-    expect(openSettings).toHaveBeenCalledTimes(1);
-    expect(router.push).not.toHaveBeenCalled();
-    expect(screen.queryByText('Try again')).toBeNull();
-  });
-
-  test('iOS denied pushes /connect and never opens settings', async () => {
-    const openSettings = jest.fn(async () => {});
-    await gate(access({ status: 'denied' }, { openSettings }), 'ios');
-    await screen.findByText('APPLE HEALTH · NOT CONNECTED');
-
-    await press('Connect Apple Health');
+    await press(name);
 
     expect(router.push).toHaveBeenCalledWith('/connect');
     expect(openSettings).not.toHaveBeenCalled();
-  });
-
-  test('f1 u2 no open-settings button when the repository has none', async () => {
-    const without = access({ status: 'denied' }, { openSettings: undefined as unknown as HealthRepository['openSettings'] });
-    await gate(without);
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
-
-    expect(buttons()).toEqual(['Why Volo asks for this']);
-  });
-
-  test('f1 u2 a rejected open resets the health queries and shows why, with Try again', async () => {
-    const getAccess = jest.fn(async (): Promise<HealthAccess> => ({ status: 'denied' }));
-    const openSettings = jest.fn(() => Promise.reject(new HealthSourceError('updateRequired')));
-    const { client } = await gate(access({ status: 'denied' }, { getAccess, openSettings }));
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
-    const reset = jest.spyOn(client, 'resetQueries');
-
-    await press('Open Health Connect');
-
-    expect(await screen.findByText('Install or update Health Connect from the Play Store, then try again.')).toBeOnTheScreen();
-    expect(reset).toHaveBeenCalledWith({ queryKey: ['health'] });
-    await waitFor(() => expect(getAccess).toHaveBeenCalledTimes(2));
-
-    getAccess.mockResolvedValue({ status: 'updateRequired' });
-    await press('Try again');
-
-    expect(await screen.findByText('Health Connect needs installing')).toBeOnTheScreen();
-    expect(screen.queryByText('Try again')).toBeNull();
-  });
-
-  test('f1 u2 AC 16 any other open failure shows our own copy, never native text', async () => {
-    const openSettings = jest.fn(() => Promise.reject(new Error('MARKER')));
-    await gate(access({ status: 'denied' }, { openSettings }));
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
-
-    await press('Open Health Connect');
-
-    expect(await screen.findByText("Couldn't open Health Connect. Try again.")).toBeOnTheScreen();
-    expect(screen.queryByText(/MARKER/)).toBeNull();
-  });
-
-  test('f1 u2 a stub that returns nothing is accepted', async () => {
-    const openSettings = jest.fn() as unknown as HealthRepository['openSettings'];
-    await gate(access({ status: 'denied' }, { openSettings }));
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
-
-    await press('Open Health Connect');
-
-    expect(screen.queryByText('Try again')).toBeNull();
   });
 
   test.each([
@@ -328,19 +270,6 @@ describe('AC 12 returning to the app', () => {
     expect(getAccess).toHaveBeenCalledTimes(2);
   });
 
-  test('clears a settings failure', async () => {
-    const openSettings = jest.fn(() => Promise.reject(new HealthSourceError('notInstalled')));
-    await gate(access({ status: 'denied' }, { openSettings }));
-    await screen.findByText('HEALTH CONNECT · ACCESS OFF');
-    await press('Open Health Connect');
-    await screen.findByText('Try again');
-
-    await emit('active');
-
-    expect(await screen.findByText('HEALTH CONNECT · ACCESS OFF')).toBeOnTheScreen();
-    expect(screen.queryByText('Try again')).toBeNull();
-  });
-
   test('stops listening on unmount', async () => {
     const { view } = await gate(new FakeSource());
     await screen.findByText(CONTENT);
@@ -393,12 +322,12 @@ describe('u11 AC 16 disconnected in Volo', () => {
     expect(jest.mocked(router.push).mock.calls).toEqual([[{ pathname: '/manage', params: { platform: 'ios' } }]]);
   });
 
-  test('a plain denied view has no link and keeps Open Health Connect', async () => {
+  test('a plain denied view has no link and keeps Connect Health Connect', async () => {
     await gate(access({ status: 'denied' }), 'android');
 
     expect(await screen.findByText('HEALTH CONNECT · ACCESS OFF')).toBeOnTheScreen();
     expect(links()).toEqual([]);
-    expect(buttons()).toEqual(['Open Health Connect', 'Why Volo asks for this']);
+    expect(buttons()).toEqual(['Connect Health Connect', 'Why Volo asks for this']);
   });
 });
 
