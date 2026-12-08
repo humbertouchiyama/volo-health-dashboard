@@ -94,7 +94,6 @@ test('Connect opens from the Activity button, and Not now ends on the blocked ta
   expect(screen.getByText('WHAT STILL WORKS')).toBeOnTheScreen();
 });
 
-// Starts off Today: the root client already holds an answer, which a real process start never does.
 test('AC 2 AC 7 AC 11 from the blocked tab on iOS, connecting imports, shows Done, lands on Today and unblocks', async () => {
   const app = await renderRouter(routes, { initialUrl: '/activity' });
   await settle();
