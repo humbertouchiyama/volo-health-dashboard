@@ -165,3 +165,76 @@ describe('createFakeTransport', () => {
     await expect(new LabsApiClient(FAKE_BASE_URL, t).getReport()).resolves.toEqual(FIXTURE);
   });
 });
+
+describe('parseLabsReport accepted bodies', () => {
+  type Rec = Record<string, unknown>;
+  const first = (r: Rec, key: string) => (r[key] as Rec[])[0];
+  const at = (value: string) => JSON.stringify(mutated((r) => ((r.nextDraw as Rec).at = value)));
+  const rejection = (body: string): unknown => {
+    try {
+      parseLabsReport(body);
+    } catch (e) {
+      return e;
+    }
+    return 'accepted';
+  };
+
+  test('unknown keys are dropped at any depth', () => {
+    const body = mutated((r) => {
+      r.extra = 1;
+      (r.profile as Rec).extra = 1;
+      first(r, 'areas').extra = 1;
+      first(r, 'markers').extra = 1;
+      (r.plan as { items: Rec[] }).items[0].extra = 1;
+      (r.summary as { coaching: Rec }).coaching.extra = 1;
+    });
+    expect(parseLabsReport(JSON.stringify(body))).toStrictEqual(FIXTURE);
+  });
+
+  test('empty strings, empty lists, fractions and negatives are accepted', () => {
+    const body = mutated((r) => {
+      r.tests = [];
+      r.markers = [];
+      (r.areas as Rec[]).forEach((a) => Object.assign(a, { scores: [], drivers: [], name: '' }));
+      (r.panel as Rec).markerCount = -1.5;
+      (r.plan as Rec).items = [];
+    });
+    expect(parseLabsReport(JSON.stringify(body))).toStrictEqual(body);
+  });
+
+  test('empty nested lists are accepted', () => {
+    const body = mutated((r) => {
+      (r.markers as Rec[]).forEach((m) => (m.areas = []));
+      (r.plan as { items: Rec[] }).items.forEach((item) => (item.areas = []));
+      (r.plan as Rec).metricLinks = { steps: [], heart: [], sleep: [] };
+      (r.summary as Rec).moved = [];
+    });
+    expect(parseLabsReport(JSON.stringify(body))).toStrictEqual(body);
+  });
+
+  test('a duplicated list entry and an unmatched sinceTestId are accepted', () => {
+    const body = mutated((r) => {
+      (r.plan as { metricLinks: Rec }).metricLinks.steps = ['heart', 'heart'];
+      (r.pace as Rec).sinceTestId = 'no-such-test';
+    });
+    expect(parseLabsReport(JSON.stringify(body))).toStrictEqual(body);
+  });
+
+  test('nextDraw.at 23:59 is accepted', () => {
+    expect(parseLabsReport(at('2027-01-12T23:59')).nextDraw.at).toBe('2027-01-12T23:59');
+  });
+
+  test.each([
+    ['version 2 on a full report', JSON.stringify(mutated((r) => (r.version = 2)))],
+    ['a number that overflows to Infinity', JSON.stringify(FIXTURE).replace(/"stepGoal":\d+/, '"stepGoal":1e999')],
+    ['missing optimalLow', JSON.stringify(mutated((r) => delete first(r, 'markers').optimalLow))],
+    ['a year below 100', JSON.stringify(mutated((r) => (first(r, 'tests').drawnOn = '0099-01-01')))],
+    ['hour 24', at('2027-01-12T24:00')],
+    ['minute 60', at('2027-01-12T08:60')],
+    ['an array as the body', '[]'],
+  ])('%s is invalid and carries only the reason', (_, body) => {
+    const err = rejection(body);
+    expect(err).toStrictEqual(new LabsError('invalid'));
+    expect((err as LabsError).cause).toBeUndefined();
+  });
+});
