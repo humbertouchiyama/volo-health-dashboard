@@ -16,7 +16,6 @@ import { LabsRepositoryProvider } from '@/shared/labs/labs-context';
 import type { LabsRepository } from '@/shared/labs/labs-repository';
 import { setActiveScenario } from '@/shared/visual/scenario';
 
-import { LaunchGate, resetLaunchGate } from '../../hooks/use-connect';
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() },
@@ -32,7 +31,6 @@ beforeEach(() => {
   jest.mocked(useLocalSearchParams).mockReturnValue({});
   jest.mocked(usePathname).mockReturnValue('/');
   jest.replaceProperty(Platform, 'OS', 'android');
-  resetLaunchGate();
 });
 
 afterEach(() => {
@@ -522,63 +520,5 @@ describe('u9 AC 3 the import count window', () => {
 
     expect(router.dismissTo).toHaveBeenCalledWith('/');
     expect(navigations()).toBe(1);
-  });
-});
-
-describe('AC 13 first launch', () => {
-  test.each(['denied', 'notInstalled', 'updateRequired'] as const)('%s on Today opens /connect once', async (status) => {
-    const repository = repo({ getAccess: answering({ status }) });
-    const first = await mount(<LaunchGate />, repository);
-
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/connect'));
-    await first.view.unmount();
-    await mount(<LaunchGate />, repository);
-    await flush();
-
-    expect(navigations()).toBe(1);
-  });
-
-  test.each<[string, () => Promise<HealthAccess>]>([
-    ['granted', async () => ({ status: 'granted', types: ['steps'], pastData: 'offered' })],
-    ['unsupported', async () => ({ status: 'unsupported' })],
-    ['a failed check', () => Promise.reject(new Error('MARKER'))],
-  ])('%s never redirects', async (_name, getAccess) => {
-    await mount(<LaunchGate />, repo({ getAccess }));
-    await flush();
-
-    expect(navigations()).toBe(0);
-  });
-
-  test('another first path never redirects, even after reaching Today', async () => {
-    jest.mocked(usePathname).mockReturnValue('/activity');
-    const getAccess = jest.fn(answering({ status: 'denied' }));
-    const { rerender } = await mount(<LaunchGate />, repo({ getAccess }));
-
-    jest.mocked(usePathname).mockReturnValue('/');
-    await rerender(<LaunchGate />);
-    await flush();
-
-    expect(getAccess).not.toHaveBeenCalled();
-    expect(navigations()).toBe(0);
-  });
-
-  test('a user who left Today before the answer is not pulled back', async () => {
-    const answer = deferred<HealthAccess>();
-    const { rerender } = await mount(<LaunchGate />, repo({ getAccess: () => answer.promise }));
-
-    jest.mocked(usePathname).mockReturnValue('/labs');
-    await rerender(<LaunchGate />);
-    await act(async () => answer.resolve({ status: 'denied' }));
-    await flush();
-
-    expect(navigations()).toBe(0);
-  });
-
-  test('a dev visual scenario never redirects', async () => {
-    setActiveScenario({ route: '/', flags: { network: 'online', health: 'permissionDenied' } });
-    await mount(<LaunchGate />, repo());
-    await flush();
-
-    expect(navigations()).toBe(0);
   });
 });

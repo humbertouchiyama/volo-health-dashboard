@@ -1,9 +1,8 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams, usePathname } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
-import { useHealthAccess } from '@/shared/health-blocked/use-health-access';
 import { FakeSource } from '@/shared/health/fake-source';
 import type { HealthRepository } from '@/shared/health/health-repository';
 import { monthName } from '@/shared/health/local-date';
@@ -19,7 +18,6 @@ import {
 import { LABS_QUERY_KEY, useLabsRepository } from '@/shared/labs/labs-context';
 import type { LabsRepository } from '@/shared/labs/labs-repository';
 import type { LabsReport } from '@/shared/labs/types';
-import { useActiveScenario } from '@/shared/visual/scenario';
 
 export type ConnectTypeId = 'steps' | 'workouts' | 'heartRate' | 'restingHeartRate' | 'sleep' | 'vo2Max';
 export type ConnectType = { id: ConnectTypeId; label: string; use: string; reads: HealthDataType[] };
@@ -350,30 +348,4 @@ function useExit(): { exit(navigate: () => void): void; hasLeft(): boolean } {
   }, []);
   const hasLeft = useCallback(() => left.current, []);
   return { exit, hasLeft };
-}
-
-let launchDecided = false; // once per process, memory only
-
-export function resetLaunchGate(): void {
-  launchDecided = false;
-}
-
-// Opens Connect when the app starts on Today without access, unless the user disconnected (AC 13, u11 AC 17).
-export function LaunchGate(): null {
-  const pathname = usePathname();
-  const [firstPath] = useState(pathname);
-  const scenario = useActiveScenario();
-  const watching = firstPath === '/' && scenario === null;
-  const access = useHealthAccess({ enabled: watching });
-
-  useEffect(() => {
-    if (launchDecided || scenario !== null) return;
-    if (watching && access.status === 'checking') return;
-    launchDecided = true;
-    if (watching && pathname === '/' && access.status === 'blocked' && access.kind !== 'unsupported' && !access.stopped) {
-      router.replace('/connect');
-    }
-  }, [access, pathname, scenario, watching]);
-
-  return null;
 }

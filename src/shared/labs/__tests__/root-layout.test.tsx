@@ -10,8 +10,6 @@ jest.mock('../create-labs-repository', () => {
   const stub = { getReport: jest.fn() };
   return { createLabsRepository: () => stub };
 });
-// LaunchGate has its own tests; its query would outlive this layout probe.
-jest.mock('@/features/connect/hooks/use-connect', () => ({ LaunchGate: () => null }));
 jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: jest.fn(() => [true, null]) }));
 jest.mock('expo-splash-screen', () => ({
   ...jest.requireActual('expo-splash-screen'),

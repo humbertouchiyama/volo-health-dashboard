@@ -15,7 +15,6 @@ import Importing from '@/app/importing';
 import Manage from '@/app/manage';
 import VisualState from '@/app/visual/[state]';
 
-import { resetLaunchGate } from '@/features/connect/hooks/use-connect';
 import { FakeSource } from '@/shared/health/fake-source';
 
 // The real router and root layout; the layout builds its repository once, so it forwards to mockSource.
@@ -71,7 +70,6 @@ const routes = {
 const settle = () => act(async () => void (await jest.advanceTimersByTimeAsync(50)));
 
 beforeEach(() => {
-  resetLaunchGate();
   (QueryClient as unknown as { made: { clear(): void }[] }).made.forEach((client) => client.clear());
   mockSource = new FakeSource();
 });
